@@ -1,0 +1,10 @@
+{
+  "namespace": "Kafka.Sink.Serialization.Avro",
+  "name": "SinkInitializeState",
+  "type": "record",
+  "fields": [
+    { "name": "Initializing", "type": "boolean" },
+    { "name": "InitializeLastId", "type": "string" },
+    { "name": "StartedAt", "type": "long" }
+  ]
+}

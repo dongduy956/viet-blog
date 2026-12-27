@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+import "Protos/common.proto";
+
+package imports;
+option csharp_namespace = "Contracts.Protos.Imports";
+
+service AuthImportGrpcService {
+    rpc ImportRoles (RoleImportBatch) returns (ImportBatchResult);
+    rpc ImportUsers (UserImportBatch) returns (ImportBatchResult);
+    rpc ResolveUsers (UserReferenceQuery) returns (UserReferenceResult);
+}
+
+service PostImportGrpcService {
+    rpc ImportCategories (CategoryImportBatch) returns (ImportBatchResult);
+    rpc ImportSeries (SeriesImportBatch) returns (ImportBatchResult);
+    rpc ImportTags (TagImportBatch) returns (ImportBatchResult);
+    rpc ImportPosts (PostImportBatch) returns (ImportBatchResult);
+}
+
+message ImportBatchContext {
+    int64 job_id = 1;
+    int32 batch_index = 2;
+    string mode = 3;
+    int64 requested_by = 4;
+}
+
+message ImportRowError {
+    int64 row_number = 1;
+    string code = 2;
+    string field = 3;
+    string message = 4;
+}
+
+message ImportBatchResult {
+    common.ResponseResult result = 2047;
+    int64 job_id = 1;
+    int32 batch_index = 2;
+    int32 processed = 3;
+    int32 created = 4;
+    int32 updated = 5;
+    int32 skipped = 6;
+    int32 failed = 7;
+    repeated ImportRowError errors = 8;
+    bool replayed = 9;
+}
+
+message RoleImportRow {
+    int64 row_number = 1;
+    string code = 2;
+    string name = 3;
+    string description = 4;
+    optional bool is_active = 5;
+}
+
+message RoleImportBatch {
+    ImportBatchContext context = 1;
+    repeated RoleImportRow rows = 2;
+}
+
+message UserImportRow {
+    int64 row_number = 1;
+    string email = 2;
+    string username = 3;
+    string display_name = 4;
+    string password = 5;
+    string bio = 6;
+    optional bool is_active = 7;
+    repeated string role_codes = 8;
+}
+
+message UserImportBatch {
+    ImportBatchContext context = 1;
+    repeated UserImportRow rows = 2;
+}
+
+message UserReferenceQuery {
+    repeated string usernames = 1;
+}
+
+message UserReference {
+    string username = 1;
+    int64 user_id = 2;
+}
+
+message UserReferenceResult {
+    common.ResponseResult result = 2047;
+    repeated UserReference users = 1;
+    repeated string missing_usernames = 2;
+}
+
+message CategoryImportRow {
+    int64 row_number = 1;
+    string name = 2;
+    string slug = 3;
+    string description = 4;
+    string parent_slug = 5;
+    optional int32 sort_order = 6;
+    optional bool is_active = 7;
+}
+
+message CategoryImportBatch {
+    ImportBatchContext context = 1;
+    repeated CategoryImportRow rows = 2;
+}
+
+message SeriesImportRow {
+    int64 row_number = 1;
+    string title = 2;
+    string slug = 3;
+    string description = 4;
+    optional int64 cover_media_id = 5;
+    optional bool is_active = 6;
+}
+
+message SeriesImportBatch {
+    ImportBatchContext context = 1;
+    repeated SeriesImportRow rows = 2;
+}
+
+message TagImportRow {
+    int64 row_number = 1;
+    string name = 2;
+    string slug = 3;
+    string description = 4;
+    optional bool is_active = 5;
+}
+
+message TagImportBatch {
+    ImportBatchContext context = 1;
+    repeated TagImportRow rows = 2;
+}
+
+message PostImportRow {
+    int64 row_number = 1;
+    int64 author_id = 2;
+    string category_slug = 3;
+    string title = 4;
+    string slug = 5;
+    string summary = 6;
+    string content = 7;
+    string content_type = 8;
+    string status = 9;
+    optional bool is_featured = 10;
+    repeated string tag_slugs = 11;
+    repeated string series_slugs = 12;
+}
+
+message PostImportBatch {
+    ImportBatchContext context = 1;
+    repeated PostImportRow rows = 2;
+}

@@ -1,0 +1,8 @@
+{
+  "namespace": "Kafka.Sink.Serialization.Avro",
+  "name": "EntityKey",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" }
+  ]
+}

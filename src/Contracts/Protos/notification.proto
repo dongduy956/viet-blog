@@ -1,0 +1,217 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+import "Protos/common.proto";
+
+package notification;
+
+option csharp_namespace = "Contracts.Protos.Notification";
+
+service NotificationGrpcService {
+    rpc GetBroadcastTracking (BroadcastTrackingLookup) returns (BroadcastTrackingReport);
+    rpc GenerateConnectToken (TelegramConnectTarget) returns (ConnectTokenChallenge);
+    rpc GetTelegramAccount (TelegramAccountTarget) returns (TelegramAccountDetail);
+    rpc DisconnectTelegram (TelegramAccountTarget) returns (DisconnectTelegramResult);
+    rpc GetTelegramSubscriptions (SubscriberParams) returns (TelegramSubscriberCatalog);
+    rpc DeactivateTelegramSubscription (SubscriberLookup) returns (TelegramSubscriptionActionResult);
+    rpc DeleteTelegramSubscription (SubscriberLookup) returns (TelegramSubscriptionActionResult);
+    rpc DeleteTelegramSubscriptions (SubscriptionBatchDeletion) returns (SubscriptionBatchDeletionResult);
+    rpc SubscribeNewsletter (NewsletterSubscription) returns (NewsletterSubscriptionResult);
+    rpc GetNewsletterSubscriptions (SubscriberParams) returns (SubscriberCatalog);
+    rpc DeactivateNewsletterSubscription (SubscriberLookup) returns (NewsletterActionResult);
+    rpc DeleteNewsletterSubscription (SubscriberLookup) returns (NewsletterActionResult);
+    rpc DeleteNewsletterSubscriptions (SubscriptionBatchDeletion) returns (SubscriptionBatchDeletionResult);
+}
+
+message BroadcastTrackingLookup {
+    string id = 1;
+}
+
+message BroadcastTrackingReport {
+    common.ResponseResult result = 2047;
+    repeated TrackedRecipient recipients = 1;
+    repeated TrackedLink links = 2;
+    repeated BroadcastActivityDay days = 3;
+}
+
+message BroadcastActivityDay {
+    string date = 1;
+    int32 opens = 2;
+    int32 clicks = 3;
+    int32 replies = 4;
+}
+
+message TrackedRecipient {
+    int32 position = 1;
+    string status = 2;
+    string sent_at = 3;
+    bool web_tracking = 4;
+    int32 opens = 5;
+    int32 clicks = 6;
+    int32 replies = 7;
+    int32 rating = 8;
+    string feedback = 9;
+    string last_activity = 10;
+    string first_open = 11;
+    string first_click = 12;
+    string last_reply = 13;
+}
+
+message TrackedLink {
+    string url = 1;
+    int32 recipients = 2;
+    int32 visitors = 3;
+    int32 clicks = 4;
+}
+
+message AdminNotificationDashboardQuery {
+    int32 days = 1;
+}
+
+message NotificationActivityDay {
+    string date = 1;
+    int64 newsletter_subscriptions = 2;
+    int64 telegram_subscriptions = 3;
+    int64 newsletter_unsubscriptions = 4;
+    int64 telegram_unsubscriptions = 5;
+}
+
+message AdminNotificationDashboard {
+    common.ResponseResult result = 2047;
+    string generated_at = 1;
+    int32 days = 2;
+    int64 total_newsletter_subscribers = 10;
+    int64 active_newsletter_subscribers = 11;
+    int64 newsletter_subscribers_in_period = 12;
+    int64 total_telegram_subscribers = 20;
+    int64 active_telegram_subscribers = 21;
+    int64 linked_telegram_subscribers = 22;
+    int64 telegram_subscribers_in_period = 23;
+    int64 active_audience = 30;
+    repeated NotificationActivityDay activity = 31;
+}
+
+service NotificationExportGrpcService {
+    rpc StreamNewsletterSubscriptions (SubscriberParams) returns (stream SubscriberProfile);
+    rpc StreamTelegramSubscriptions (SubscriberParams) returns (stream TelegramSubscriberProfile);
+}
+
+message TelegramConnectTarget {
+    int64 user_id = 1;
+}
+
+message ConnectTokenChallenge {
+    common.ResponseResult result = 2047;
+    string token = 1;
+    string expires_at = 2;
+    string bot_username = 3;
+    string connect_url = 4;
+}
+
+message TelegramAccountTarget {
+    int64 user_id = 1;
+}
+
+message TelegramAccountDetail {
+    common.ResponseResult result = 2047;
+    bool is_connected = 1;
+    string telegram_username = 2;
+    string first_name = 3;
+    string connected_at = 4;
+    int64 telegram_user_id = 5;
+    bool is_active = 6;
+    string subscribed_at = 7;
+    string unsubscribed_at = 8;
+}
+
+message DisconnectTelegramResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message TelegramSubscriberProfile {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    int64 user_id = 2;
+    int64 telegram_user_id = 3;
+    string telegram_username = 4;
+    string first_name = 5;
+    string last_name = 6;
+    string language_code = 7;
+    bool is_active = 8;
+    string subscribed_at = 9;
+    string unsubscribed_at = 10;
+    string created_at = 11;
+    string updated_at = 12;
+    string user_name = 13;
+}
+
+message TelegramSubscriberCatalog {
+    common.ResponseResult result = 2047;
+    repeated TelegramSubscriberProfile subscribers = 1;
+    string before = 2;
+    string after = 3;
+}
+
+message TelegramSubscriptionActionResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message NewsletterSubscription {
+    string email = 1;
+}
+
+message NewsletterSubscriptionResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+    bool already_subscribed = 2;
+    string subscribed_at = 3;
+}
+
+message SubscriberLookup {
+    int64 id = 1;
+}
+
+message SubscriptionBatchDeletion {
+    repeated int64 ids = 1;
+}
+
+message SubscriptionBatchDeletionResult {
+    common.ResponseResult result = 2047;
+    int64 deleted_count = 1;
+}
+
+message SubscriberParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    optional bool is_active = 5;
+    google.protobuf.Timestamp subscribed_at_from = 6;
+    google.protobuf.Timestamp subscribed_at_to = 7;
+}
+
+message SubscriberProfile {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string email = 2;
+    bool is_active = 3;
+    string subscribed_at = 4;
+    string unsubscribed_at = 5;
+    string created_at = 6;
+    string updated_at = 7;
+}
+
+message SubscriberCatalog {
+    common.ResponseResult result = 2047;
+    repeated SubscriberProfile subscribers = 1;
+    string before = 2;
+    string after = 3;
+}
+
+message NewsletterActionResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+

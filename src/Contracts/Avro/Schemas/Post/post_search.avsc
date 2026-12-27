@@ -1,0 +1,43 @@
+{
+  "namespace": "Post.Infrastructure.Sinks.Avro",
+  "name": "PostSearch",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "AuthorId", "type": "long" },
+    { "name": "CategoryId", "type": ["null", "long"], "default": null },
+    { "name": "CategoryName", "type": ["null", "string"], "default": null },
+    { "name": "Title", "type": "string" },
+    { "name": "Slug", "type": "string" },
+    { "name": "Status", "type": "string" },
+    { "name": "ViewCount", "type": "long" },
+    { "name": "ReadingTimeMinutes", "type": "int" },
+    { "name": "IsFeatured", "type": "boolean" },
+    { "name": "PublishedAt", "type": ["null", "long"], "default": null },
+    { "name": "CreatedAt", "type": "long" },
+    { "name": "UpdatedAt", "type": "long" },
+    { "name": "TagIds", "type": { "type": "array", "items": "long" } },
+    { "name": "TagNames", "type": { "type": "array", "items": "string" } },
+    { "name": "SeriesIds", "type": { "type": "array", "items": "long" } },
+    { "name": "SeriesTitles", "type": { "type": "array", "items": "string" } },
+    { "name": "Summary", "type": ["null", "string"], "default": null },
+    { "name": "CategoryIds", "type": { "type": "array", "items": "long" }, "default": [] },
+    { "name": "CategorySlugs", "type": { "type": "array", "items": "string" }, "default": [] },
+    { "name": "TagSlugs", "type": { "type": "array", "items": "string" }, "default": [] },
+    { "name": "SavedBy", "type": { "type": "array", "items": {
+      "type": "record", "name": "PostSave", "fields": [
+        { "name": "UserId", "type": "long" },
+        { "name": "SavedAt", "type": "long" }
+      ]
+    } }, "default": [] },
+    { "name": "ViewedBy", "type": { "type": "array", "items": {
+      "type": "record", "name": "PostViewer", "fields": [
+        { "name": "UserId", "type": "long" },
+        { "name": "ViewedAt", "type": "long" },
+        { "name": "ReadingProgress", "type": "int" }
+      ]
+    } }, "default": [] },
+    { "name": "AllTagIds", "type": { "type": "array", "items": "long" }, "default": [] },
+    { "name": "AllSeriesIds", "type": { "type": "array", "items": "long" }, "default": [] }
+  ]
+}

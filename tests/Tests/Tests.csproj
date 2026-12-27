@@ -1,0 +1,53 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" />
+    <PackageReference Include="Grpc.Tools" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Protobuf Include="gateway/Protos/*.proto" GrpcServices="None" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/Services/Jobs/Jobs.Grpc/Jobs.Grpc.csproj" Aliases="JobsGrpc,global" />
+    <ProjectReference Include="../../src/Services/Jobs/Jobs.Application/Jobs.Application.csproj" />
+    <ProjectReference Include="../../src/Services/Jobs/Jobs.Domain/Jobs.Domain.csproj" />
+    <ProjectReference Include="../../src/Services/Jobs/Jobs.Infrastructure/Jobs.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\Auth\Auth.Grpc\Auth.Grpc.csproj" Aliases="AuthGrpc" />
+    <ProjectReference Include="..\..\src\Services\Auth\Auth.Application\Auth.Application.csproj" />
+    <ProjectReference Include="..\..\src\Services\Auth\Auth.Infrastructure\Auth.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\Post\Post.Grpc\Post.Grpc.csproj" Aliases="PostGrpc" />
+    <ProjectReference Include="..\..\src\Services\Post\Post.Application\Post.Application.csproj" />
+    <ProjectReference Include="..\..\src\Gateway\Gateway.Api\Gateway.Api.csproj" Aliases="GatewayApi,global" />
+    <ProjectReference Include="..\..\src\Services\Media\Media.Grpc\Media.Grpc.csproj" Aliases="MediaGrpc" />
+    <ProjectReference Include="..\..\src\Services\Media\Media.Application\Media.Application.csproj" />
+    <ProjectReference Include="..\..\src\Services\Media\Media.Infrastructure\Media.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\Notification\Notification.Grpc\Notification.Grpc.csproj" Aliases="NotificationGrpc" />
+    <ProjectReference Include="..\..\src\Services\Notification\Notification.Application\Notification.Application.csproj" />
+    <ProjectReference Include="..\..\src\Services\Notification\Notification.Infrastructure\Notification.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\Reporting\Reporting.Grpc\Reporting.Grpc.csproj" Aliases="ReportingGrpc" />
+    <ProjectReference Include="..\..\src\Services\Reporting\Reporting.Application\Reporting.Application.csproj" />
+    <ProjectReference Include="..\..\src\Services\Reporting\Reporting.Infrastructure\Reporting.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Shared\CronJob\CronJob.csproj" />
+    <ProjectReference Include="..\..\src\Shared\Elasticsearch\Elasticsearch.csproj" />
+    <ProjectReference Include="..\..\src\Shared\Kafka.Sink\Kafka.Sink.csproj" />
+  </ItemGroup>
+
+</Project>

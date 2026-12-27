@@ -1,0 +1,109 @@
+curl --request PUT 'http://localhost:8083/connectors/auth-cdc/config' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "postgres",
+    "database.password": "postgres",
+    "database.dbname": "auth",
+    "topic.prefix": "cdc.auth",
+    "plugin.name": "pgoutput",
+    "slot.name": "auth_cdc",
+    "publication.name": "auth_cdc_publication",
+    "publication.autocreate.mode": "filtered",
+    "table.include.list": "public.users,public.user_roles,public.roles,public.user_follows",
+    "snapshot.mode": "initial",
+    "tombstones.on.delete": "false",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.topic": "schema-history.auth"
+  }'
+
+curl --request PUT 'http://localhost:8083/connectors/post-cdc/config' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "postgres",
+    "database.password": "postgres",
+    "database.dbname": "post",
+    "topic.prefix": "cdc.post",
+    "plugin.name": "pgoutput",
+    "slot.name": "post_cdc",
+    "publication.name": "post_cdc_publication",
+    "publication.autocreate.mode": "filtered",
+    "table.include.list": "public.posts,public.categories,public.tags,public.post_tags,public.series,public.post_series,public.saved_posts,public.post_views,public.comments",
+    "snapshot.mode": "initial",
+    "tombstones.on.delete": "false",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.topic": "schema-history.post"
+  }'
+
+curl --request PUT 'http://localhost:8083/connectors/media-cdc/config' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "postgres",
+    "database.password": "postgres",
+    "database.dbname": "media",
+    "topic.prefix": "cdc.media",
+    "plugin.name": "pgoutput",
+    "slot.name": "media_cdc",
+    "publication.name": "media_cdc_publication",
+    "publication.autocreate.mode": "filtered",
+    "table.include.list": "public.media_files",
+    "snapshot.mode": "initial",
+    "tombstones.on.delete": "false",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.topic": "schema-history.media"
+  }'
+
+curl --request PUT 'http://localhost:8083/connectors/notification-cdc/config' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "postgres",
+    "database.password": "postgres",
+    "database.dbname": "notification",
+    "topic.prefix": "cdc.notification",
+    "plugin.name": "pgoutput",
+    "slot.name": "notification_cdc",
+    "publication.name": "notification_cdc_publication",
+    "publication.autocreate.mode": "filtered",
+    "table.include.list": "public.newsletter_subscriptions,public.telegram_subscriptions",
+    "snapshot.mode": "initial",
+    "tombstones.on.delete": "false",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.topic": "schema-history.notification"
+  }'
+
+curl --request PUT 'http://localhost:8083/connectors/jobs-cdc/config' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{
+    "connector.class": "io.debezium.connector.postgresql.PostgresConnector",
+    "tasks.max": "1",
+    "database.hostname": "postgres",
+    "database.port": "5432",
+    "database.user": "postgres",
+    "database.password": "postgres",
+    "database.dbname": "jobs",
+    "topic.prefix": "cdc.jobs",
+    "plugin.name": "pgoutput",
+    "slot.name": "jobs_cdc",
+    "publication.name": "jobs_cdc_publication",
+    "publication.autocreate.mode": "filtered",
+    "table.include.list": "public.jobs",
+    "snapshot.mode": "initial",
+    "tombstones.on.delete": "false",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:29092",
+    "schema.history.internal.kafka.topic": "schema-history.jobs"
+  }'

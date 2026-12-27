@@ -1,0 +1,443 @@
+name: app
+
+include:
+    - path: ./docker-compose.observability.yml
+
+services:
+    # === Databases ===
+    postgres:
+        image: postgres:18.6-alpine
+        command: ["postgres", "-c", "wal_level=logical"]
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+        ports:
+            - "127.0.0.1:5432:5432"
+        volumes:
+            - pgdata:/var/lib/postgresql
+            - ./_init_db.sh:/docker-entrypoint-initdb.d/01-init-db.sh:ro
+            - ./_init_reporting_db.sh:/docker-entrypoint-initdb.d/02-init-reporting-db.sh:ro
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U postgres"]
+            interval: 5s
+            timeout: 5s
+            retries: 5
+
+    redis:
+        image: redis:8.10.1-alpine
+        ports:
+            - "127.0.0.1:6379:6379"
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 5
+    # === Infrastructure ===
+    kafka:
+        image: apache/kafka:4.3.1
+        hostname: kafka
+        ports:
+            - "127.0.0.1:9092:9092"
+        environment:
+            CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+            KAFKA_NODE_ID: 1
+            KAFKA_PROCESS_ROLES: broker,controller
+            KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+            KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+            KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+            KAFKA_LISTENERS: CONTROLLER://:29093,INTERNAL://:29092,HOST://:9092
+            KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,HOST://localhost:9092
+            KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+            KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+            KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+            KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+            KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+            KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+        volumes:
+            - kafkadata:/var/lib/kafka/data
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1",
+                ]
+            interval: 10s
+            timeout: 10s
+            retries: 20
+            start_period: 20s
+        restart: unless-stopped
+
+    schema-registry:
+        image: apicurio/apicurio-registry:3.3.3
+        depends_on:
+            kafka:
+                condition: service_healthy
+        ports:
+            - "127.0.0.1:8081:8080"
+        environment:
+            APICURIO_STORAGE_KIND: kafkasql
+            APICURIO_KAFKASQL_BOOTSTRAP_SERVERS: kafka:29092
+        restart: unless-stopped
+
+    connect:
+        image: quay.io/debezium/connect:3.6.3.Final
+        depends_on:
+            postgres:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            schema-registry:
+                condition: service_started
+        ports:
+            - "127.0.0.1:8083:8083"
+        environment:
+            BOOTSTRAP_SERVERS: kafka:29092
+            GROUP_ID: connect
+            CONFIG_STORAGE_TOPIC: connect-configs
+            OFFSET_STORAGE_TOPIC: connect-offsets
+            STATUS_STORAGE_TOPIC: connect-status
+            CONFIG_STORAGE_REPLICATION_FACTOR: 1
+            OFFSET_STORAGE_REPLICATION_FACTOR: 1
+            STATUS_STORAGE_REPLICATION_FACTOR: 1
+            ENABLE_APICURIO_CONVERTERS: "true"
+            KEY_CONVERTER: io.apicurio.registry.utils.converter.AvroConverter
+            VALUE_CONVERTER: io.apicurio.registry.utils.converter.AvroConverter
+            CONNECT_KEY_CONVERTER_APICURIO_REGISTRY_URL: http://schema-registry:8080/apis/registry/v3
+            CONNECT_VALUE_CONVERTER_APICURIO_REGISTRY_URL: http://schema-registry:8080/apis/registry/v3
+            CONNECT_KEY_CONVERTER_APICURIO_REGISTRY_AUTO-REGISTER: "true"
+            CONNECT_VALUE_CONVERTER_APICURIO_REGISTRY_AUTO-REGISTER: "true"
+            CONNECT_KEY_CONVERTER_APICURIO_REGISTRY_AS-CONFLUENT: "true"
+            CONNECT_VALUE_CONVERTER_APICURIO_REGISTRY_AS-CONFLUENT: "true"
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "curl -fsS http://localhost:8083/connector-plugins >/dev/null",
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 20
+            start_period: 20s
+        restart: unless-stopped
+
+    cdc-init:
+        image: curlimages/curl:8.16.0
+        depends_on:
+            connect:
+                condition: service_healthy
+        environment:
+            CONNECT_URL: http://connect:8083
+            POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+        volumes:
+            - ./_register_cdc.sh:/scripts/register-cdc.sh:ro
+        entrypoint: ["/bin/sh", "/scripts/register-cdc.sh"]
+        restart: "no"
+
+    elasticsearch:
+        image: docker.elastic.co/elasticsearch/elasticsearch:9.5.4
+        ports:
+            - "127.0.0.1:9200:9200"
+        environment:
+            discovery.type: single-node
+            xpack.security.enabled: "false"
+            ES_JAVA_OPTS: -Xms512m -Xmx512m
+        volumes:
+            - elasticsearchdata:/usr/share/elasticsearch/data
+        healthcheck:
+            test:
+                [
+                    "CMD-SHELL",
+                    "curl -fsS http://localhost:9200/_cluster/health >/dev/null",
+                ]
+            interval: 10s
+            timeout: 5s
+            retries: 20
+            start_period: 20s
+        restart: unless-stopped
+
+    elasticsearch-init:
+        image: curlimages/curl:8.16.0
+        depends_on:
+            elasticsearch:
+                condition: service_healthy
+        environment:
+            ELASTICSEARCH_URL: http://elasticsearch:9200
+            INDEX_NAME: roles
+            NEWSLETTER_SUBSCRIPTION_INDEX_NAME: newsletter-subscriptions
+            TELEGRAM_SUBSCRIPTION_INDEX_NAME: telegram-subscriptions
+            BROADCAST_JOB_INDEX_NAME: broadcast-jobs
+        volumes:
+            - ./_init_elasticsearch.sh:/scripts/init-elasticsearch.sh:ro
+        entrypoint: ["/bin/sh", "/scripts/init-elasticsearch.sh"]
+        restart: "no"
+
+    # === Services ===
+    auth-service:
+        build:
+            context: .
+            dockerfile: src/Services/Auth/Auth.Grpc/Dockerfile
+        environment:
+            - "ConnectionStrings__AuthDb=Host=postgres;Port=5432;Database=auth;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+            - "Jwt__PrivateKey=${JWT_PRIVATE_KEY:?Set JWT_PRIVATE_KEY}"
+            - Kafka__BootstrapServers=kafka:29092
+            - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - RoleSearch__ElasticSearch=http://elasticsearch:9200
+            - PasswordResetUrl=http://localhost:3000/reset-password
+            - Redis__ConnectionString=redis:6379
+            - "MediaUploadAuthorization__ServiceKey=${MEDIA_UPLOAD_SERVICE_KEY:?Set MEDIA_UPLOAD_SERVICE_KEY}"
+            - "Exports__ServiceKey=${EXPORT_SERVICE_KEY:?Set EXPORT_SERVICE_KEY}"
+            - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5001
+            - OTEL_SERVICE_NAME=auth
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            schema-registry:
+                condition: service_started
+            elasticsearch:
+                condition: service_healthy
+            elasticsearch-init:
+                condition: service_completed_successfully
+
+    post-service:
+        build:
+            context: .
+            dockerfile: src/Services/Post/Post.Grpc/Dockerfile
+        environment:
+            - "ConnectionStrings__PostDb=Host=postgres;Port=5432;Database=post;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+            - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - "Exports__ServiceKey=${EXPORT_SERVICE_KEY:?Set EXPORT_SERVICE_KEY}"
+            - Grpc__Auth=http://auth-service:5001
+            - Grpc__Media=http://media-service:5003
+            - Kafka__BootstrapServers=kafka:29092
+            - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - PostSearch__ElasticSearch=http://elasticsearch:9200
+            - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5002
+            - OTEL_SERVICE_NAME=post
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            auth-service:
+                condition: service_started
+            media-service:
+                condition: service_started
+            kafka:
+                condition: service_healthy
+            schema-registry:
+                condition: service_started
+            elasticsearch:
+                condition: service_healthy
+            elasticsearch-init:
+                condition: service_completed_successfully
+
+    media-service:
+        build:
+            context: .
+            dockerfile: src/Services/Media/Media.Grpc/Dockerfile
+        ports:
+            - "127.0.0.1:5103:5103"
+        environment:
+            - "ConnectionStrings__MediaDb=Host=postgres;Port=5432;Database=media;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+            - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - "MediaUploadAuthorization__ServiceKey=${MEDIA_UPLOAD_SERVICE_KEY:?Set MEDIA_UPLOAD_SERVICE_KEY}"
+            - Kafka__BootstrapServers=kafka:29092
+            - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5003
+            - Kestrel__Endpoints__Http__Url=http://0.0.0.0:5103
+            - Storage__BaseUrl=http://localhost:5103/uploads
+            - OTEL_SERVICE_NAME=media
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            schema-registry:
+                condition: service_started
+
+    notification-service:
+        build:
+            context: .
+            dockerfile: src/Services/Notification/Notification.Grpc/Dockerfile
+        ports:
+            - "127.0.0.1:5104:5104"
+        environment:
+            - "ConnectionStrings__NotificationDb=Host=postgres;Port=5432;Database=notification;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+            - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - "Exports__ServiceKey=${EXPORT_SERVICE_KEY:?Set EXPORT_SERVICE_KEY}"
+            - Grpc__Auth=http://auth-service:5001
+            - Kafka__BootstrapServers=kafka:29092
+            - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - NewsletterSubscriptionSearch__ElasticSearch=http://elasticsearch:9200
+            - TelegramSubscriptionSearch__ElasticSearch=http://elasticsearch:9200
+            - "Telegram__BotToken=${TELEGRAM_BOT_TOKEN:?Set TELEGRAM_BOT_TOKEN}"
+            - Telegram__BotUsername=${TELEGRAM_BOT_USERNAME:-NotificationBot}
+            - Telegram__PollingEnabled=${TELEGRAM_POLLING_ENABLED:-true}
+            - "Telegram__WebhookSecretToken=${TELEGRAM_WEBHOOK_SECRET_TOKEN:-}"
+            - Smtp__Host=smtp.gmail.com
+            - Smtp__Port=465
+            - Smtp__UseSsl=true
+            - "Smtp__Username=${SMTP_USERNAME:?Set SMTP_USERNAME}"
+            - "Smtp__Password=${SMTP_PASSWORD:?Set SMTP_PASSWORD}"
+            - "Smtp__FromEmail=${SMTP_USERNAME:?Set SMTP_USERNAME}"
+            - Smtp__FromName=App
+            - "BroadcastTracking__PublicUrl=${BROADCAST_TRACKING_PUBLIC_URL:-${IMPORT_ALLOWED_ORIGIN:-}}"
+            - "BroadcastTracking__SigningKey=${BROADCAST_TRACKING_SIGNING_KEY:-}"
+            - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5004
+            - Kestrel__Endpoints__Webhook__Url=http://0.0.0.0:5104
+            - Kestrel__Endpoints__Webhook__Protocols=Http1
+            - OTEL_SERVICE_NAME=notification
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            auth-service:
+                condition: service_started
+            redis:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            schema-registry:
+                condition: service_started
+            elasticsearch:
+                condition: service_healthy
+            elasticsearch-init:
+                condition: service_completed_successfully
+
+    jobs-service:
+        build:
+            context: .
+            dockerfile: src/Services/Jobs/Jobs.Grpc/Dockerfile
+        environment:
+            - "ConnectionStrings__JobsDb=Host=postgres;Port=5432;Database=jobs;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+            - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - "Exports__ServiceKey=${EXPORT_SERVICE_KEY:?Set EXPORT_SERVICE_KEY}"
+            - Jobs__AuthSourceUrl=http://auth-service:5001
+            - Jobs__JobsSourceUrl=http://localhost:5005
+            - Jobs__PostSourceUrl=http://post-service:5002
+            - Jobs__NotificationSourceUrl=http://notification-service:5004
+            - Jobs__ImportAllowedOrigins__0=${IMPORT_ALLOWED_ORIGIN:-http://localhost:3000}
+            - Grpc__Auth=http://auth-service:5001
+            - Kafka__BootstrapServers=kafka:29092
+            - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - BroadcastJobSearch__ElasticSearch=http://elasticsearch:9200
+            - Kestrel__Endpoints__Realtime__Url=http://0.0.0.0:5006
+            - Kestrel__Endpoints__Realtime__Protocols=Http1
+            - OTEL_SERVICE_NAME=jobs
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        ports:
+            - "127.0.0.1:5006:5006"
+        volumes:
+            - jobs-data:/app/App_Data
+        depends_on:
+            postgres:
+                condition: service_healthy
+            auth-service:
+                condition: service_started
+            post-service:
+                condition: service_started
+            notification-service:
+                condition: service_started
+            kafka:
+                condition: service_healthy
+            schema-registry:
+                condition: service_started
+            elasticsearch:
+                condition: service_healthy
+            elasticsearch-init:
+                condition: service_completed_successfully
+
+    reporting-service:
+        build:
+            context: .
+            dockerfile: src/Services/Reporting/Reporting.Grpc/Dockerfile
+        environment:
+            - "ConnectionStrings__ReportingDb=Host=postgres;Port=5432;Database=reporting;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+            - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - Kafka__BootstrapServers=kafka:29092
+            - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5007
+            - OTEL_SERVICE_NAME=reporting
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            kafka:
+                condition: service_healthy
+            schema-registry:
+                condition: service_started
+
+    gateway:
+        build:
+            context: .
+            dockerfile: src/Gateway/Gateway.Api/Dockerfile
+        ports:
+            - "127.0.0.1:5000:5000"
+        environment:
+            - "ConnectionStrings__GatewayDb=Host=postgres;Port=5432;Database=gateway;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+            - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - ServiceAddresses__Auth=http://auth-service:5001
+            - ServiceAddresses__Post=http://post-service:5002
+            - ServiceAddresses__Media=http://media-service:5003
+            - ServiceAddresses__Notification=http://notification-service:5004
+            - ServiceAddresses__Jobs=http://jobs-service:5005
+            - ServiceAddresses__Reporting=http://reporting-service:5007
+            - ASPNETCORE_URLS=http://+:5000
+            - OTEL_SERVICE_NAME=gateway
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        depends_on:
+            postgres:
+                condition: service_healthy
+            reporting-service:
+                condition: service_started
+
+volumes:
+    pgdata:
+    kafkadata:
+    elasticsearchdata:
+    jobs-data:

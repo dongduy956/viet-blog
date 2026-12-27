@@ -1,0 +1,185 @@
+/* Keep workspace styles local, including the form drawers rendered in portals. */
+.admin-auth .ant-input-affix-wrapper,
+.admin-auth .ant-form-item-control-input-content > input.ant-input {
+    min-height: 46px !important;
+    border-radius: 11px !important;
+}
+.admin-auth .ant-btn-primary {
+    border-radius: 11px !important;
+    box-shadow: none;
+}
+.admin-auth .ant-input::placeholder {
+    color: var(--text-secondary);
+    opacity: 0.85;
+}
+.admin-dialog .ant-modal-container {
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+}
+.admin-dialog .ant-modal-header {
+    padding-inline-end: 56px !important;
+}
+.admin-dialog .ant-modal-footer {
+    flex-wrap: wrap;
+}
+.admin-dialog .ant-modal-footer .ant-btn {
+    margin: 0;
+}
+.admin-dialog .ant-modal-footer .ant-btn,
+.admin-dialog .ant-modal-body .ant-btn,
+.admin-filters :is(.ant-picker, .ant-input-number, .ant-select) {
+    min-height: 40px !important;
+    font-size: 14px !important;
+}
+.admin-dialog .ant-modal-close,
+.admin-form-drawer .ant-drawer-close {
+    width: 40px;
+    height: 40px;
+}
+.admin-dialog .ant-modal-close {
+    top: 8px !important;
+    right: 10px !important;
+}
+.admin-palette .ant-modal-body {
+    padding: 0 !important;
+}
+.admin-workspace {
+    --control-height: 40px;
+    --control-radius: 10px;
+}
+
+.admin-workspace :is(a, button, summary, [role="button"]):focus-visible,
+.admin-form-drawer button:focus-visible {
+    outline: 2px solid var(--primary-ink);
+    outline-offset: 2px;
+}
+
+.admin-actions > :is(a, .ant-btn),
+.admin-actions .admin-export .ant-btn,
+.admin-filters .admin-filter-controls :is(.ant-btn, .ant-select, .ant-input-affix-wrapper),
+.admin-workspace .ant-form-item-control :is(.ant-select, .ant-picker, .ant-input-affix-wrapper, input.ant-input),
+.admin-form-drawer .ant-form-item-control :is(.ant-select, .ant-picker, .ant-input-affix-wrapper, input.ant-input) {
+    min-height: var(--control-height, 42px) !important;
+    border-radius: var(--control-radius, 10px) !important;
+    font-size: 14px !important;
+}
+
+/* An affix wrapper already provides the height and focus ring. */
+:is(.admin-workspace, .admin-form-drawer) .ant-form-item-control .ant-input-affix-wrapper input.ant-input {
+    min-height: 0 !important;
+}
+
+.admin-actions > :is(a, .ant-btn),
+.admin-actions .admin-export .ant-btn {
+    font-weight: 500 !important;
+    box-shadow: none;
+}
+.admin-actions > :is(a, .ant-btn-primary) {
+    font-weight: 600 !important;
+}
+.admin-actions .admin-export .ant-btn:first-child {
+    border-start-end-radius: 0 !important;
+    border-end-end-radius: 0 !important;
+}
+.admin-actions .admin-export .ant-btn:last-child {
+    border-start-start-radius: 0 !important;
+    border-end-start-radius: 0 !important;
+    width: var(--control-height);
+}
+
+.admin-workspace .ant-table-thead > tr > th {
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    letter-spacing: normal !important;
+    text-transform: none !important;
+    padding-block: 13px !important;
+}
+
+.admin-workspace .ant-table-tbody > tr:not(.ant-table-measure-row) > td {
+    padding-block: 12px !important;
+    font-size: 14px !important;
+}
+.admin-workspace .ant-table-tbody > .ant-table-measure-row > td {
+    padding: 0 !important;
+    border: 0 !important;
+}
+.admin-workspace .ant-table-tbody > tr.ant-table-row-selected > td {
+    background: var(--primary-light) !important;
+}
+.admin-workspace .ant-table-content:focus-visible {
+    outline: 2px solid var(--primary-ink);
+    outline-offset: -2px;
+}
+.admin-workspace .ant-form-item-label > label,
+.admin-form-drawer .ant-form-item-label > label {
+    font-size: 14px !important;
+    color: var(--foreground) !important;
+}
+
+.admin-filters .ant-segmented-item-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(var(--control-height) - 4px);
+}
+
+@media (max-width: 639px) {
+    .admin-workspace {
+        --control-height: 44px;
+    }
+    .admin-actions > :is(a, .ant-btn-primary) {
+        flex-grow: 1;
+        justify-content: center;
+    }
+    .admin-actions > .ant-btn:has(.anticon-reload) {
+        min-width: 44px;
+        padding-inline: 10px;
+    }
+    .admin-actions > .ant-btn:has(.anticon-reload) > span:not(.ant-btn-icon, .anticon) {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
+    .admin-dialog .ant-btn,
+    .admin-dialog .ant-modal-footer .ant-btn,
+    .admin-filters :is(.ant-picker, .ant-input-number, .ant-select) {
+        min-height: 44px !important;
+    }
+    .admin-dialog .ant-modal-body,
+    .admin-dialog .ant-modal-footer {
+        padding: 16px !important;
+    }
+    .admin-form-drawer {
+        --control-height: 44px;
+    }
+    .admin-filter-controls > .ant-select {
+        flex: 1 1 130px;
+        min-width: 0;
+    }
+    .admin-workspace .ant-segmented .ant-segmented-item-label {
+        min-height: 40px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .admin-workspace .md-editor-toolbar-wrapper {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+    .admin-workspace .md-editor-toolbar-item {
+        min-width: 36px;
+        min-height: 40px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .admin-workspace *, .admin-form-drawer * {
+        transition-duration: 0s !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}

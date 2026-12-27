@@ -1,0 +1,137 @@
+syntax = "proto3";
+
+import "Protos/common.proto";
+
+package media;
+
+option csharp_namespace = "Contracts.Protos.Media";
+
+service MediaGrpcService {
+    rpc UploadFile (FileUpload) returns (UploadedFile);
+    rpc GetFile (FileLookup) returns (FileDetail);
+    rpc GetFiles (FileBatch) returns (FileCollection);
+    rpc GetFileUrls (FileBatch) returns (FileUrls);
+    rpc GetFilesCatalog (FileParams) returns (FileCatalog);
+    rpc DeleteFile (FileLookup) returns (DeleteFileResult);
+}
+
+message AdminMediaDashboardQuery {
+    int32 days = 1;
+    int32 top_limit = 2;
+}
+
+message MediaActivityDay {
+    string date = 1;
+    int64 file_count = 2;
+    int64 byte_count = 3;
+}
+
+message MimeTypeSummary {
+    string mime_type = 1;
+    int64 file_count = 2;
+    int64 byte_count = 3;
+}
+
+message AdminMediaDashboard {
+    common.ResponseResult result = 2047;
+    string generated_at = 1;
+    int32 days = 2;
+    int64 total_files = 10;
+    int64 total_bytes = 11;
+    int64 image_files = 12;
+    int64 document_files = 13;
+    int64 video_files = 14;
+    int64 other_files = 15;
+    int64 files_in_period = 16;
+    int64 bytes_in_period = 17;
+    int64 images_missing_alt_text = 18;
+    repeated MediaActivityDay activity = 20;
+    repeated MimeTypeSummary top_mime_types = 21;
+}
+
+message FileUpload {
+    bytes file_content = 1;
+    string file_name = 2;
+    string mime_type = 3;
+    int64 uploader_id = 4;
+    string alt_text = 5;
+    string caption = 6;
+}
+
+message UploadedFile {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string url = 2;
+    string file_name = 3;
+    string mime_type = 4;
+    int64 file_size = 5;
+}
+
+message FileLookup {
+    int64 id = 1;
+}
+
+message FileBatch {
+    repeated int64 ids = 1;
+}
+
+message FileCollection {
+    common.ResponseResult result = 2047;
+    repeated MediaFileMessage files = 1;
+}
+
+message FileUrls {
+    common.ResponseResult result = 2047;
+    map<int64, string> urls = 1;
+}
+
+message FileDetail {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string url = 2;
+    string file_name = 3;
+    string mime_type = 4;
+    int64 file_size = 5;
+    int64 width = 6;
+    int64 height = 7;
+    string alt_text = 8;
+    string caption = 9;
+}
+
+message FileParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    string mime_type = 5;
+    optional int64 uploader_id = 6;
+}
+
+message MediaFileMessage {
+    int64 id = 1;
+    int64 uploader_id = 2;
+    string url = 3;
+    string file_name = 4;
+    string original_file_name = 5;
+    string mime_type = 6;
+    int64 file_size = 7;
+    int32 width = 8;
+    int32 height = 9;
+    string alt_text = 10;
+    string caption = 11;
+    string created_at = 12;
+}
+
+message FileCatalog {
+    common.ResponseResult result = 2047;
+    repeated MediaFileMessage files = 1;
+    string before = 2;
+    string after = 3;
+    int64 total_count = 4;
+}
+
+message DeleteFileResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+

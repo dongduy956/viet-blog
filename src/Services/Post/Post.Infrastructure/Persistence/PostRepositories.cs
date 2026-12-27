@@ -1,0 +1,125 @@
+using Contracts.Persistence;
+using Contracts.Common;
+using Contracts.Interfaces;
+using Post.Domain.Entities;
+using Post.Domain.Interfaces;
+using Microsoft.EntityFrameworkCore;
+using PostEntity = Post.Domain.Entities.PostEntity;
+
+namespace Post.Infrastructure.Persistence;
+
+public sealed class ImportBatchReceiptRepository(PostDbContext context) : IImportBatchReceiptRepository
+{
+    public Task<ImportBatchReceiptEntity?> FindAsync(
+        long jobId,
+        int batchIndex,
+        string resourceType,
+        CancellationToken cancellationToken = default) =>
+        context.ImportBatchReceipts.AsNoTracking().SingleOrDefaultAsync(receipt =>
+            receipt.JobId == jobId &&
+            receipt.BatchIndex == batchIndex &&
+            receipt.ResourceType == resourceType,
+            cancellationToken);
+
+    public async Task AddAsync(
+        ImportBatchReceiptEntity receipt,
+        CancellationToken cancellationToken = default) =>
+        await context.ImportBatchReceipts.AddAsync(receipt, cancellationToken);
+}
+
+public class PostRepository : Repository<PostEntity>, IPostRepository
+{
+    public PostRepository(PostDbContext context) : base(context) { }
+
+    public async Task<PostEntity?> GetBySlugAsync(string slug, CancellationToken ct = default)
+        => await DbSet.Include(p => p.Tags).FirstOrDefaultAsync(p => p.Slug == slug, ct);
+
+    public async Task<(List<PostEntity> Posts, long TotalCount)> ListAsync(
+        int page, int pageSize, string? status, long? categoryId, long? authorId, CancellationToken ct = default)
+    {
+        var query = DbSet.Include(p => p.Tags).AsQueryable();
+        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(p => p.Status == status);
+        if (categoryId.HasValue && categoryId > 0) query = query.Where(p => p.CategoryId == categoryId);
+        if (authorId.HasValue && authorId > 0) query = query.Where(p => p.AuthorId == authorId);
+
+        var total = await query.LongCountAsync(ct);
+        var posts = await query.OrderByDescending(p => p.CreatedAt)
+            .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
+        return (posts, total);
+    }
+}
+
+public class CategoryRepository : Repository<CategoryEntity>, ICategoryRepository
+{
+    public CategoryRepository(PostDbContext context) : base(context) { }
+
+    public new async Task<List<CategoryEntity>> GetAllAsync(CancellationToken ct = default)
+        => await DbSet.Where(c => c.IsActive).OrderBy(c => c.SortOrder).ToListAsync(ct);
+
+    public async Task<bool> IsSlugTakenAsync(string slug, CancellationToken ct = default)
+        => await DbSet.AnyAsync(c => c.Slug == slug && c.DeletedAt == null, ct);
+
+    public async Task<bool> IsNameTakenAsync(string name, CancellationToken ct = default)
+        => await DbSet.AnyAsync(c => c.Name == name && c.DeletedAt == null, ct);
+}
+
+public class TagRepository : Repository<TagEntity>, ITagRepository
+{
+    public TagRepository(PostDbContext context) : base(context) { }
+
+    public new async Task<List<TagEntity>> GetAllAsync(CancellationToken ct = default)
+        => await DbSet.Where(t => t.IsActive).OrderBy(t => t.Name).ToListAsync(ct);
+
+    public async Task<bool> IsSlugTakenAsync(string slug, CancellationToken ct = default)
+        => await DbSet.AnyAsync(t => t.Slug == slug && t.DeletedAt == null, ct);
+
+    public async Task<bool> IsNameTakenAsync(string name, CancellationToken ct = default)
+        => await DbSet.AnyAsync(t => t.Name == name && t.DeletedAt == null, ct);
+}
+
+public class CommentRepository : Repository<CommentEntity>, ICommentRepository
+{
+    public CommentRepository(PostDbContext context) : base(context) { }
+
+    public async Task<(List<CommentEntity> Comments, long TotalCount)> ListByPostAsync(
+        long postId, string? before, string? after, int limit, CancellationToken ct = default)
+    {
+        var query = DbSet.Where(c => c.PostId == postId && c.Status == "approved");
+        var total = await query.LongCountAsync(ct);
+        var cursor = !string.IsNullOrEmpty(after) ? after : before;
+        if (!string.IsNullOrEmpty(cursor))
+        {
+            var payload = CursorHelper.Decode<CursorPayload>(cursor);
+            var createdAt = new DateTime(payload.CreatedAtTicks, DateTimeKind.Utc);
+            query = !string.IsNullOrEmpty(after)
+                ? query.Where(comment => comment.CreatedAt > createdAt ||
+                    comment.CreatedAt == createdAt && comment.Id > payload.LastId)
+                : query.Where(comment => comment.CreatedAt < createdAt ||
+                    comment.CreatedAt == createdAt && comment.Id < payload.LastId);
+        }
+        var ordered = !string.IsNullOrEmpty(before)
+            ? query.OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id)
+            : query.OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id);
+        var comments = await ordered.Take(limit + 1).ToListAsync(ct);
+        return (comments, total);
+    }
+}
+
+public class SeriesRepository : Repository<SeriesEntity>, ISeriesRepository
+{
+    public SeriesRepository(PostDbContext context) : base(context) { }
+
+    public async Task<bool> IsSlugTakenAsync(string slug, CancellationToken ct = default)
+        => await DbSet.AnyAsync(s => s.Slug == slug && s.DeletedAt == null, ct);
+}
+
+public class SavedPostRepository : Repository<SavedPostEntity>, ISavedPostRepository
+{
+    public SavedPostRepository(PostDbContext context) : base(context) { }
+}
+
+public class PostViewRepository : Repository<PostViewEntity>, IPostViewRepository
+{
+    public PostViewRepository(PostDbContext context) : base(context) { }
+}
+

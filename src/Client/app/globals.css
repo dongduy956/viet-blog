@@ -1,0 +1,887 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+    --background: #fafaf9;
+    --foreground: #0f172a;
+    --text-secondary: #475569;
+    --primary: #235c52;
+    --primary-ink: #235c52;
+    --primary-hover: #1b4941;
+    --primary-active: #153933;
+    --primary-light: #eef5f3;
+    --surface-card: #ffffff;
+    --surface-muted: #f4f6f5;
+    --border-subtle: #e6e9e7;
+    --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+        "Helvetica Neue", Arial, sans-serif;
+}
+
+.dark {
+    --background: #0c1015;
+    --foreground: #f8fafc;
+    --text-secondary: #94a3b8;
+    --primary: #2a6f63;
+    --primary-ink: #34d399;
+    --primary-hover: #358376;
+    --primary-active: #20574d;
+    --primary-light: rgba(42, 111, 99, 0.18);
+    --surface-card: #131922;
+    --surface-muted: #18202b;
+    --border-subtle: #1e2836;
+    color-scheme: dark;
+}
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-text-secondary: var(--text-secondary);
+    --color-primary: var(--primary);
+    --color-primary-ink: var(--primary-ink);
+}
+
+@layer base {
+    a {
+        color: inherit;
+        text-decoration: inherit;
+    }
+}
+
+/* ==========================================================================
+   Universal Single Font Family Enforcement
+   Enforces 1 unified font across the entire UI for flawless consistency
+   ========================================================================== */
+html,
+body,
+button,
+input,
+optgroup,
+select,
+textarea,
+table,
+th,
+td,
+.ant-typography,
+.ant-btn,
+.ant-input,
+.ant-select,
+.ant-table,
+.ant-modal,
+.ant-menu,
+.ant-dropdown,
+.ant-tag,
+.ant-card,
+.ant-badge,
+.ant-tabs,
+.ant-drawer,
+.ant-popover,
+.ant-tooltip,
+.ant-segmented,
+.ant-form-item,
+[class*="ant-"] {
+    font-family:
+        var(--font-sans) !important;
+}
+
+/* ==========================================================================
+   Unified Delicate Slim Scrollbar (4px)
+   Matches Sidebar aesthetic across the entire application:
+   - Width / Height: 4px
+   - Track: transparent
+   - Thumb: rgba(148, 163, 184, 0.25) pill (border-radius: 9999px)
+   - Hover: rgba(100, 116, 139, 0.45)
+   ========================================================================== */
+* {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.25) transparent;
+}
+
+::-webkit-scrollbar,
+*::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+
+::-webkit-scrollbar-track,
+*::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25);
+    border-radius: 9999px;
+    transition: background 0.15s ease;
+}
+
+::-webkit-scrollbar-thumb:hover,
+*::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.45);
+}
+
+::-webkit-scrollbar-corner,
+*::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+/* Glassmorphism helpers */
+.glass-panel {
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(226, 232, 240, 0.8);
+}
+
+.glass-panel-dark {
+    background: rgba(19, 25, 34, 0.88);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-subtle);
+}
+
+/* Micro animations */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fade-in {
+    animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Admin keyboard focus ring */
+.admin-focus-ring:focus-visible {
+    outline: 2px solid var(--primary-ink);
+    outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Clean Minimalist Ant Design Table Styling
+   Removes clutter, vertical dividers, and thick scrollbars
+   ========================================================================== */
+.ant-table-wrapper {
+    width: 100%;
+    max-width: 100%;
+}
+
+.ant-table {
+    background: transparent !important;
+    font-family: inherit !important;
+}
+
+.ant-table-container {
+    border-radius: 0.75rem !important;
+}
+
+.ant-table-thead > tr > th {
+    background: var(--surface-muted) !important;
+    color: var(--text-secondary) !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+    padding: 9px 12px !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    white-space: nowrap !important;
+}
+
+/* Prevent mobile AntD Segmented pills from clipping inside horizontal scrollers */
+.admin-segmented-scroll.ant-segmented {
+    max-width: none !important;
+    width: max-content !important;
+}
+
+/* Remove ugly vertical column separator in headers */
+.ant-table-thead > tr > th::before {
+    display: none !important;
+}
+
+.ant-table-thead > tr > th:first-child,
+.ant-table-tbody > tr > td:first-child {
+    padding-inline-start: 16px !important;
+}
+
+.ant-table-thead > tr > th:last-child,
+.ant-table-tbody > tr > td:last-child {
+    padding-inline-end: 16px !important;
+}
+
+.ant-table-tbody > tr > td {
+    padding: 8px 12px !important;
+    font-size: 13px !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    transition: background-color 0.15s ease !important;
+}
+
+.ant-table-tbody > tr:hover > td {
+    background: var(--surface-muted) !important;
+}
+
+.ant-table-tbody > tr:last-child > td {
+    border-bottom: none !important;
+}
+
+/* Dark theme table overrides */
+.dark .ant-table-thead > tr > th {
+    background: var(--surface-muted) !important;
+    color: var(--text-secondary) !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+.dark .ant-table-tbody > tr > td {
+    border-bottom: 1px solid var(--border-subtle) !important;
+    color: #e2e8f0 !important;
+}
+
+.dark .ant-table-tbody > tr:hover > td {
+    background: var(--surface-muted) !important;
+}
+
+/* Compact table sizing */
+.ant-table.ant-table-small .ant-table-thead > tr > th,
+.table-compact .ant-table-thead > tr > th {
+    padding: 6px 10px !important;
+}
+
+.ant-table.ant-table-small .ant-table-tbody > tr > td,
+.table-compact .ant-table-tbody > tr > td {
+    padding: 5px 10px !important;
+}
+
+/* Slim and elegant horizontal scrollbar for tables */
+.ant-table-content::-webkit-scrollbar,
+.ant-table-body::-webkit-scrollbar,
+.ant-table-header::-webkit-scrollbar {
+    height: 4px !important;
+    width: 4px !important;
+}
+
+.ant-table-content::-webkit-scrollbar-track,
+.ant-table-body::-webkit-scrollbar-track,
+.ant-table-header::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+
+.ant-table-content::-webkit-scrollbar-thumb,
+.ant-table-body::-webkit-scrollbar-thumb,
+.ant-table-header::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25) !important;
+    border-radius: 9999px !important;
+}
+
+.ant-table-content::-webkit-scrollbar-thumb:hover,
+.ant-table-body::-webkit-scrollbar-thumb:hover,
+.ant-table-header::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.45) !important;
+}
+
+/* Checkbox alignment */
+.ant-table-selection-column {
+    padding-inline-start: 16px !important;
+    padding-inline-end: 4px !important;
+    width: 44px !important;
+    min-width: 44px !important;
+}
+
+/* ==========================================================================
+   Modern Fixed-Bounds Modal & Form Styling (Linear / Stripe style)
+   Ensures modals stay within viewport, header & footer are pinned,
+   and long forms scroll smoothly inside the body without pushing buttons away.
+   ========================================================================== */
+.ant-modal {
+    max-width: calc(100vw - 32px) !important;
+    margin: auto !important;
+    top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Remove Ant Design ::before pseudo-element that breaks flexbox centering */
+.ant-modal-wrap::before,
+.ant-modal-centered::before {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    content: none !important;
+}
+
+.ant-modal-wrap {
+    display: flex !important;
+    padding: 24px 16px !important;
+    overflow-y: auto !important;
+    /* Using margin: auto on .ant-modal handles centering without negative scroll clipping */
+}
+
+.ant-modal-content {
+    background: var(--surface-card) !important;
+    border-radius: 0.75rem !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    box-shadow:
+        0 20px 25px -5px rgba(15, 23, 42, 0.1),
+        0 8px 10px -6px rgba(15, 23, 42, 0.05) !important;
+    border: 1px solid var(--border-subtle) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    max-height: calc(100vh - 48px) !important;
+    max-height: calc(100dvh - 48px) !important;
+}
+
+.ant-modal-header {
+    padding: 16px 20px !important;
+    margin-bottom: 0 !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+    background: var(--surface-card) !important;
+    flex-shrink: 0 !important;
+}
+
+.ant-modal-title {
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    color: var(--foreground) !important;
+}
+
+.ant-modal-close {
+    top: 14px !important;
+    right: 16px !important;
+    color: var(--text-secondary) !important;
+    border-radius: 0.5rem !important;
+    transition: all 0.15s ease !important;
+}
+
+.ant-modal-close:hover {
+    background-color: var(--surface-muted) !important;
+    color: var(--foreground) !important;
+}
+
+.ant-modal-body {
+    padding: 20px !important;
+    overflow-y: auto !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important; /* CRITICAL: Enables shrinking and inner scrolling */
+    max-height: calc(100vh - 170px) !important;
+    max-height: calc(100dvh - 170px) !important;
+    overscroll-behavior: contain !important;
+}
+
+/* Modal Body Scrollbar */
+.ant-modal-body::-webkit-scrollbar,
+.ant-modal-wrap::-webkit-scrollbar {
+    width: 4px !important;
+    height: 4px !important;
+}
+.ant-modal-body::-webkit-scrollbar-track,
+.ant-modal-wrap::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+.ant-modal-body::-webkit-scrollbar-thumb,
+.ant-modal-wrap::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25) !important;
+    border-radius: 9999px !important;
+}
+.ant-modal-body::-webkit-scrollbar-thumb:hover,
+.ant-modal-wrap::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.45) !important;
+}
+
+.ant-modal-footer {
+    padding: 12px 20px !important;
+    margin-top: 0 !important;
+    border-top: 1px solid var(--border-subtle) !important;
+    background: var(--surface-muted) !important;
+    flex-shrink: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+}
+
+.ant-modal-footer .ant-btn {
+    border-radius: 0.5rem !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    padding: 6px 16px !important;
+    height: auto !important;
+}
+
+/* Dark theme modal overrides */
+.dark .ant-modal-content {
+    background: var(--surface-card) !important;
+    border: 1px solid var(--border-subtle) !important;
+    box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.6) !important;
+}
+
+.dark .ant-modal-header {
+    background: var(--surface-card) !important;
+    border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+.dark .ant-modal-title {
+    color: var(--foreground) !important;
+}
+
+.dark .ant-modal-close {
+    color: var(--text-secondary) !important;
+}
+
+.dark .ant-modal-close:hover {
+    background-color: var(--surface-muted) !important;
+    color: var(--foreground) !important;
+}
+
+.dark .ant-modal-footer {
+    background: var(--surface-muted) !important;
+    border-top: 1px solid var(--border-subtle) !important;
+}
+
+/* Ant Design Form Clean Modern Spacing & Labels */
+.ant-form-item {
+    margin-bottom: 16px !important;
+}
+
+.ant-form-item-label > label {
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    color: #334155 !important;
+    height: auto !important;
+}
+
+.ant-form-item-label {
+    padding-bottom: 4px !important;
+}
+
+/* Modern Input, Textarea & Select styling */
+.ant-input,
+.ant-input-password,
+.ant-select-selector,
+.ant-input-number {
+    border-radius: 0.5rem !important;
+    border-color: #d1d5db !important;
+    font-size: 13px !important;
+    transition: all 0.15s ease !important;
+}
+
+.ant-input:hover,
+.ant-input-password:hover,
+.ant-select-selector:hover,
+.ant-input-number:hover {
+    border-color: #235c52 !important;
+}
+
+.ant-input:focus,
+.ant-input-focused,
+.ant-input-password-focused,
+.ant-select-focused .ant-select-selector,
+.ant-input-number-focused {
+    border-color: #235c52 !important;
+    box-shadow: 0 0 0 3px rgba(35, 92, 82, 0.15) !important;
+}
+
+/* ==========================================================================
+   Admin Modern Light Sidebar Harmony (App Luxury Style)
+   Seamless, sleek, minimalist light navigation harmonizing with the entire UI.
+   ========================================================================== */
+.ant-layout-sider {
+    background: var(--surface-card) !important;
+}
+
+.ant-layout-sider-children {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 100% !important;
+    overflow: hidden !important;
+}
+
+.ant-menu-light {
+    background: transparent !important;
+    border-inline-end: none !important;
+}
+
+.ant-menu-light .ant-menu-item {
+    color: #475569 !important; /* slate-600 */
+    border-radius: 0.625rem !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    transition: all 0.15s ease !important;
+    margin-inline: 8px !important;
+    width: calc(100% - 16px) !important;
+}
+
+.ant-menu-light .ant-menu-item:hover {
+    color: #235c52 !important;
+    background-color: rgba(35, 92, 82, 0.06) !important;
+}
+
+.ant-menu-light .ant-menu-item-selected {
+    background-color: rgba(35, 92, 82, 0.1) !important;
+    color: #235c52 !important;
+    font-weight: 700 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.ant-menu-light .ant-menu-item-selected .anticon {
+    color: #235c52 !important;
+}
+
+.ant-menu-light .ant-menu-item-group-title {
+    color: #94a3b8 !important; /* slate-400 */
+    font-size: 11px !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.05em !important;
+    text-transform: uppercase !important;
+    padding-left: 16px !important;
+    padding-top: 16px !important;
+    padding-bottom: 6px !important;
+}
+
+.ant-menu-light .ant-menu-submenu-title {
+    color: #475569 !important;
+    border-radius: 0.625rem !important;
+    font-size: 13px !important;
+    font-weight: 500 !important;
+    margin-inline: 8px !important;
+    width: calc(100% - 16px) !important;
+}
+
+.ant-menu-light .ant-menu-submenu-title:hover {
+    color: #235c52 !important;
+    background-color: rgba(35, 92, 82, 0.06) !important;
+}
+
+.ant-menu-light .ant-menu-sub {
+    background: var(--surface-muted) !important;
+    border-radius: 0.5rem !important;
+    border: 1px solid var(--border-subtle) !important;
+}
+
+/* Submenu Flyout Popup in Collapsed mode */
+.ant-menu-submenu-popup .ant-menu-light {
+    background: var(--surface-card) !important;
+    border: 1px solid var(--border-subtle) !important;
+    border-radius: 0.625rem !important;
+    box-shadow: 0 10px 15px -3px rgba(15, 23, 42, 0.08) !important;
+}
+
+.ant-menu-submenu-popup .ant-menu-light .ant-menu-item {
+    margin: 4px 8px !important;
+    width: calc(100% - 16px) !important;
+}
+
+/* Dark theme sidebar and menu */
+.dark .ant-layout-sider {
+    background: var(--surface-card) !important;
+}
+
+.dark .ant-menu-dark,
+.dark .ant-menu-light {
+    background: transparent !important;
+}
+
+.dark .ant-menu-light .ant-menu-item,
+.dark .ant-menu-dark .ant-menu-item {
+    color: #94a3b8 !important;
+    border-radius: 0.625rem !important;
+    margin-inline: 8px !important;
+    width: calc(100% - 16px) !important;
+}
+
+.dark .ant-menu-light .ant-menu-item:hover,
+.dark .ant-menu-dark .ant-menu-item:hover {
+    color: #34d399 !important;
+    background-color: rgba(42, 111, 99, 0.15) !important;
+}
+
+.dark .ant-menu-light .ant-menu-item-selected,
+.dark .ant-menu-dark .ant-menu-item-selected {
+    background-color: rgba(42, 111, 99, 0.25) !important;
+    color: #34d399 !important;
+    font-weight: 700 !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+.dark .ant-menu-light .ant-menu-item-selected .anticon,
+.dark .ant-menu-dark .ant-menu-item-selected .anticon {
+    color: #34d399 !important;
+}
+
+.dark .ant-menu-light .ant-menu-item-group-title,
+.dark .ant-menu-dark .ant-menu-item-group-title {
+    color: #64748b !important;
+}
+
+.dark .ant-menu-submenu-popup .ant-menu-light,
+.dark .ant-menu-submenu-popup .ant-menu-dark {
+    background: #131922 !important;
+    border: 1px solid #1e2836 !important;
+    box-shadow: 0 10px 25px -4px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* Custom Slim Scrollbar inside Sidebar Menu */
+.ant-layout-sider .overflow-y-auto::-webkit-scrollbar,
+.ant-drawer .overflow-y-auto::-webkit-scrollbar {
+    width: 4px !important;
+    height: 4px !important;
+}
+.ant-layout-sider .overflow-y-auto::-webkit-scrollbar-track,
+.ant-drawer .overflow-y-auto::-webkit-scrollbar-track {
+    background: transparent !important;
+}
+.ant-layout-sider .overflow-y-auto::-webkit-scrollbar-thumb,
+.ant-drawer .overflow-y-auto::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25) !important;
+    border-radius: 9999px !important;
+}
+.ant-layout-sider .overflow-y-auto::-webkit-scrollbar-thumb:hover,
+.ant-drawer .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.45) !important;
+}
+
+/* Ant Design Select & Dropdown Virtual List Scrollbars */
+.rc-virtual-list-scrollbar {
+    width: 4px !important;
+}
+.rc-virtual-list-scrollbar .rc-virtual-list-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.25) !important;
+    border-radius: 9999px !important;
+}
+.rc-virtual-list-scrollbar .rc-virtual-list-scrollbar-thumb:hover {
+    background: rgba(100, 116, 139, 0.45) !important;
+}
+
+/* Layout Header Resets - Prevents Ant Design 64px line-height inheritance issues */
+.ant-layout-header {
+    line-height: normal !important;
+    height: 64px !important;
+}
+
+/* Dark theme drawer and dropdown overrides */
+.dark .ant-drawer-content {
+    background: #131922 !important;
+    color: #f1f5f9 !important;
+}
+.dark .ant-drawer-header {
+    background: #131922 !important;
+    border-bottom: 1px solid #1e2836 !important;
+    color: #f1f5f9 !important;
+}
+.dark .ant-drawer-title {
+    color: #f1f5f9 !important;
+}
+.dark .ant-drawer-close {
+    color: #94a3b8 !important;
+}
+.dark .ant-dropdown-menu {
+    background: #131922 !important;
+    border: 1px solid #1e2836 !important;
+}
+.dark .ant-dropdown-menu-item {
+    color: #e2e8f0 !important;
+}
+.dark .ant-dropdown-menu-item:hover {
+    background: var(--surface-muted) !important;
+}
+
+/* ==========================================================================
+   Responsive Drawer Controls
+   Ensures drawers never exceed mobile screen widths
+   ========================================================================== */
+.ant-drawer-content-wrapper {
+    max-width: calc(100vw - 24px) !important;
+}
+
+@media (max-width: 480px) {
+    .ant-drawer-content-wrapper {
+        max-width: 88vw !important;
+    }
+}
+
+@media (max-width: 639px) {
+    .admin-form-drawer .ant-drawer-content-wrapper {
+        max-width: 100vw !important;
+        width: 100vw !important;
+    }
+}
+
+/* ==========================================================================
+   Ant Design Notification Mobile & Dark Mode Overrides
+   Fixes cutoffs/offsets on 320px/390px/480px viewports (UI-IMP-17)
+   ========================================================================== */
+.ant-notification {
+    max-width: calc(100vw - 16px) !important;
+    box-sizing: border-box !important;
+}
+
+@media (max-width: 480px) {
+    .ant-notification {
+        width: calc(100vw - 16px) !important;
+        right: 8px !important;
+        left: 8px !important;
+        margin: 0 auto !important;
+    }
+    .ant-notification-topRight,
+    .ant-notification-bottomRight,
+    .ant-notification-topLeft,
+    .ant-notification-bottomLeft {
+        right: 8px !important;
+        left: 8px !important;
+    }
+    .ant-notification-notice {
+        width: 100% !important;
+        max-width: 100% !important;
+        margin-inline-start: 0 !important;
+        margin-inline-end: 0 !important;
+        padding: 12px 14px !important;
+    }
+}
+
+.ant-notification-notice {
+    max-width: calc(100vw - 16px) !important;
+    border-radius: 0.75rem !important;
+    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.1), 0 8px 10px -6px rgba(15, 23, 42, 0.05) !important;
+}
+
+.dark .ant-notification-notice {
+    background: #131922 !important;
+    border: 1px solid #1e2836 !important;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5) !important;
+}
+
+.dark .ant-notification-notice-message {
+    color: #f8fafc !important;
+}
+
+.dark .ant-notification-notice-description {
+    color: #94a3b8 !important;
+}
+
+.dark .ant-notification-notice-close {
+    color: #94a3b8 !important;
+}
+
+.dark .ant-notification-notice-close:hover {
+    color: #f8fafc !important;
+}
+
+.dark .ant-notification-notice-icon {
+    font-size: 18px !important;
+}
+
+/* ==========================================================================
+   Ant Design Popover, Popconfirm & Picker Dark Theme Overrides
+   ========================================================================== */
+.dark .ant-popover-inner {
+    background-color: #131922 !important;
+    border: 1px solid #1e2836 !important;
+    color: #f1f5f9 !important;
+}
+
+.dark .ant-popover-title {
+    color: #f1f5f9 !important;
+    border-bottom: 1px solid #1e2836 !important;
+}
+
+.dark .ant-popconfirm-message-text {
+    color: #e2e8f0 !important;
+}
+
+.dark .ant-popconfirm-description {
+    color: #94a3b8 !important;
+}
+
+.dark .ant-picker-dropdown {
+    background-color: #131922 !important;
+}
+
+.dark .ant-picker-panel-container {
+    background-color: #131922 !important;
+    border: 1px solid #1e2836 !important;
+    color: #f1f5f9 !important;
+}
+
+.dark .ant-picker-header {
+    color: #f1f5f9 !important;
+    border-bottom: 1px solid #1e2836 !important;
+}
+
+.dark .ant-picker-content th {
+    color: #94a3b8 !important;
+}
+
+.dark .ant-picker-cell {
+    color: #64748b !important;
+}
+
+.dark .ant-picker-cell-in-view {
+    color: #cbd5e1 !important;
+}
+
+.dark .ant-picker-cell-in-view.ant-picker-cell-selected .ant-picker-cell-inner {
+    background-color: #235c52 !important;
+    color: #ffffff !important;
+}
+
+.dark .ant-picker-cell-in-view:hover .ant-picker-cell-inner {
+    background-color: rgba(35, 92, 82, 0.25) !important;
+}
+
+/* Select option styling in native controls */
+select option {
+    background-color: #ffffff;
+    color: #0f172a;
+}
+
+.dark select option {
+    background-color: #131922;
+    color: #f8fafc;
+}
+
+
+
+/* Admin import/export notification center */
+.system-notification-popover { width: min(430px, calc(100vw - 24px)) !important; max-width: calc(100vw - 24px) !important; }
+.system-notification-popover .ant-popover-inner { width: 100%; padding: 0; overflow: hidden; background: var(--surface-card); border: 1px solid var(--border-subtle); box-shadow: 0 12px 32px rgba(15, 23, 42, .12); }
+.system-notification-popover .ant-popover-title { margin: 0; padding: 16px 20px 12px; font-size: 16px; color: var(--foreground); border-bottom: 1px solid var(--border-subtle); }
+.system-notification-panel { width: 100%; }
+.system-notification-toolbar { display: flex; align-items: center; justify-content: space-between; min-height: 40px; padding: 5px 10px 5px 20px; color: var(--text-secondary); font-size: 12px; background: var(--surface-muted); border-bottom: 1px solid var(--border-subtle); }
+.system-notification-list { max-height: min(520px, 68vh); overflow-y: auto; overscroll-behavior: contain; }
+.system-notification-item { position: relative; display: grid; grid-template-columns: 34px minmax(0,1fr) auto; gap: 10px; align-items: start; padding: 14px 16px; border-top: 1px solid var(--border-subtle); animation: notification-slide-in .28s cubic-bezier(.2,.8,.2,1) both; transition: background-color .15s ease; }
+.system-notification-item:hover { background: var(--surface-muted); }
+.system-notification-status { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; color: var(--primary-ink); background: var(--primary-light); font-size: 16px; }
+.system-notification-item.is-success .system-notification-status { color: #15803d; background: #dcfce7; }
+.system-notification-item.is-warning .system-notification-status { color: #b45309; background: #fef3c7; }
+.system-notification-item.is-error .system-notification-status { color: #dc2626; background: #fee2e2; }
+.system-notification-copy { min-width: 0; }
+.system-notification-copy strong { display: block; color: var(--foreground); font-size: 13px; line-height: 1.4; }
+.system-notification-copy p { margin: 4px 0; color: var(--text-secondary); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.system-notification-copy time { color: var(--text-secondary); font-size: 11px; }
+.system-notification-download { align-self: center; border-radius: 8px !important; background: var(--primary) !important; box-shadow: none !important; }
+.system-notification-empty { display: flex; min-height: 200px; padding: 28px; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--text-secondary); }
+.system-notification-empty strong { margin: 12px 0 4px; color: var(--foreground); }
+.system-notification-empty span:last-child { max-width: 260px; font-size: 12px; }
+.system-notification-empty-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; color: var(--primary-ink); background: var(--primary-light); font-size: 22px; }
+.system-notification-badge { position: absolute; top: -5px; right: -5px; display: grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border: 2px solid var(--surface-card); border-radius: 999px; color: white; background: #ef4444; font-size: 9px; font-weight: 800; line-height: 1; animation: notification-badge-pop .32s cubic-bezier(.2,1.7,.4,1) both; }
+.system-notification-bell.is-pulsing { animation: notification-bell-ring .6s ease-in-out; }
+.dark .system-notification-popover .ant-popover-inner { border-color: var(--border-subtle); background: var(--surface-card); box-shadow: 0 16px 40px rgba(0, 0, 0, .45); }
+.dark .system-notification-popover .ant-popover-title { border-color: var(--border-subtle); color: var(--foreground); }
+.dark .system-notification-toolbar { color: var(--text-secondary); background: var(--surface-muted); border-color: var(--border-subtle); }
+.dark .system-notification-item { border-color: var(--border-subtle); }
+.dark .system-notification-item:hover { background: var(--surface-muted); }
+.dark .system-notification-item.is-success .system-notification-status { color: #34d399; background: rgba(52, 211, 153, 0.14); }
+.dark .system-notification-item.is-warning .system-notification-status { color: #fbbf24; background: rgba(251, 191, 36, 0.14); }
+.dark .system-notification-item.is-error .system-notification-status { color: #f87171; background: rgba(248, 113, 113, 0.14); }
+.dark .system-notification-copy strong, .dark .system-notification-empty strong { color: var(--foreground); }
+.dark .system-notification-copy p { color: var(--text-secondary); }
+.dark .system-notification-badge { border-color: var(--surface-card); }
+@keyframes notification-slide-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes notification-badge-pop { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+@keyframes notification-bell-ring { 0%,100% { transform: rotate(0); } 20% { transform: rotate(12deg) scale(1.06); } 40% { transform: rotate(-10deg) scale(1.06); } 60% { transform: rotate(6deg); } 80% { transform: rotate(-4deg); } }
+@media (max-width: 639px) { .system-notification-popover { left: 12px !important; right: auto !important; } }
+@media (prefers-reduced-motion: reduce) { .animate-fade-in, .system-notification-item, .system-notification-badge, .system-notification-bell.is-pulsing { animation: none; transition: none; } }

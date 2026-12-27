@@ -1,0 +1,311 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+import "Protos/common.proto";
+
+package jobs;
+option csharp_namespace = "Contracts.Protos.Jobs";
+
+service JobGrpcService {
+    rpc ExportRoles (RoleExportParams) returns (stream ExportFileChunk);
+    rpc CreateRoleExport (RoleExportParams) returns (JobRecord);
+    rpc ExportUsers (UserExportParams) returns (stream ExportFileChunk);
+    rpc CreateUserExport (UserExportParams) returns (JobRecord);
+    rpc ExportPosts (PostExportParams) returns (stream ExportFileChunk);
+    rpc CreatePostExport (PostExportParams) returns (JobRecord);
+    rpc ExportComments (CommentExportParams) returns (stream ExportFileChunk);
+    rpc CreateCommentExport (CommentExportParams) returns (JobRecord);
+    rpc ExportCategories (CategoryExportParams) returns (stream ExportFileChunk);
+    rpc CreateCategoryExport (CategoryExportParams) returns (JobRecord);
+    rpc ExportSeries (SeriesExportParams) returns (stream ExportFileChunk);
+    rpc CreateSeriesExport (SeriesExportParams) returns (JobRecord);
+    rpc ExportTags (TagExportParams) returns (stream ExportFileChunk);
+    rpc CreateTagExport (TagExportParams) returns (JobRecord);
+    rpc ExportNewsletterSubscriptions (NewsletterSubscriptionExportParams) returns (stream ExportFileChunk);
+    rpc CreateNewsletterSubscriptionExport (NewsletterSubscriptionExportParams) returns (JobRecord);
+    rpc ExportTelegramSubscriptions (TelegramSubscriptionExportParams) returns (stream ExportFileChunk);
+    rpc CreateTelegramSubscriptionExport (TelegramSubscriptionExportParams) returns (JobRecord);
+    rpc ExportBroadcasts (BroadcastExportParams) returns (stream ExportFileChunk);
+    rpc CreateBroadcastExport (BroadcastExportParams) returns (JobRecord);
+    rpc CreateBroadcast (BroadcastCreation) returns (JobRecord);
+    rpc PreviewBroadcast (BroadcastPreviewRequest) returns (BroadcastPreviewResult);
+    rpc ListBroadcasts (BroadcastListParams) returns (BroadcastCatalog);
+    rpc GetBroadcast (JobLookup) returns (BroadcastDetail);
+    rpc DeleteBroadcast (JobLookup) returns (BroadcastDeletionResult);
+    rpc DeleteBroadcasts (BroadcastBatchDeletion) returns (BroadcastBatchDeletionResult);
+    rpc GetJob (JobLookup) returns (JobRecord);
+    rpc ListTransferJobs (TransferJobQuery) returns (TransferJobCatalog);
+    rpc DownloadJob (JobLookup) returns (stream ExportFileChunk);
+}
+
+message AdminBroadcastDashboardQuery {
+    int32 days = 1;
+    int32 recent_limit = 2;
+}
+
+message BroadcastActivityDay {
+    string date = 1;
+    int64 broadcast_count = 2;
+    int64 recipient_count = 3;
+}
+
+message BroadcastChannelSummary {
+    string channel = 1;
+    int64 broadcast_count = 2;
+    int64 recipient_count = 3;
+    int64 succeeded = 4;
+    int64 failed = 5;
+}
+
+message DashboardBroadcastSummary {
+    string id = 1;
+    string channel = 2;
+    string subject = 3;
+    string status = 4;
+    int64 recipient_count = 5;
+    int64 succeeded = 6;
+    int64 failed = 7;
+    string created_at = 8;
+    string scheduled_at = 9;
+}
+
+message AdminBroadcastDashboard {
+    common.ResponseResult result = 2047;
+    string generated_at = 1;
+    int32 days = 2;
+    int64 total_broadcasts = 10;
+    int64 pending_broadcasts = 11;
+    int64 processing_broadcasts = 12;
+    int64 completed_broadcasts = 13;
+    int64 failed_broadcasts = 14;
+    int64 scheduled_broadcasts = 15;
+    int64 broadcasts_in_period = 16;
+    int64 total_recipients = 20;
+    int64 delivered_recipients = 21;
+    int64 failed_recipients = 22;
+    repeated BroadcastActivityDay activity = 30;
+    repeated BroadcastChannelSummary channels = 31;
+    repeated DashboardBroadcastSummary recent_broadcasts = 32;
+    repeated BroadcastChannelSummary period_channels = 33;
+}
+
+service BroadcastExportGrpcService {
+    rpc StreamBroadcasts (BroadcastListParams) returns (stream BroadcastRecord);
+}
+
+message RoleExportParams {
+    string search = 1;
+    optional bool is_system = 2;
+    optional bool is_active = 3;
+    google.protobuf.Timestamp created_at_from = 4;
+    google.protobuf.Timestamp created_at_to = 5;
+    string format = 6;
+}
+
+message UserExportParams {
+    string search = 1;
+    optional bool is_active = 2;
+    repeated int64 role_ids = 3;
+    google.protobuf.Timestamp created_at_from = 4;
+    google.protobuf.Timestamp created_at_to = 5;
+    string format = 6;
+}
+
+message PostExportParams {
+    string search = 1;
+    repeated int64 author_ids = 2;
+    repeated int64 category_ids = 3;
+    repeated string statuses = 4;
+    optional bool is_featured = 5;
+    repeated int64 tag_ids = 6;
+    repeated int64 series_ids = 7;
+    google.protobuf.Timestamp created_at_from = 8;
+    google.protobuf.Timestamp created_at_to = 9;
+    google.protobuf.Timestamp published_at_from = 10;
+    google.protobuf.Timestamp published_at_to = 11;
+    string format = 12;
+}
+
+message CommentExportParams {
+    string search = 1;
+    string status = 2;
+    int64 post_id = 3;
+    google.protobuf.Timestamp created_at_from = 4;
+    google.protobuf.Timestamp created_at_to = 5;
+    string format = 6;
+}
+
+message CategoryExportParams {
+    string search = 1;
+    optional bool is_active = 2;
+    google.protobuf.Timestamp created_at_from = 3;
+    google.protobuf.Timestamp created_at_to = 4;
+    string format = 5;
+}
+
+message SeriesExportParams {
+    string search = 1;
+    optional bool is_active = 2;
+    google.protobuf.Timestamp created_at_from = 3;
+    google.protobuf.Timestamp created_at_to = 4;
+    string format = 5;
+}
+
+message TagExportParams {
+    string search = 1;
+    optional bool is_active = 2;
+    google.protobuf.Timestamp created_at_from = 3;
+    google.protobuf.Timestamp created_at_to = 4;
+    string format = 5;
+}
+
+message NewsletterSubscriptionExportParams {
+    string search = 1;
+    optional bool is_active = 2;
+    google.protobuf.Timestamp subscribed_at_from = 3;
+    google.protobuf.Timestamp subscribed_at_to = 4;
+    string format = 5;
+}
+
+message TelegramSubscriptionExportParams {
+    string search = 1;
+    optional bool is_active = 2;
+    google.protobuf.Timestamp subscribed_at_from = 3;
+    google.protobuf.Timestamp subscribed_at_to = 4;
+    string format = 5;
+}
+
+message BroadcastExportParams {
+    string job_id = 1;
+    string status = 2;
+    optional bool is_scheduled = 3;
+    google.protobuf.Timestamp created_at_from = 4;
+    google.protobuf.Timestamp created_at_to = 5;
+    string format = 6;
+}
+
+message BroadcastRecipient {
+    int64 subscriber_id = 1;
+    string address = 2;
+    string display_name = 3;
+}
+
+message BroadcastCreation {
+    string channel = 1;
+    string subject = 2;
+    string content = 3;
+    repeated BroadcastRecipient recipients = 4;
+    google.protobuf.Timestamp scheduled_at = 5;
+}
+
+message BroadcastPreviewRequest {
+    string channel = 1;
+    string subject = 2;
+    string content = 3;
+    string recipient_address = 4;
+    string recipient_display_name = 5;
+}
+
+message BroadcastPreviewResult {
+    common.ResponseResult result = 2047;
+    string subject = 1;
+    string content = 2;
+}
+
+message BroadcastListParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string job_id = 4;
+    string status = 5;
+    optional bool is_scheduled = 6;
+    google.protobuf.Timestamp created_at_from = 7;
+    google.protobuf.Timestamp created_at_to = 8;
+}
+
+message BroadcastRecord {
+    common.ResponseResult result = 2047;
+    string id = 1;
+    string channel = 2;
+    string subject = 3;
+    int32 recipient_count = 4;
+    int64 requested_by = 5;
+    string status = 6;
+    int64 rows_written = 7;
+    int32 attempts = 8;
+    string error = 9;
+    string result_json = 10;
+    google.protobuf.Timestamp scheduled_at = 11;
+    google.protobuf.Timestamp created_at = 12;
+    google.protobuf.Timestamp started_at = 13;
+    google.protobuf.Timestamp completed_at = 14;
+    int32 succeeded = 15;
+    int32 failed = 16;
+    string requested_by_name = 17;
+}
+
+message BroadcastCatalog {
+    common.ResponseResult result = 2047;
+    repeated BroadcastRecord broadcasts = 1;
+    string before = 2;
+    string after = 3;
+}
+
+message BroadcastDetail {
+    common.ResponseResult result = 2047;
+    BroadcastRecord broadcast = 1;
+    string content = 2;
+    repeated BroadcastRecipient recipients = 3;
+}
+
+message BroadcastDeletionResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message BroadcastBatchDeletion {
+    repeated string ids = 1;
+}
+
+message BroadcastBatchDeletionResult {
+    common.ResponseResult result = 2047;
+    int64 deleted_count = 1;
+}
+
+message JobLookup { string id = 1; }
+
+message TransferJobQuery { int32 limit = 1; }
+
+message TransferJobCatalog {
+    common.ResponseResult result = 2047;
+    repeated JobRecord jobs = 1;
+}
+
+message JobRecord {
+    common.ResponseResult result = 2047;
+    string id = 1;
+    string resource_type = 2;
+    string format = 3;
+    string status = 4;
+    int64 rows_written = 5;
+    int32 attempts = 6;
+    string file_name = 7;
+    int64 file_size = 8;
+    string error = 9;
+    google.protobuf.Timestamp created_at = 10;
+    google.protobuf.Timestamp started_at = 11;
+    google.protobuf.Timestamp completed_at = 12;
+    string job_type = 13;
+    string result_json = 14;
+    google.protobuf.Timestamp scheduled_at = 15;
+}
+
+message ExportFileChunk {
+    common.ResponseResult result = 2047;
+    bytes data = 1;
+    string file_name = 2;
+    string content_type = 3;
+    int64 file_size = 4;
+    string job_id = 5;
+}
+

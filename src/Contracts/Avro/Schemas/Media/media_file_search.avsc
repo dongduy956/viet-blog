@@ -1,0 +1,21 @@
+{
+  "namespace": "Media.Infrastructure.Sinks.Avro",
+  "name": "MediaFileSearch",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "MimeType", "type": "string" },
+    { "name": "FileSize", "type": "long" },
+    { "name": "AltText", "type": ["null", "string"], "default": null },
+    { "name": "CreatedAt", "type": "long" },
+    {
+      "name": "ActionType",
+      "type": {
+        "type": "enum",
+        "name": "MediaFileActionType",
+        "symbols": ["Create", "Update", "Init"],
+        "default": "Update"
+      }
+    }
+  ]
+}

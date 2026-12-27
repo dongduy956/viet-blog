@@ -1,0 +1,19 @@
+{
+  "namespace": "Post.Infrastructure.Sinks.Avro",
+  "name": "PostViewSearch",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "PostId", "type": "long" },
+    { "name": "ViewedAt", "type": "long" },
+    {
+      "name": "ActionType",
+      "type": {
+        "type": "enum",
+        "name": "PostViewActionType",
+        "symbols": ["Create", "Update", "Init"],
+        "default": "Update"
+      }
+    }
+  ]
+}

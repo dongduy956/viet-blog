@@ -1,0 +1,155 @@
+.controls {
+  min-width: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--surface-card);
+}
+.controls :global(.admin-filters) {
+  border: none;
+  box-shadow: none;
+}
+.controls :global(.admin-filter-controls) > div:first-child { max-width: none; }
+.states {
+  display: flex;
+  gap: 16px;
+  margin-inline: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.states button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  margin-bottom: -1px;
+  padding: 0 8px;
+  border-bottom: 2px solid transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: color 150ms, border-color 150ms;
+}
+.states button:hover, .states button[aria-pressed=true] { color: var(--primary-ink); }
+.states button[aria-pressed=true] { border-color: currentColor; font-weight: 650; }
+.controls .postFilter { width: 182px; }
+.controls .range { width: 272px; }
+.extra {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.extra .postFilter { grid-column: 1 / -1; width: 100%; }
+
+.preview, .full, .post, .open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.page :global(.admin-data .ant-table-content) > table {
+  width: 100% !important;
+  table-layout: fixed !important;
+}
+.open {
+  width: 100%;
+  border-radius: 6px;
+  text-align: start;
+  cursor: pointer;
+  color: var(--foreground);
+  gap: 8px;
+}
+.open:hover .excerpt, .open:focus-visible .excerpt { color: var(--primary-ink); text-decoration: underline; }
+.sender, .meta, .actions, .footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sender .avatar {
+  flex-shrink: 0;
+  background: var(--primary-light);
+  color: var(--primary-ink);
+  font-weight: 600;
+  font-size: 14px;
+}
+.sender strong, .detail {
+  display: block;
+  line-height: 1.5;
+}
+.sender strong { font-size: 14px; font-weight: 600; }
+.preview .sender strong, .preview .detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.detail, .meta, .sender time, .full time {
+  font-size: 12px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.meta { flex-wrap: wrap; gap: 6px; }
+.stamp {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin-left: auto;
+  flex-shrink: 0;
+  max-width: 50%;
+}
+.excerpt, .preview .post > :last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.excerpt { font-size: 14px; line-height: 1.55; }
+.post { gap: 4px; line-height: 1.5; }
+.post a { color: var(--primary-ink); font-weight: 500; text-decoration: none; }
+.post a:hover { text-decoration: underline; }
+.inlinePost { display: none; }
+.actions, .footer { justify-content: flex-end; gap: 8px; }
+.actions :global(.ant-btn), .footer :global(.ant-btn) {
+  min-height: 38px;
+  border-radius: 10px;
+  box-shadow: none;
+  font-weight: 500;
+}
+.actions :global(.ant-btn-icon-only) { min-width: 38px; font-size: 18px; }
+.full { gap: 16px; }
+.full .sender strong { font-size: 16px; }
+.full .detail, .full time, .full .meta { font-size: 14px; }
+.full p {
+  margin: 0;
+  padding: 16px;
+  color: var(--foreground);
+  background: var(--surface-muted);
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+}
+.footer { flex-wrap: wrap; padding-block: 4px; }
+.footer :global(.ant-btn-dangerous) { margin-inline-end: auto; }
+
+@media (max-width: 1199.98px) {
+  .inlinePost { display: block; }
+  .preview .post { font-size: 13px; padding-top: 6px; border-top: 1px solid var(--border-subtle); }
+}
+@media (max-width: 991.98px) {
+  .controls :global(.admin-filter-controls) > :global(.ant-select) { min-width: 120px; }
+}
+@media (max-width: 767.98px) {
+  .preview { max-width: none; gap: 8px; }
+  .sender { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; }
+  .sender .avatar { grid-row: span 2; align-self: start; }
+  .stamp { margin: 2px 0 0; flex-flow: row wrap; gap: 2px 8px; max-width: none; }
+  .actions :global(.ant-btn), .footer :global(.ant-btn) { min-height: 44px; }
+  .actions :global(.ant-btn-icon-only) { min-width: 44px; }
+  .footer :global(.ant-btn) { flex: 1 1 40%; }
+}
+@media (max-width: 639.98px) {
+  .controls :global(.admin-filter-controls) > button { flex-grow: 1; }
+}
+@media (max-width: 420px) {
+  .extra { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Fluid.Core" />
+    <PackageReference Include="Google.Protobuf" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Jobs.Domain/Jobs.Domain.csproj" />
+    <ProjectReference Include="../../../Contracts/Contracts.csproj" />
+    <ProjectReference Include="../../../Shared/CronJob/CronJob.csproj" />
+  </ItemGroup>
+</Project>

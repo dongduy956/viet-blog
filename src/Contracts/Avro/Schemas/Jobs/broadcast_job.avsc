@@ -1,0 +1,47 @@
+{
+  "namespace": "Jobs.Infrastructure.Sinks.Avro",
+  "name": "BroadcastJob",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "RequestedBy", "type": "long" },
+    { "name": "Status", "type": "string" },
+    { "name": "Progress", "type": "long" },
+    { "name": "Attempts", "type": "int" },
+    { "name": "IsScheduled", "type": "boolean" },
+    { "name": "ScheduledAt", "type": ["null", "long"], "default": null },
+    { "name": "CreatedAt", "type": "long" },
+    { "name": "UpdatedAt", "type": "long" },
+    { "name": "StartedAt", "type": ["null", "long"], "default": null },
+    { "name": "CompletedAt", "type": ["null", "long"], "default": null },
+    { "name": "Channel", "type": "string" },
+    { "name": "Subject", "type": "string" },
+    { "name": "RecipientCount", "type": "int" },
+    { "name": "Succeeded", "type": "int", "default": 0 },
+    { "name": "Failed", "type": "int", "default": 0 },
+    {
+      "name": "Updates",
+      "type": {
+        "type": "array",
+        "items": {
+          "name": "BroadcastJobUpdate",
+          "type": "record",
+          "fields": [
+            { "name": "Field", "type": ["string", "null"] },
+            { "name": "Before", "type": ["string", "null"] },
+            { "name": "After", "type": ["string", "null"] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ActionType",
+      "type": {
+        "type": "enum",
+        "name": "BroadcastJobActionType",
+        "symbols": ["Create", "Update", "Init", "Event"],
+        "default": "Update"
+      }
+    }
+  ]
+}

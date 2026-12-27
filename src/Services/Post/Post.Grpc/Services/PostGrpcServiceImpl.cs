@@ -1,0 +1,260 @@
+using Contracts.Common;
+using Contracts.Protos.Post;
+using Contracts.Results;
+using Post.Application.Interfaces;
+using Grpc.Core;
+
+namespace Post.Grpc.Services;
+
+public class PostGrpcServiceImpl(
+    IPostService postService,
+    ICommentService commentService,
+    IPostEngagementService engagementService,
+    ICategoryService categoryService,
+    ITagService tagService,
+    IPublicContentService publicContentService,
+    ICurrentUser currentUser) : PostGrpcService.PostGrpcServiceBase
+{
+    public override async Task<PostDetail> GetPost(
+        PostLookup request,
+        ServerCallContext context)
+    {
+        var result = await postService.GetByIdAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostDetail> GetPublicPost(
+        PostLookup request,
+        ServerCallContext context)
+    {
+        var result = await postService.GetPublicAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostCatalog> ListPublicPosts(
+        PublicPostParams request,
+        ServerCallContext context)
+    {
+        var result = await postService.ListPublicAsync(request, null, null, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostCatalog> ListPosts(
+        PostParams request,
+        ServerCallContext context)
+    {
+        var result = await postService.ListAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostDetail> CreatePost(
+        PostCreation request,
+        ServerCallContext context)
+    {
+        var result = await postService.CreateAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostDetail> UpdatePost(
+        PostUpdate request,
+        ServerCallContext context)
+    {
+        var result = await postService.UpdateAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<DeletePostResult> DeletePost(
+        PostLookup request,
+        ServerCallContext context)
+    {
+        var result = await postService.DeleteAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<BatchDeletionResult> DeletePosts(
+        BatchDeletion request,
+        ServerCallContext context)
+    {
+        var result = await postService.DeleteManyAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CreatedComment> CreateComment(
+        CommentCreation request,
+        ServerCallContext context)
+    {
+        if (!currentUser.IsAuthenticated || currentUser.UserId <= 0)
+            return ServiceResult<CreatedComment>.Failure(ServiceError.Unauthorized())
+                .ToGrpcResponse(response => response);
+
+        var result = await commentService.CreateAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CommentCatalog> ListComments(
+        CommentParams request,
+        ServerCallContext context)
+    {
+        var result = await commentService.ListAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CommentCatalog> ListAdminComments(
+        AdminCommentParams request,
+        ServerCallContext context)
+    {
+        var result = await commentService.ListAdminAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CommentDetail> UpdateCommentStatus(
+        CommentStatusUpdate request,
+        ServerCallContext context)
+    {
+        var result = await commentService.UpdateStatusAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CommentModerationResult> UpdateCommentStatuses(
+        CommentBatchStatusUpdate request,
+        ServerCallContext context)
+    {
+        var result = await commentService.UpdateStatusesAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<DeleteCommentResult> DeleteComment(
+        CommentLookup request,
+        ServerCallContext context)
+    {
+        var result = await commentService.DeleteAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<BatchDeletionResult> DeleteComments(
+        BatchDeletion request,
+        ServerCallContext context)
+    {
+        var result = await commentService.DeleteManyAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CategoryCatalog> GetCategories(
+        TaxonomyQuery request,
+        ServerCallContext context)
+    {
+        var result = await categoryService.GetPublicAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<TagCatalog> GetTags(
+        TaxonomyQuery request,
+        ServerCallContext context)
+    {
+        var result = await tagService.GetPublicAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostActionResult> SavePost(
+        PostTarget request,
+        ServerCallContext context)
+    {
+        var result = await engagementService.SaveAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostActionResult> UnsavePost(
+        PostTarget request,
+        ServerCallContext context)
+    {
+        var result = await engagementService.UnsaveAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<SavedPostIds> GetSavedPostIds(
+        SavedPostIdsQuery request,
+        ServerCallContext context)
+    {
+        var result = await engagementService.GetSavedPostIdsAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostCatalog> ListSavedPosts(
+        UserPostParams request,
+        ServerCallContext context)
+    {
+        var result = await engagementService.ListSavedAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostActionResult> RecordPostView(
+        PostTarget request,
+        ServerCallContext context)
+    {
+        var httpContext = context.GetHttpContext();
+        var result = await engagementService.RecordViewAsync(
+            request,
+            currentUser.IsAuthenticated ? currentUser.UserId : null,
+            httpContext.Connection.RemoteIpAddress?.ToString(),
+            httpContext.Request.Headers.UserAgent.FirstOrDefault(),
+            httpContext.Request.Headers.Referer.FirstOrDefault(),
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostCatalog> ListReadingHistory(
+        UserPostParams request,
+        ServerCallContext context)
+    {
+        var result = await engagementService.ListHistoryAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<ContentOverviewSummary> GetContentOverview(
+        ContentOverviewQuery request,
+        ServerCallContext context)
+    {
+        var result = await publicContentService.GetOverviewAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<ReaderDashboardSummary> GetReaderDashboard(
+        ReaderDashboardQuery request,
+        ServerCallContext context)
+    {
+        var result = await publicContentService.GetDashboardAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostActionResult> RecordReadingProgress(
+        ReadingProgressUpdate request,
+        ServerCallContext context)
+    {
+        var result = await publicContentService.RecordProgressAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+}

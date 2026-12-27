@@ -1,0 +1,512 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+import "Protos/common.proto";
+
+package auth;
+
+option csharp_namespace = "Contracts.Protos.Auth";
+
+service AuthGrpcService {
+    rpc Login (LoginCredential) returns (AuthToken);
+    rpc RequestLoginOtp (LoginOtpTarget) returns (LoginOtpChallenge);
+    rpc Register (Registration) returns (RegisteredUser);
+    rpc RefreshToken (TokenRefresh) returns (AuthToken);
+    rpc Logout (Session) returns (LogoutResult);
+    rpc ValidateToken (Token) returns (TokenValidation);
+    rpc ForgotPassword (AccountIdentity) returns (ForgotChallenge);
+    rpc ResetPassword (PasswordReset) returns (PasswordResetChallenge);
+    rpc ListPublicSettings (SettingParams) returns (SettingCatalog);
+    rpc GetSettings (SettingParams) returns (SettingCatalog);
+    rpc UpdateSettings (SettingUpdate) returns (UpdateSettingResult);
+}
+
+message AccountIdentity { string email = 1; }
+message LoginOtpTarget { string email = 1; }
+message LoginOtpChallenge {
+    common.ResponseResult result = 2047;
+    bool accepted = 1;
+}
+message ForgotChallenge {
+    common.ResponseResult result = 2047;
+    bool accepted = 1;
+}
+message PasswordReset {
+    string email = 1;
+    string token = 2;
+    string code = 3;
+    string new_password = 4;
+}
+message PasswordResetChallenge {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message LoginCredential {
+    string username = 1;
+    string password = 2;
+    string ip_address = 3;
+    string mode = 4;
+    string code = 5;
+}
+
+message AuthToken {
+    common.ResponseResult result = 2047;
+    string access_token = 1;
+    string refresh_token = 2;
+    int64 expires_in = 3;
+}
+
+message Registration {
+    string email = 1;
+    string username = 2;
+    string display_name = 3;
+    string password = 4;
+    bytes avatar_file_content = 5;
+    string avatar_file_name = 6;
+    string avatar_mime_type = 7;
+}
+
+message RegisteredUser {
+    common.ResponseResult result = 2047;
+    int64 user_id = 1;
+    string email = 2;
+    string username = 3;
+    bool avatar_uploaded = 4;
+}
+
+message TokenRefresh {
+    string refresh_token = 1;
+    string ip_address = 2;
+}
+
+message Session {
+    string refresh_token = 1;
+}
+
+message LogoutResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message Token {
+    string access_token = 1;
+    string module = 2;
+    int64 required_action_bit = 3;
+}
+
+message TokenValidation {
+    common.ResponseResult result = 2047;
+    bool is_valid = 1;
+    int64 user_id = 2;
+    string username = 3;
+    repeated string permissions = 4;
+}
+
+message SettingParams {}
+
+message SettingMessage {
+    string key = 1;
+    string value = 2;
+    string value_type = 3;
+    string description = 4;
+    bool is_public = 5;
+    string updated_at = 6;
+    int64 updated_by = 7;
+}
+
+message SettingCatalog {
+    common.ResponseResult result = 2047;
+    repeated SettingMessage settings = 1;
+}
+
+message UpdateSettingItem {
+    string key = 1;
+    string value = 2;
+    string value_type = 3;
+    string description = 4;
+    bool is_public = 5;
+}
+
+message SettingUpdate {
+    repeated UpdateSettingItem settings = 1;
+}
+
+message UpdateSettingResult {
+    common.ResponseResult result = 2047;
+    repeated SettingMessage settings = 1;
+}
+
+service PermissionGrpcService {
+    rpc GetModulePermissions (ModuleParams) returns (ModulePermissions);
+    rpc GetUserPermissions (UserIdentity) returns (ModulePermissions);
+    rpc UpsertRolePermissions (RolePermissionUpsert) returns (UpsertRolePermissionsResult);
+}
+
+message ModuleParams {
+    int64 role_id = 1;
+}
+
+message UserIdentity {
+    int64 user_id = 1;
+}
+
+message ActionPermissionMessage {
+    string action_code = 1;
+    int64 permission_mask = 2;
+    string action_name = 3;
+    string action_description = 4;
+    int64 action_bit_value = 5;
+}
+
+message ModulePermissionMessage {
+    int64 module_id = 1;
+    string module_name = 2;
+    repeated ActionPermissionMessage actions = 3;
+    string module_code = 4;
+    string module_description = 5;
+    repeated int64 granting_role_ids = 6;
+}
+
+message ModulePermissions {
+    common.ResponseResult result = 2047;
+    repeated ModulePermissionMessage modules = 1;
+}
+
+message RolePermissionUpsert {
+    int64 role_id = 1;
+    repeated ModulePermissionInputMessage modules = 2;
+}
+
+message ModulePermissionInputMessage {
+    int64 module_id = 1;
+    repeated ActionPermissionInputMessage actions = 2;
+}
+
+message ActionPermissionInputMessage {
+    string action_code = 1;
+    bool is_granted = 2;
+}
+
+message UpsertRolePermissionsResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+service UserGrpcService {
+    rpc GetUser (UserLookup) returns (UserDetail);
+    rpc GetPublicUser (PublicUserLookup) returns (PublicUserProfileMessage);
+    rpc ListPublicUsers (PublicUserQuery) returns (PublicUserCatalog);
+    rpc GetCurrentUser (CurrentUserParams) returns (UserDetail);
+    rpc UpdateCurrentUser (CurrentUserUpdate) returns (UpdatedUser);
+    rpc FollowUser (UserFollowTarget) returns (UserFollowResult);
+    rpc UnfollowUser (UserFollowTarget) returns (UserFollowResult);
+    rpc GetFollowingUserIds (FollowingSummaryQuery) returns (FollowingSummary);
+    rpc ListFollowingUsers (FollowingQuery) returns (PublicUserCatalog);
+    rpc CreateUser (UserCreation) returns (CreatedUser);
+    rpc UpdateUser (UserUpdate) returns (UpdatedUser);
+    rpc DeleteUser (UserLookup) returns (DeleteUserResult);
+    rpc GetUsers (UserParams) returns (UserCatalog);
+    rpc UpsertRoles (UserRoleUpsert) returns (UpdatedUser);
+    rpc DeleteUsers (BatchDeletion) returns (BatchDeletionResult);
+}
+
+message AdminIdentityDashboardQuery {
+    int32 days = 1;
+    int32 top_limit = 2;
+}
+
+message IdentityActivityDay {
+    string date = 1;
+    int64 new_users = 2;
+    int64 logins = 3;
+}
+
+message RoleUsageSummary {
+    int64 id = 1;
+    string name = 2;
+    string code = 3;
+    int64 user_count = 4;
+}
+
+message AdminIdentityDashboard {
+    common.ResponseResult result = 2047;
+    string generated_at = 1;
+    int32 days = 2;
+    bool can_read_users = 3;
+    bool can_read_roles = 4;
+    int64 total_users = 10;
+    int64 active_users = 11;
+    int64 inactive_users = 12;
+    int64 confirmed_users = 13;
+    int64 new_users_in_period = 14;
+    int64 logged_in_users_in_period = 15;
+    int64 total_roles = 20;
+    int64 active_roles = 21;
+    int64 system_roles = 22;
+    int64 privileged_roles = 23;
+    repeated IdentityActivityDay activity = 30;
+    repeated RoleUsageSummary top_roles = 31;
+}
+
+service UserExportGrpcService {
+    rpc StreamUsers (UserParams) returns (stream UserProfileMessage);
+}
+
+message UserLookup {
+    int64 id = 1;
+}
+
+message PublicUserLookup {
+    int64 id = 1;
+    string username = 2;
+}
+
+message PublicUserProfileMessage {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string username = 2;
+    string display_name = 3;
+    string avatar_url = 4;
+    string bio = 5;
+    string created_at = 6;
+    int64 follower_count = 7;
+    int64 following_count = 8;
+}
+
+message PublicUserQuery {
+    reserved 1, 2;
+    string search = 3;
+    repeated int64 ids = 4;
+    string before = 5;
+    string after = 6;
+    int32 limit = 7;
+}
+
+message PublicUserCatalog {
+    common.ResponseResult result = 2047;
+    repeated PublicUserProfileMessage users = 1;
+    int64 total_count = 2;
+    string before = 3;
+    string after = 4;
+}
+
+message CurrentUserParams {}
+
+message CurrentUserUpdate {
+    optional string email = 1;
+    optional string username = 2;
+    optional string display_name = 3;
+    optional string bio = 4;
+    bytes avatar_file_content = 5;
+    string avatar_file_name = 6;
+    string avatar_mime_type = 7;
+}
+
+message UserFollowTarget {
+    int64 user_id = 1;
+}
+
+message UserFollowResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message FollowingSummaryQuery {}
+
+message FollowingSummary {
+    common.ResponseResult result = 2047;
+    repeated int64 user_ids = 1;
+}
+
+message FollowingQuery {
+    reserved 1, 2;
+    string before = 3;
+    string after = 4;
+    int32 limit = 5;
+}
+
+message UserDetail {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string email = 2;
+    string username = 3;
+    string display_name = 4;
+    string avatar_url = 5;
+    string bio = 6;
+    bool is_active = 7;
+    string created_at = 8;
+    repeated UserRoleMessage roles = 9;
+}
+
+message UserCreation {
+    string email = 1;
+    string username = 2;
+    string display_name = 3;
+    string password = 4;
+    string bio = 5;
+    bytes avatar_file_content = 6;
+    string avatar_file_name = 7;
+    string avatar_mime_type = 8;
+    int64 actor_id = 9;
+}
+
+message CreatedUser {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string email = 2;
+    string username = 3;
+    string display_name = 4;
+    string avatar_url = 5;
+    string bio = 6;
+}
+
+message UserUpdate {
+    int64 id = 1;
+    string email = 2;
+    string username = 3;
+    string display_name = 4;
+    string bio = 5;
+    bytes avatar_file_content = 6;
+    string avatar_file_name = 7;
+    string avatar_mime_type = 8;
+    bool is_active = 9;
+    int64 actor_id = 10;
+}
+
+message UpdatedUser {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string email = 2;
+    string username = 3;
+    string display_name = 4;
+    string avatar_url = 5;
+    string bio = 6;
+    bool is_active = 7;
+}
+
+message DeleteUserResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message UserRoleMessage {
+    int64 id = 1;
+    string name = 2;
+}
+
+message UserProfileMessage {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string email = 2;
+    string username = 3;
+    string display_name = 4;
+    string avatar_url = 5;
+    string bio = 6;
+    bool is_active = 7;
+    string created_at = 8;
+    repeated UserRoleMessage roles = 9;
+}
+
+message UserParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    optional bool is_active = 5;
+    repeated int64 role_ids = 6;
+    google.protobuf.Timestamp created_at_from = 7;
+    google.protobuf.Timestamp created_at_to = 8;
+}
+
+message UserCatalog {
+    common.ResponseResult result = 2047;
+    repeated UserProfileMessage users = 1;
+    string before = 2;
+    string after = 3;
+}
+
+message BatchDeletion {
+    repeated int64 ids = 1;
+}
+
+message BatchDeletionResult {
+    common.ResponseResult result = 2047;
+    int64 deleted_count = 1;
+}
+
+message UserRoleUpsert {
+    int64 user_id = 1;
+    repeated int64 role_ids = 2;
+}
+
+service RoleGrpcService {
+    rpc GetRole (RoleLookup) returns (RoleDetail);
+    rpc CreateRole (RoleCreation) returns (RoleDetail);
+    rpc UpdateRole (RoleUpdate) returns (RoleDetail);
+    rpc DeleteRole (RoleLookup) returns (DeleteRoleResult);
+    rpc GetRoles (RoleParams) returns (RoleCatalog);
+    rpc DeleteRoles (BatchDeletion) returns (BatchDeletionResult);
+}
+
+message RoleLookup {
+    int64 id = 1;
+}
+
+message RoleProfileMessage {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string code = 2;
+    string name = 3;
+    string description = 4;
+    bool is_system = 5;
+    bool is_active = 6;
+    string created_at = 7;
+}
+
+message RoleDetail {
+    common.ResponseResult result = 2047;
+    RoleProfileMessage role = 1;
+}
+
+message RoleCreation {
+    string code = 1;
+    string name = 2;
+    string description = 3;
+}
+
+message RoleUpdate {
+    int64 id = 1;
+    string code = 2;
+    string name = 3;
+    string description = 4;
+    bool is_active = 5;
+}
+
+message DeleteRoleResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message RoleParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    optional bool is_system = 5;
+    optional bool is_active = 6;
+    google.protobuf.Timestamp created_at_from = 7;
+    google.protobuf.Timestamp created_at_to = 8;
+}
+
+service RoleExportGrpcService {
+    rpc StreamRoles (RoleParams) returns (stream RoleProfileMessage);
+}
+
+message RoleCatalog {
+    common.ResponseResult result = 2047;
+    repeated RoleProfileMessage roles = 1;
+    string before = 2;
+    string after = 3;
+}
+

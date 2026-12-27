@@ -1,0 +1,129 @@
+services:
+    prometheus:
+        image: prom/prometheus:v3.13.3
+        command:
+            - --config.file=/etc/prometheus/prometheus.yml
+            - --storage.tsdb.path=/prometheus
+            - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+            - --web.enable-remote-write-receiver
+            - --enable-feature=exemplar-storage
+        ports:
+            - "9090:9090"
+        volumes:
+            - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+            - ./observability/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+            - prometheusdata:/prometheus
+        restart: unless-stopped
+
+    alertmanager:
+        image: prom/alertmanager:v0.34.0
+        command:
+            - --config.file=/etc/alertmanager/alertmanager.yml
+            - --storage.path=/alertmanager
+        ports:
+            - "9093:9093"
+        volumes:
+            - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+            - alertmanagerdata:/alertmanager
+        restart: unless-stopped
+
+    loki:
+        image: grafana/loki:3.7.8
+        command: -config.file=/etc/loki/loki.yml
+        ports:
+            - "3100:3100"
+        volumes:
+            - ./observability/loki/loki.yml:/etc/loki/loki.yml:ro
+            - lokidata:/loki
+        restart: unless-stopped
+
+    tempo:
+        image: grafana/tempo:3.0.3
+        command: -config.file=/etc/tempo/tempo.yml
+        ports:
+            - "3200:3200"
+        volumes:
+            - ./observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+            - tempodata:/var/tempo
+        depends_on:
+            prometheus:
+                condition: service_started
+        restart: unless-stopped
+
+    otel-collector:
+        image: otel/opentelemetry-collector-contrib:0.161.0
+        command: ["--config=/etc/otelcol-contrib/config.yml"]
+        ports:
+            - "4317:4317"
+            - "4318:4318"
+            - "13133:13133"
+        volumes:
+            - ./observability/otel-collector/config.yml:/etc/otelcol-contrib/config.yml:ro
+        depends_on:
+            prometheus:
+                condition: service_started
+            loki:
+                condition: service_started
+            tempo:
+                condition: service_started
+        restart: unless-stopped
+
+    alloy:
+        image: grafana/alloy:v1.20.0
+        command:
+            - run
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/var/lib/alloy/data
+            - /etc/alloy/config.alloy
+        ports:
+            - "12345:12345"
+        environment:
+            OBSERVABILITY_ENVIRONMENT: ${OBSERVABILITY_ENVIRONMENT:-development}
+            ALLOY_POSTGRES_DSN: postgresql://postgres:${POSTGRES_PASSWORD:-postgres}@postgres:5432/postgres?sslmode=disable
+        privileged: true
+        volumes:
+            - ./observability/alloy/config.alloy:/etc/alloy/config.alloy:ro
+            - ./observability/alloy/blackbox.yml:/etc/alloy/blackbox.yml:ro
+            - /:/rootfs:ro
+            - /var/run:/var/run:ro
+            - /sys:/sys:ro
+            - /var/lib/docker:/var/lib/docker:ro
+            - /dev/disk:/dev/disk:ro
+            - alloydata:/var/lib/alloy/data
+        depends_on:
+            prometheus:
+                condition: service_started
+            loki:
+                condition: service_started
+        restart: unless-stopped
+
+    grafana:
+        image: grafana/grafana:13.2.2
+        ports:
+            - "3001:3000"
+        environment:
+            GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+            GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+            GF_USERS_ALLOW_SIGN_UP: "false"
+            GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/app-system-overview.json
+            GF_FEATURE_TOGGLES_ENABLE: traceqlEditor
+        volumes:
+            - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+            - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+            - grafanadata:/var/lib/grafana
+        depends_on:
+            prometheus:
+                condition: service_started
+            loki:
+                condition: service_started
+            tempo:
+                condition: service_started
+        restart: unless-stopped
+
+volumes:
+    prometheusdata:
+    alertmanagerdata:
+    lokidata:
+    tempodata:
+    alloydata:
+    grafanadata:

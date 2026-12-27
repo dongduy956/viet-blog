@@ -1,0 +1,21 @@
+{
+  "namespace": "Post.Infrastructure.Sinks.Avro",
+  "name": "CommentSearch",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "PostId", "type": "long" },
+    { "name": "Status", "type": "string" },
+    { "name": "CreatedAt", "type": "long" },
+    { "name": "UpdatedAt", "type": "long" },
+    {
+      "name": "ActionType",
+      "type": {
+        "type": "enum",
+        "name": "CommentActionType",
+        "symbols": ["Create", "Update", "Init"],
+        "default": "Update"
+      }
+    }
+  ]
+}

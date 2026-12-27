@@ -1,0 +1,692 @@
+syntax = "proto3";
+
+import "google/protobuf/timestamp.proto";
+import "Protos/common.proto";
+
+package post;
+
+option csharp_namespace = "Contracts.Protos.Post";
+
+service PostGrpcService {
+    rpc GetPost (PostLookup) returns (PostDetail);
+    rpc GetPublicPost (PostLookup) returns (PostDetail);
+    rpc ListPublicPosts (PublicPostParams) returns (PostCatalog);
+    rpc ListPosts (PostParams) returns (PostCatalog);
+    rpc CreatePost (PostCreation) returns (PostDetail);
+    rpc UpdatePost (PostUpdate) returns (PostDetail);
+    rpc DeletePost (PostLookup) returns (DeletePostResult);
+    rpc DeletePosts (BatchDeletion) returns (BatchDeletionResult);
+    rpc CreateComment (CommentCreation) returns (CreatedComment);
+    rpc ListComments (CommentParams) returns (CommentCatalog);
+    rpc ListAdminComments (AdminCommentParams) returns (CommentCatalog);
+    rpc UpdateCommentStatus (CommentStatusUpdate) returns (CommentDetail);
+    rpc UpdateCommentStatuses (CommentBatchStatusUpdate) returns (CommentModerationResult);
+    rpc DeleteComment (CommentLookup) returns (DeleteCommentResult);
+    rpc DeleteComments (BatchDeletion) returns (BatchDeletionResult);
+    rpc GetCategories (TaxonomyQuery) returns (CategoryCatalog);
+    rpc GetTags (TaxonomyQuery) returns (TagCatalog);
+    rpc SavePost (PostTarget) returns (PostActionResult);
+    rpc UnsavePost (PostTarget) returns (PostActionResult);
+    rpc GetSavedPostIds (SavedPostIdsQuery) returns (SavedPostIds);
+    rpc ListSavedPosts (UserPostParams) returns (PostCatalog);
+    rpc RecordPostView (PostTarget) returns (PostActionResult);
+    rpc ListReadingHistory (UserPostParams) returns (PostCatalog);
+    rpc GetContentOverview (ContentOverviewQuery) returns (ContentOverviewSummary);
+    rpc GetReaderDashboard (ReaderDashboardQuery) returns (ReaderDashboardSummary);
+    rpc RecordReadingProgress (ReadingProgressUpdate) returns (PostActionResult);
+}
+
+message AdminContentDashboardQuery {
+    int32 days = 1;
+    int32 top_limit = 2;
+}
+
+message DashboardActivityDay {
+    string date = 1;
+    int64 post_count = 2;
+    int64 view_count = 3;
+    int64 comment_count = 4;
+}
+
+message DashboardPostSummary {
+    int64 id = 1;
+    string title = 2;
+    string slug = 3;
+    string status = 4;
+    int64 view_count = 5;
+    int64 save_count = 6;
+    int64 comment_count = 7;
+    string published_at = 8;
+}
+
+message DashboardTaxonomySummary {
+    int64 id = 1;
+    string name = 2;
+    int64 post_count = 3;
+}
+
+message DashboardViewRanking {
+    int64 id = 1;
+    string name = 2;
+    int64 view_count = 3;
+}
+
+message AdminContentDashboard {
+    common.ResponseResult result = 2047;
+    string generated_at = 1;
+    int32 days = 2;
+    bool can_read_posts = 3;
+    bool can_read_comments = 4;
+    bool can_read_categories = 5;
+    bool can_read_tags = 6;
+    bool can_read_series = 7;
+    int64 total_posts = 10;
+    int64 published_posts = 11;
+    int64 draft_posts = 12;
+    int64 archived_posts = 13;
+    int64 featured_posts = 14;
+    int64 posts_in_period = 15;
+    double average_reading_minutes = 16;
+    int64 total_views = 17;
+    int64 total_saves = 18;
+    int64 total_comments = 20;
+    int64 pending_comments = 21;
+    int64 approved_comments = 22;
+    int64 spam_comments = 23;
+    int64 rejected_comments = 24;
+    int64 total_categories = 30;
+    int64 active_categories = 31;
+    int64 total_tags = 32;
+    int64 active_tags = 33;
+    int64 total_series = 34;
+    int64 active_series = 35;
+    repeated DashboardActivityDay activity = 40;
+    repeated DashboardPostSummary top_posts = 41;
+    repeated DashboardTaxonomySummary top_categories = 42;
+    repeated DashboardTaxonomySummary top_tags = 43;
+    repeated DashboardTaxonomySummary top_series = 44;
+    repeated DashboardViewRanking period_posts = 45;
+    repeated DashboardViewRanking period_authors = 46;
+    repeated DashboardViewRanking period_categories = 47;
+    DashboardActivityDay previous_totals = 48;
+    int64 pending_over_24_hours = 49;
+}
+
+service SeriesGrpcService {
+    rpc GetSeries (SeriesLookup) returns (SeriesDetail);
+    rpc CreateSeries (SeriesCreation) returns (SeriesDetail);
+    rpc UpdateSeries (SeriesUpdate) returns (SeriesDetail);
+    rpc DeleteSeries (SeriesLookup) returns (DeleteSeriesResult);
+    rpc DeleteSeriesBatch (BatchDeletion) returns (BatchDeletionResult);
+    rpc GetSeriesCatalog (SeriesParams) returns (SeriesCatalog);
+}
+
+service TagGrpcService {
+    rpc GetTag (TagLookup) returns (TagDetail);
+    rpc CreateTag (TagCreation) returns (TagDetail);
+    rpc UpdateTag (TagUpdate) returns (TagDetail);
+    rpc DeleteTag (TagLookup) returns (DeleteTagResult);
+    rpc DeleteTags (BatchDeletion) returns (BatchDeletionResult);
+    rpc GetTagsCatalog (TagParams) returns (TagCatalog);
+}
+
+service CategoryGrpcService {
+    rpc GetCategory (CategoryLookup) returns (CategoryDetail);
+    rpc CreateCategory (CategoryCreation) returns (CategoryDetail);
+    rpc UpdateCategory (CategoryUpdate) returns (CategoryDetail);
+    rpc DeleteCategory (CategoryLookup) returns (DeleteCategoryResult);
+    rpc DeleteCategories (BatchDeletion) returns (BatchDeletionResult);
+    rpc GetCategoriesCatalog (CategoryParams) returns (CategoryCatalog);
+}
+
+service PostExportGrpcService {
+    rpc StreamPosts (PostParams) returns (stream PostDto);
+}
+
+service CommentExportGrpcService {
+    rpc StreamComments (AdminCommentParams) returns (stream CommentDto);
+}
+
+service CategoryExportGrpcService {
+    rpc StreamCategories (CategoryParams) returns (stream CategoryProfileMessage);
+}
+
+service SeriesExportGrpcService {
+    rpc StreamSeries (SeriesParams) returns (stream SeriesProfileMessage);
+}
+
+service TagExportGrpcService {
+    rpc StreamTags (TagParams) returns (stream TagProfileMessage);
+}
+
+message PostDto {
+    common.ResponseResult result = 2047;
+    reserved 3;
+
+    int64 id = 1;
+    int64 author_id = 2;
+    string title = 4;
+    string slug = 5;
+    string summary = 6;
+    string content = 7;
+    string status = 8;
+    int64 reading_time_minutes = 9;
+    int64 view_count = 10;
+    bool is_featured = 11;
+    string published_at = 12;
+    string created_at = 13;
+    string updated_at = 14;
+    CategoryProfileMessage category = 15;
+    repeated TagProfileMessage tags = 16;
+    repeated SeriesProfileMessage series = 17;
+    string content_type = 18;
+    int64 cover_media_id = 19;
+    int64 save_count = 20;
+    int32 reading_progress = 21;
+    string author_name = 22;
+}
+
+message ContentOverviewQuery {
+    int64 author_id = 1;
+    string category_slug = 2;
+}
+
+message PublicCategoryStatistic {
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+    string description = 4;
+    int64 parent_id = 5;
+    int32 sort_order = 6;
+    int64 post_count = 7;
+    int64 author_count = 8;
+}
+
+message PublicTagStatistic {
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+    int64 post_count = 4;
+}
+
+message PublicAuthorStatistic {
+    int64 author_id = 1;
+    int64 post_count = 2;
+    int64 view_count = 3;
+    int64 topic_count = 4;
+}
+
+message PublicContentFacet {
+    string key = 1;
+    int64 post_count = 2;
+}
+
+message ContentOverviewSummary {
+    common.ResponseResult result = 2047;
+    int64 total_posts = 1;
+    int64 total_authors = 2;
+    int64 total_views = 3;
+    repeated PublicCategoryStatistic categories = 4;
+    repeated PublicTagStatistic tags = 5;
+    repeated PublicAuthorStatistic authors = 6;
+    repeated PublicContentFacet facets = 7;
+}
+
+message ReaderDashboardQuery {
+    int32 days = 1;
+}
+
+message ReadingDay {
+    string date = 1;
+    int64 post_count = 2;
+    int64 reading_minutes = 3;
+    int64 completed_count = 4;
+    int64 saved_count = 5;
+    int64 comment_count = 6;
+}
+
+message ReaderCategory {
+    int64 id = 1;
+    string name = 2;
+    int64 post_count = 3;
+}
+
+message ReaderActivity {
+    string type = 1;
+    int64 post_id = 2;
+    string slug = 3;
+    string title = 4;
+    int64 cover_media_id = 5;
+    string occurred_at = 6;
+    int32 reading_progress = 7;
+}
+
+message ReaderDashboardSummary {
+    common.ResponseResult result = 2047;
+    int64 read_count = 1;
+    int64 reading_minutes = 2;
+    int64 previous_read_count = 3;
+    int64 previous_reading_minutes = 4;
+    int64 saved_count = 5;
+    int64 new_saved_count = 6;
+    int64 completed_count = 7;
+    repeated ReadingDay days = 8;
+    repeated ReaderCategory categories = 9;
+    repeated ReaderActivity activities = 10;
+    int64 pending_comments = 11;
+    int64 approved_comments = 12;
+    repeated ReaderActivity unfinished_posts = 13;
+}
+
+message ReadingProgressUpdate {
+    int64 post_id = 1;
+    int32 progress = 2;
+}
+
+message PostLookup {
+    int64 id = 1;
+    string slug = 2;
+}
+
+message PostDetail {
+    common.ResponseResult result = 2047;
+    PostDto post = 1;
+}
+
+message PublicPostParams {
+    reserved 1, 2;
+    string status = 3;
+    int64 category_id = 4;
+    int64 author_id = 5;
+    string search = 6;
+    int64 tag_id = 7;
+    string category_slug = 8;
+    string tag_slug = 9;
+    optional bool is_featured = 10;
+    string sort_by = 11;
+    int64 min_reading_time = 12;
+    int64 max_reading_time = 13;
+    int64 series_id = 14;
+    repeated string category_slugs = 15;
+    repeated string tag_slugs = 16;
+    string published_since = 17;
+    repeated string reading_time_ranges = 18;
+    string before = 19;
+    string after = 20;
+    int32 limit = 21;
+}
+
+message PostCatalog {
+    common.ResponseResult result = 2047;
+    repeated PostDto posts = 1;
+    int64 total_count = 2;
+    string before = 3;
+    string after = 4;
+}
+
+message PostParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    repeated int64 author_ids = 5;
+    repeated int64 category_ids = 6;
+    repeated string statuses = 7;
+    optional bool is_featured = 8;
+    repeated int64 tag_ids = 9;
+    repeated int64 series_ids = 10;
+    google.protobuf.Timestamp created_at_from = 11;
+    google.protobuf.Timestamp created_at_to = 12;
+    google.protobuf.Timestamp published_at_from = 13;
+    google.protobuf.Timestamp published_at_to = 14;
+}
+
+message PostCreation {
+    int64 author_id = 1;
+    int64 category_id = 2;
+    string title = 3;
+    string slug = 4;
+    string summary = 5;
+    string content = 6;
+    string content_type = 7;
+    repeated int64 tag_ids = 8;
+    bool is_featured = 9;
+    repeated int64 series_ids = 10;
+    string status = 11;
+}
+
+message PostUpdate {
+    int64 id = 1;
+    int64 category_id = 2;
+    string title = 3;
+    string slug = 4;
+    optional string summary = 5;
+    string content = 6;
+    string status = 7;
+    repeated int64 tag_ids = 8;
+    bool is_featured = 9;
+    repeated int64 series_ids = 10;
+}
+
+message DeletePostResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message CommentCreation {
+    int64 post_id = 1;
+    int64 user_id = 2;
+    string content = 3;
+    int64 parent_id = 4;
+}
+
+message CreatedComment {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string content = 2;
+    string created_at = 3;
+}
+
+message CommentParams {
+    int64 post_id = 1;
+    reserved 2, 3;
+    string before = 4;
+    string after = 5;
+    int32 limit = 6;
+}
+
+message CommentCatalog {
+    common.ResponseResult result = 2047;
+    repeated CommentDto comments = 1;
+    int64 total_count = 2;
+    string before = 3;
+    string after = 4;
+}
+
+message CommentDto {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    int64 post_id = 2;
+    int64 user_id = 3;
+    string content = 4;
+    string status = 5;
+    string created_at = 6;
+    int64 parent_id = 7;
+    string author_name = 8;
+    string author_email = 9;
+    string post_title = 10;
+    string updated_at = 11;
+    string post_slug = 12;
+    string parent_content = 13;
+}
+
+message AdminCommentParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    string status = 5;
+    int64 post_id = 6;
+    google.protobuf.Timestamp created_at_from = 7;
+    google.protobuf.Timestamp created_at_to = 8;
+}
+
+message CommentLookup {
+    int64 id = 1;
+}
+
+message CommentStatusUpdate {
+    int64 id = 1;
+    string status = 2;
+}
+
+message CommentBatchStatusUpdate {
+    repeated int64 ids = 1;
+    string status = 2;
+}
+
+message CommentDetail {
+    common.ResponseResult result = 2047;
+    CommentDto comment = 1;
+}
+
+message CommentModerationResult {
+    common.ResponseResult result = 2047;
+    int64 updated_count = 1;
+}
+
+message DeleteCommentResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message PostTarget {
+    int64 id = 1;
+}
+
+message PostActionResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message SavedPostIdsQuery {}
+
+message SavedPostIds {
+    common.ResponseResult result = 2047;
+    repeated int64 post_ids = 1;
+}
+
+message UserPostParams {
+    reserved 1, 2;
+    string before = 3;
+    string after = 4;
+    int32 limit = 5;
+    string category_slug = 6;
+}
+
+message TaxonomyQuery {}
+
+message CategoryCatalog {
+    common.ResponseResult result = 2047;
+    repeated CategoryProfileMessage categories = 1;
+    string before = 2;
+    string after = 3;
+}
+
+message CategoryDto {
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+    int64 parent_id = 4;
+    int64 sort_order = 5;
+}
+
+message TagCatalog {
+    common.ResponseResult result = 2047;
+    repeated TagProfileMessage tags = 1;
+    string before = 2;
+    string after = 3;
+}
+
+message TagDto {
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+}
+
+message BatchDeletion {
+    repeated int64 ids = 1;
+}
+
+message BatchDeletionResult {
+    common.ResponseResult result = 2047;
+    int64 deleted_count = 1;
+}
+
+// --- Tag CRUD messages ---
+
+message TagLookup {
+    int64 id = 1;
+}
+
+message TagProfileMessage {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+    string description = 4;
+    bool is_active = 5;
+    string created_at = 6;
+}
+
+message TagDetail {
+    common.ResponseResult result = 2047;
+    TagProfileMessage tag = 1;
+}
+
+message TagCreation {
+    string name = 1;
+    string slug = 2;
+    string description = 3;
+}
+
+message TagUpdate {
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+    string description = 4;
+    bool is_active = 5;
+}
+
+message DeleteTagResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message TagParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    optional bool is_active = 5;
+    google.protobuf.Timestamp created_at_from = 6;
+    google.protobuf.Timestamp created_at_to = 7;
+}
+
+// --- Category CRUD messages ---
+
+message CategoryLookup {
+    int64 id = 1;
+}
+
+message CategoryProfileMessage {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+    string description = 4;
+    int64 parent_id = 5;
+    string parent_name = 6;
+    int64 sort_order = 7;
+    bool is_active = 8;
+    string created_at = 9;
+}
+
+message CategoryDetail {
+    common.ResponseResult result = 2047;
+    CategoryProfileMessage category = 1;
+}
+
+message CategoryCreation {
+    string name = 1;
+    string slug = 2;
+    string description = 3;
+    int64 parent_id = 4;
+    int64 sort_order = 5;
+}
+
+message CategoryUpdate {
+    int64 id = 1;
+    string name = 2;
+    string slug = 3;
+    string description = 4;
+    int64 parent_id = 5;
+    int64 sort_order = 6;
+    bool is_active = 7;
+}
+
+message DeleteCategoryResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message CategoryParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    optional bool is_active = 5;
+    google.protobuf.Timestamp created_at_from = 6;
+    google.protobuf.Timestamp created_at_to = 7;
+}
+
+// --- Series CRUD messages ---
+
+message SeriesLookup {
+    int64 id = 1;
+}
+
+message SeriesProfileMessage {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string title = 2;
+    string slug = 3;
+    string description = 4;
+    int64 cover_media_id = 5;
+    bool is_active = 6;
+    string created_at = 7;
+    string cover_media_name = 8;
+}
+
+message SeriesDetail {
+    common.ResponseResult result = 2047;
+    SeriesProfileMessage series = 1;
+}
+
+message SeriesCreation {
+    string title = 1;
+    string slug = 2;
+    string description = 3;
+    int64 cover_media_id = 4;
+}
+
+message SeriesUpdate {
+    int64 id = 1;
+    string title = 2;
+    string slug = 3;
+    string description = 4;
+    int64 cover_media_id = 5;
+    bool is_active = 6;
+}
+
+message DeleteSeriesResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message SeriesParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    optional bool is_active = 5;
+    google.protobuf.Timestamp created_at_from = 6;
+    google.protobuf.Timestamp created_at_to = 7;
+}
+
+message SeriesCatalog {
+    common.ResponseResult result = 2047;
+    repeated SeriesProfileMessage series = 1;
+    string before = 2;
+    string after = 3;
+}

@@ -1,0 +1,184 @@
+logging {
+    level  = "info"
+    format = "logfmt"
+}
+
+prometheus.remote_write "prometheus" {
+    external_labels = {
+        environment = sys.env("OBSERVABILITY_ENVIRONMENT"),
+    }
+
+    endpoint {
+        url = "http://prometheus:9090/api/v1/write"
+    }
+}
+
+prometheus.exporter.postgres "app" {
+    data_source_names = [sys.env("ALLOY_POSTGRES_DSN")]
+
+    autodiscovery {
+        enabled = true
+    }
+}
+
+prometheus.scrape "postgres" {
+    targets         = prometheus.exporter.postgres.app.targets
+    forward_to      = [prometheus.remote_write.prometheus.receiver]
+    job_name        = "postgres"
+    scrape_interval = "15s"
+}
+
+prometheus.exporter.redis "app" {
+    redis_addr = "redis:6379"
+}
+
+prometheus.scrape "redis" {
+    targets         = prometheus.exporter.redis.app.targets
+    forward_to      = [prometheus.remote_write.prometheus.receiver]
+    job_name        = "redis"
+    scrape_interval = "15s"
+}
+
+prometheus.exporter.kafka "app" {
+    kafka_uris = ["kafka:29092"]
+}
+
+prometheus.scrape "kafka" {
+    targets         = prometheus.exporter.kafka.app.targets
+    forward_to      = [prometheus.remote_write.prometheus.receiver]
+    job_name        = "kafka"
+    scrape_interval = "15s"
+}
+
+prometheus.exporter.elasticsearch "app" {
+    address = "http://elasticsearch:9200"
+    all     = true
+    indices = true
+    shards  = true
+}
+
+prometheus.scrape "elasticsearch" {
+    targets         = prometheus.exporter.elasticsearch.app.targets
+    forward_to      = [prometheus.remote_write.prometheus.receiver]
+    job_name        = "elasticsearch"
+    scrape_interval = "15s"
+}
+
+prometheus.exporter.cadvisor "docker" {
+    docker_host = "unix:///var/run/docker.sock"
+    docker_only = true
+
+    storage_duration = "5m"
+    store_container_labels = true
+    allowlisted_container_labels = [
+        "com.docker.compose.project",
+        "com.docker.compose.service",
+    ]
+}
+
+prometheus.scrape "cadvisor" {
+    targets         = prometheus.exporter.cadvisor.docker.targets
+    forward_to      = [prometheus.remote_write.prometheus.receiver]
+    job_name        = "cadvisor"
+    scrape_interval = "15s"
+}
+
+prometheus.exporter.blackbox "app_services" {
+    config_file = "/etc/alloy/blackbox.yml"
+
+    target {
+        name    = "app-gateway"
+        address = "http://gateway:5000/status"
+        module  = "http_2xx"
+    }
+
+    target {
+        name    = "app-auth"
+        address = "auth-service:5001"
+        module  = "grpc_plain"
+    }
+
+    target {
+        name    = "app-post"
+        address = "post-service:5002"
+        module  = "grpc_plain"
+    }
+
+    target {
+        name    = "app-media"
+        address = "http://media-service:5103/health"
+        module  = "http_2xx"
+    }
+
+    target {
+        name    = "app-notification"
+        address = "notification-service:5004"
+        module  = "grpc_plain"
+    }
+
+    target {
+        name    = "app-jobs"
+        address = "http://jobs-service:5006/health"
+        module  = "http_2xx"
+    }
+}
+
+prometheus.scrape "app_services" {
+    targets         = prometheus.exporter.blackbox.app_services.targets
+    forward_to      = [prometheus.remote_write.prometheus.receiver]
+    scrape_interval = "15s"
+}
+
+discovery.docker "containers" {
+    host             = "unix:///var/run/docker.sock"
+    refresh_interval = "5s"
+}
+
+discovery.relabel "docker_logs" {
+    targets = discovery.docker.containers.targets
+
+    rule {
+        source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+        regex         = "(alertmanager|alloy|auth-service|gateway|grafana|jobs-service|loki|media-service|notification-service|otel-collector|post-service|prometheus|tempo)"
+        action        = "drop"
+    }
+
+    rule {
+        source_labels = ["__meta_docker_container_name"]
+        regex         = "/(.*)"
+        target_label  = "container"
+        replacement   = "$1"
+    }
+
+    rule {
+        source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+        target_label  = "compose_project"
+    }
+
+    rule {
+        source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+        target_label  = "compose_service"
+    }
+
+    rule {
+        source_labels = ["__meta_docker_container_image"]
+        target_label  = "image"
+    }
+}
+
+loki.source.docker "containers" {
+    host       = "unix:///var/run/docker.sock"
+    targets    = discovery.relabel.docker_logs.output
+    forward_to = [loki.write.loki.receiver]
+
+    labels = {
+        environment = sys.env("OBSERVABILITY_ENVIRONMENT"),
+        source      = "docker",
+    }
+}
+
+loki.write "loki" {
+    endpoint {
+        url = "http://loki:3100/loki/api/v1/push"
+    }
+}

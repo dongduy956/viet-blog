@@ -1,0 +1,15 @@
+.DS_Store
+.env
+bin
+obj
+BenchmarkDotNet.Artifacts
+.idea/
+*.user
+.vs
+.claude
+.worktrees/
+.tmp/
+/tests/cert/jwtRSA256-private.pem
+**/App_Data/
+.playwright-cli/
+output/

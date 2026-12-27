@@ -1,0 +1,63 @@
+# Bản đồ dự án VietBlog
+
+[AGENTS.md](../AGENTS.md) là quy trình bắt đầu một task. Dùng bảng dưới đây để tìm chủ sở hữu nghiệp vụ và ví dụ gần nhất trong code.
+
+## Kiến trúc
+
+```mermaid
+flowchart LR
+    UI[Next.js Client] -->|HTTP /api| G[Gateway]
+    G -->|gRPC| A[Auth]
+    G -->|gRPC| P[Post]
+    G -->|gRPC| M[Media]
+    G -->|gRPC| N[Notification]
+    G -->|gRPC| J[Jobs]
+    G -->|gRPC| R[Reporting]
+    UI -->|Upload import và WebSocket| J
+    UI -->|HTTP /uploads| M
+    J -->|Stream nguồn hoặc ghi batch| A
+    J -->|Stream nguồn hoặc ghi batch| P
+    J -->|Stream nguồn| N
+    J -->|Event gửi thư và Telegram| K[Kafka]
+    K --> N
+    K --> R
+    K --> E[Elasticsearch qua sink]
+```
+
+Các service có database PostgreSQL riêng. Service sở hữu dữ liệu chịu trách nhiệm cập nhật nghiệp vụ. Với dữ liệu cần tra cứu, Elasticsearch và các bảng `report_*` là các bản chiếu được cập nhật bất đồng bộ. Xem [luồng dữ liệu](data-flows.md) khi thay đổi một trường đi qua các bản chiếu.
+
+## Chủ sở hữu nghiệp vụ
+
+Xem [hướng dẫn báo cáo](reports.md) để chọn màn hình theo vai trò, hiểu cách tính và xuất dữ liệu theo ngày.
+
+Đường dẫn trong cột **Bắt đầu** tính từ thư mục của service tương ứng. Với mỗi service `X`, test backend nằm trong `tests/Tests/<x viết thường>/`. Test Client theo tính năng nằm trong [`tests/Client`](../tests/Client).
+
+| Nghiệp vụ | Chủ sở hữu | Bắt đầu |
+| --- | --- | --- |
+| Đăng nhập bằng mật khẩu/OTP, đăng ký, refresh/logout, đặt lại mật khẩu | [Auth](../src/Services/Auth) | `AuthGrpcServiceImpl` → `AuthService`. Auth phát mail event, Notification xử lý gửi thư. Client có `authService.ts`, `passwordReset.ts` và các trang auth công khai/admin. |
+| User, profile/avatar, follow tác giả, role, permission, cài đặt site | [Auth](../src/Services/Auth) | `UserGrpcServiceImpl`, `RoleGrpcServiceImpl`, `PermissionGrpcServiceImpl`, các application service tương ứng và `SettingService`. Client có `app/admin/{users,roles,permissions,settings}` và `app/{authors,ca-nhan}`. Media lưu file avatar. |
+| Bài viết, trạng thái xuất bản, taxonomy, bình luận, lượt xem, bookmark, tiến độ đọc | [Post](../src/Services/Post) | `PostGrpcServiceImpl` gọi `PostService` cho thao tác bài viết, `PublicContentService` cho tổng quan public, `PostEngagementService` cho tương tác và `CommentService` cho bình luận. Các service `Category`, `Tag`, `Series` xử lý taxonomy. Client có `postService.ts`, `publicContentService.ts` và các trang bài viết public/admin. |
+| Upload, metadata, file tĩnh và danh mục media | [Media](../src/Services/Media) | `MediaGrpcServiceImpl` → `MediaApplicationService` → `Media.Infrastructure`. Kiểm tra `Media.Grpc/Program.cs` khi liên quan URL `/uploads`. Client dùng `mediaService.ts` và `app/admin/media`. |
+| Đăng ký newsletter, liên kết Telegram, webhook/polling, gửi email/Telegram | [Notification](../src/Services/Notification) | `NotificationGrpcServiceImpl`, `NewsletterApplicationService`, `TelegramApplicationService`, `TelegramUpdateProcessor` và `Notification.Infrastructure/Messaging`. Client dùng `notificationService.ts` và các trang quản lý subscription. |
+| Xuất/nhập CSV, XLSX, lịch sử job, broadcast, progress và tải kết quả | [Jobs](../src/Services/Jobs) | `JobGrpcServiceImpl`, `Jobs.Grpc/Services` cho HTTP/WebSocket, `JobService`, `ImportJobService`, `Jobs.Application/Workers` và `Jobs.Infrastructure/Persistence/JobQueue.cs`. Client có `exportJobs.ts`, `importJobs.ts`, `broadcastService.ts`, các tracker và trang broadcast. |
+| Dashboard tổng hợp admin về content, identity, media, notification, broadcast | [Reporting](../src/Services/Reporting) | `ReportingGrpcServiceImpl` → dashboard service trong `Reporting.Application/Services` → `ReportingDbContext` và repository. Dữ liệu từ `Reporting.Infrastructure/Projections`. Client dùng `dashboardService.ts` và `app/admin/page.tsx`. Dashboard cá nhân của độc giả đi qua `PostGrpcServiceImpl.GetReaderDashboard`. |
+
+## Vai trò các tầng
+
+| Vị trí | Thay đổi ở đây khi |
+| --- | --- |
+| [`src/Client/app`](../src/Client/app), [`components`](../src/Client/components), [`services`](../src/Client/services), [`libs/api`](../src/Client/libs/api) | Sửa route Next, giao diện, trạng thái request, DTO Client hoặc các hàm gọi API. `app/admin/_layout` quản lý điều hướng và quyền hiển thị admin. |
+| [`src/Gateway/Gateway.Api`](../src/Gateway/Gateway.Api) | Đổi route HTTP công khai, phân quyền route, ánh xạ request/response, streaming hoặc cross-cutting middleware. `Program.cs` đăng ký cấu hình, `GatewayHandler` chọn route và `GrpcDispatcher` gọi gRPC client. |
+| [`src/Contracts`](../src/Contracts) | Đổi `.proto`, schema Avro dùng chung, mail/Telegram event, `ServiceResult`, cursor, quyền hoặc hạ tầng persistence dùng chung. |
+| `X.Grpc` | Đổi transport, binding, chuyển đổi kết quả, đăng ký endpoint/worker trong `Program.cs`. |
+| `X.Application` | Đổi use case, validation và orchestration. Dùng `Services`, `Interfaces` hoặc thư mục theo luồng của Jobs. |
+| `X.Domain` | Đổi entity hoặc interface persistence của service, theo cấu trúc đang dùng tại service đó. |
+| `X.Infrastructure` | Đổi DbContext, repository, migrations, adapter tích hợp, Kafka sink hoặc search. Kiểm tra `DependencyInjection.cs` của tầng liên quan khi thêm implementation. |
+| [`src/Shared`](../src/Shared) | Đổi hành vi dùng chung của `Kafka.Sink`, `Elasticsearch`, `CronJob` hoặc `Observability`. Kiểm tra caller ở các service dùng thư viện và test tương ứng. |
+| [`App.slnx`](../App.slnx), [`Directory.Build.targets`](../Directory.Build.targets), [`.editorconfig`](../.editorconfig) | Đối chiếu project .NET, phiên bản package tập trung và định dạng code. |
+
+## Chỉ mục theo điểm vào
+
+- **HTTP thường.** Tìm `httpPath` trong [Gateway appsettings](../src/Gateway/Gateway.Api/appsettings.json), sau đó tìm `grpcMethod` trong [Protos](../src/Contracts/Protos) và `*.Grpc/Services`. Cùng một service host có thể phục vụ nhiều `serviceName`, như Auth phục vụ `auth`, `user`, `role`, `permission`.
+- **HTTP/WebSocket trực tiếp.** Bắt đầu từ `Program.cs` của Jobs cho `/api/imports/*` và `/ws/*`, Media cho `/uploads`, Notification cho Telegram webhook. Xem [luồng triển khai](feature-workflows.md#endpoint-trực-tiếp-và-job-nền) trước khi thêm route.
+- **Worker hoặc dữ liệu đến muộn.** Tìm đăng ký ở `Program.cs`/`DependencyInjection.cs`, rồi tra service nguồn, cấu hình Kafka và consumer đúng nhóm trong [luồng dữ liệu](data-flows.md).

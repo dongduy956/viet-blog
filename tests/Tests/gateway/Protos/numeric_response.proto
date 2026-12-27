@@ -1,0 +1,55 @@
+syntax = "proto3";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+
+package gateway.tests;
+option csharp_namespace = "Tests.Gateway.Protos";
+
+enum FixtureStatus {
+    FIXTURE_STATUS_UNSPECIFIED = 0;
+    FIXTURE_STATUS_ACTIVE = 1;
+}
+
+message NumericChildFixture {
+    int64 count = 1;
+}
+
+message NumericResponseFixture {
+    int64 signed = 1;
+    sint64 zigzag = 2;
+    sfixed64 fixed_signed = 3;
+    uint64 unsigned = 4;
+    fixed64 fixed_unsigned = 5;
+    optional int64 optional_signed = 6;
+    repeated int64 ids = 7;
+    map<string, int64> counters = 8;
+    map<int64, NumericChildFixture> nested_map = 9;
+    NumericChildFixture child = 10;
+    repeated NumericChildFixture children = 11;
+    google.protobuf.Int64Value signed_wrapper = 12;
+    google.protobuf.UInt64Value unsigned_wrapper = 13;
+    string id = 14;
+    bytes payload = 15;
+    bool enabled = 16;
+    FixtureStatus status = 17;
+    double fraction = 18;
+    float ratio = 19;
+    google.protobuf.Timestamp created_at = 20;
+    google.protobuf.Duration elapsed = 21;
+    google.protobuf.Struct settings = 22;
+    int32 attempts = 23;
+    NumericChildFixture custom_json = 24 [json_name = "customJsonChild"];
+    repeated int32 counts = 25;
+    map<int64, int32> numeric_keys = 26;
+    repeated uint64 unsigned_ids = 27;
+    repeated string codes = 28;
+    optional int64 absent_signed = 29;
+    oneof selection {
+        int64 selected_id = 30;
+        string selected_text = 31;
+    }
+    google.protobuf.Int64Value zero_wrapper = 32;
+}

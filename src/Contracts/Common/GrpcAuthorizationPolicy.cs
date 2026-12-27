@@ -1,0 +1,114 @@
+using System.Security.Claims;
+using Grpc.Core;
+
+namespace Contracts.Common;
+
+internal static class GrpcAuthorizationPolicy
+{
+    private static readonly IReadOnlyDictionary<string, Requirement> Requirements = BuildRequirements();
+
+    public static void Enforce(string method, ClaimsPrincipal principal)
+    {
+        var normalizedMethod = method.TrimEnd('/');
+        if (!Requirements.TryGetValue(normalizedMethod, out var requirement))
+            return;
+
+        if (principal.Identity?.IsAuthenticated != true)
+        {
+            throw new RpcException(
+                new Status(StatusCode.Unauthenticated, "Authentication required"));
+        }
+
+        if (requirement.Module is null)
+            return;
+
+        var permissions = principal.FindAll("perm").Select(claim => claim.Value);
+        var grantAllPermissions = principal.HasClaim(claim =>
+            claim.Type == "grant_all_permissions" && claim.Value == "true");
+        if (!PermissionChecker.HasAnyPermission(
+                permissions,
+                requirement.Module,
+                requirement.ActionBit,
+                grantAllPermissions))
+        {
+            throw new RpcException(
+                new Status(StatusCode.PermissionDenied, "Insufficient permissions"));
+        }
+    }
+
+    private static IReadOnlyDictionary<string, Requirement> BuildRequirements()
+    {
+        var requirements = new Dictionary<string, Requirement>(StringComparer.OrdinalIgnoreCase);
+
+        AddAuthenticated(requirements, "/auth.AuthGrpcService", "Logout");
+        AddPermissions(requirements, "/auth.AuthGrpcService", "settings",
+            ("GetSettings", 1), ("UpdateSettings", 4));
+
+        AddAuthenticated(requirements, "/auth.UserGrpcService",
+            "GetCurrentUser", "UpdateCurrentUser", "FollowUser", "UnfollowUser",
+            "GetFollowingUserIds", "ListFollowingUsers");
+        AddPermissions(requirements, "/auth.UserGrpcService", "users",
+            ("GetUser", 1), ("GetUsers", 1), ("CreateUser", 2), ("UpdateUser", 4),
+            ("UpsertRoles", 4), ("DeleteUser", 8), ("DeleteUsers", 8));
+
+        AddPermissions(requirements, "/auth.PermissionGrpcService", "roles",
+            ("GetModulePermissions", 1), ("GetUserPermissions", 1),
+            ("UpsertRolePermissions", 4));
+        AddPermissions(requirements, "/auth.RoleGrpcService", "roles",
+            ("GetRole", 1), ("GetRoles", 1), ("CreateRole", 2), ("UpdateRole", 4),
+            ("DeleteRole", 8), ("DeleteRoles", 8));
+
+        AddAuthenticated(requirements, "/post.PostGrpcService",
+            "CreateComment", "SavePost", "UnsavePost", "GetSavedPostIds",
+            "ListSavedPosts", "ListReadingHistory", "GetReaderDashboard",
+            "RecordReadingProgress");
+        AddPermissions(requirements, "/post.PostGrpcService", "posts",
+            ("GetPost", 1), ("ListPosts", 1), ("CreatePost", 2), ("UpdatePost", 4),
+            ("DeletePost", 8), ("DeletePosts", 8));
+        AddPermissions(requirements, "/post.CategoryGrpcService", "categories",
+            ("CreateCategory", 2), ("UpdateCategory", 4),
+            ("DeleteCategory", 8), ("DeleteCategories", 8));
+        AddPermissions(requirements, "/post.SeriesGrpcService", "series",
+            ("CreateSeries", 2), ("UpdateSeries", 4),
+            ("DeleteSeries", 8), ("DeleteSeriesBatch", 8));
+        AddPermissions(requirements, "/post.TagGrpcService", "tags",
+            ("CreateTag", 2), ("UpdateTag", 4), ("DeleteTag", 8), ("DeleteTags", 8));
+
+        AddPermissions(requirements, "/media.MediaGrpcService", "media",
+            ("GetFilesCatalog", 1), ("DeleteFile", 8));
+
+        AddAuthenticated(requirements, "/notification.NotificationGrpcService",
+            "GenerateConnectToken", "GetTelegramAccount", "DisconnectTelegram");
+        AddPermissions(requirements, "/notification.NotificationGrpcService", "notifications",
+            ("GetBroadcastTracking", 1),
+            ("GetTelegramSubscriptions", 1), ("DeactivateTelegramSubscription", 4),
+            ("DeleteTelegramSubscription", 8), ("GetNewsletterSubscriptions", 1),
+            ("DeactivateNewsletterSubscription", 4), ("DeleteNewsletterSubscription", 8));
+
+        return requirements;
+    }
+
+    private static void AddAuthenticated(
+        IDictionary<string, Requirement> requirements,
+        string service,
+        params string[] methods)
+    {
+        foreach (var method in methods)
+            requirements[$"{service}/{method}"] = Requirement.Authenticated;
+    }
+
+    private static void AddPermissions(
+        IDictionary<string, Requirement> requirements,
+        string service,
+        string module,
+        params (string Method, long ActionBit)[] methods)
+    {
+        foreach (var (method, actionBit) in methods)
+            requirements[$"{service}/{method}"] = new Requirement(module, actionBit);
+    }
+
+    private sealed record Requirement(string? Module, long ActionBit)
+    {
+        public static Requirement Authenticated { get; } = new(null, 0);
+    }
+}

@@ -1,0 +1,103 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Gateway",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Gateway/Gateway.Api/bin/Debug/net10.0/Gateway.Api.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Gateway/Gateway.Api",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            },
+            "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Auth",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Services/Auth/Auth.Grpc/bin/Debug/net10.0/Auth.Grpc.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Services/Auth/Auth.Grpc",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+            },
+            "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Jobs",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Services/Jobs/Jobs.Grpc/bin/Debug/net10.0/Jobs.Grpc.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Services/Jobs/Jobs.Grpc",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+            },
+            "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Post",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Services/Post/Post.Grpc/bin/Debug/net10.0/Post.Grpc.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Services/Post/Post.Grpc",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development",
+            },
+            "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Media",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Services/Media/Media.Grpc/bin/Debug/net10.0/Media.Grpc.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Services/Media/Media.Grpc",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            },
+            "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Notification",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Services/Notification/Notification.Grpc/bin/Debug/net10.0/Notification.Grpc.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Services/Notification/Notification.Grpc",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            },
+            "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Reporting",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Services/Reporting/Reporting.Grpc/bin/Debug/net10.0/Reporting.Grpc.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Services/Reporting/Reporting.Grpc",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            },
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ],
+    "compounds": [
+        {
+            "name": "All Services",
+            "configurations": ["Gateway", "Auth", "Jobs", "Post", "Media", "Notification", "Reporting"],
+            "preLaunchTask": "build-all"
+        }
+    ]
+}

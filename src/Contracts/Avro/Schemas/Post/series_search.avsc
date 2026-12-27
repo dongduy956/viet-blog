@@ -1,0 +1,39 @@
+{
+  "namespace": "Post.Infrastructure.Sinks.Avro",
+  "name": "SeriesSearch",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "Title", "type": "string" },
+    { "name": "Slug", "type": "string" },
+    { "name": "Description", "type": ["null", "string"], "default": null },
+    { "name": "CoverMediaId", "type": ["null", "long"], "default": null },
+    { "name": "IsActive", "type": "boolean" },
+    { "name": "CreatedAt", "type": "long" },
+    { "name": "UpdatedAt", "type": "long" },
+    {
+      "name": "Updates",
+      "type": {
+        "type": "array",
+        "items": {
+          "name": "SeriesUpdateEvent",
+          "type": "record",
+          "fields": [
+            { "name": "Field", "type": ["string", "null"] },
+            { "name": "Before", "type": ["string", "null"] },
+            { "name": "After", "type": ["string", "null"] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ActionType",
+      "type": {
+        "type": "enum",
+        "name": "SeriesActionType",
+        "symbols": ["Create", "Update", "Init", "Event"],
+        "default": "Update"
+      }
+    }
+  ]
+}

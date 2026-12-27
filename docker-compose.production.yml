@@ -1,0 +1,43 @@
+services:
+    auth-service:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/auth:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+
+    post-service:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/post:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+
+    media-service:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/media:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+
+    notification-service:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/notification:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+
+    jobs-service:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/jobs:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+
+    reporting-service:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/reporting:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+
+    gateway:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/gateway:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+
+    client:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/client:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+        environment:
+            NODE_ENV: production
+            GATEWAY_URL: http://gateway:5000
+            HOSTNAME: 0.0.0.0
+            PORT: 3000
+        ports:
+            - "${CLIENT_BIND_ADDRESS:-127.0.0.1}:${CLIENT_PORT:-3000}:3000"
+        depends_on:
+            gateway:
+                condition: service_started
+

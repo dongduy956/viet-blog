@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+import "Protos/auth.proto";
+import "Protos/post.proto";
+import "Protos/media.proto";
+import "Protos/notification.proto";
+import "Protos/jobs.proto";
+
+package reporting;
+
+option csharp_namespace = "Contracts.Protos.Reporting";
+
+service ReportingGrpcService {
+    rpc GetAdminIdentityDashboard (auth.AdminIdentityDashboardQuery) returns (auth.AdminIdentityDashboard);
+    rpc GetAdminContentDashboard (post.AdminContentDashboardQuery) returns (post.AdminContentDashboard);
+    rpc GetAdminMediaDashboard (media.AdminMediaDashboardQuery) returns (media.AdminMediaDashboard);
+    rpc GetAdminNotificationDashboard (notification.AdminNotificationDashboardQuery) returns (notification.AdminNotificationDashboard);
+    rpc GetAdminBroadcastDashboard (jobs.AdminBroadcastDashboardQuery) returns (jobs.AdminBroadcastDashboard);
+}

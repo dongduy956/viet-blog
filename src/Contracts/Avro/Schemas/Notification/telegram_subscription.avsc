@@ -1,0 +1,43 @@
+{
+  "namespace": "Notification.Infrastructure.Sinks.Avro",
+  "name": "TelegramSubscription",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "UserId", "type": ["null", "long"], "default": null },
+    { "name": "TelegramUserId", "type": "long" },
+    { "name": "TelegramUsername", "type": ["null", "string"], "default": null },
+    { "name": "FirstName", "type": ["null", "string"], "default": null },
+    { "name": "LastName", "type": ["null", "string"], "default": null },
+    { "name": "LanguageCode", "type": ["null", "string"], "default": null },
+    { "name": "IsActive", "type": "boolean" },
+    { "name": "SubscribedAt", "type": "long" },
+    { "name": "UnsubscribedAt", "type": ["null", "long"], "default": null },
+    { "name": "CreatedAt", "type": "long" },
+    { "name": "UpdatedAt", "type": "long" },
+    {
+      "name": "Updates",
+      "type": {
+        "type": "array",
+        "items": {
+          "name": "TelegramSubscriptionUpdate",
+          "type": "record",
+          "fields": [
+            { "name": "Field", "type": ["string", "null"] },
+            { "name": "Before", "type": ["string", "null"] },
+            { "name": "After", "type": ["string", "null"] }
+          ]
+        }
+      }
+    },
+    {
+      "name": "ActionType",
+      "type": {
+        "type": "enum",
+        "name": "TelegramSubscriptionActionType",
+        "symbols": ["Create", "Update", "Init", "Event"],
+        "default": "Update"
+      }
+    }
+  ]
+}

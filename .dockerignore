@@ -1,0 +1,13 @@
+.git
+.gitignore
+.tmp
+.vscode
+.env
+**/*.env
+**/.env*
+**/bin
+**/obj
+**/node_modules
+**/.next
+observability
+tests

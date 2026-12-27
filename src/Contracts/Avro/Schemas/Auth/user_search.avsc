@@ -1,0 +1,28 @@
+{
+  "namespace": "Auth.Infrastructure.Sinks.Avro",
+  "name": "UserSearch",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "Email", "type": "string" },
+    { "name": "Username", "type": "string" },
+    { "name": "DisplayName", "type": "string" },
+    { "name": "Bio", "type": ["null", "string"], "default": null },
+    { "name": "IsActive", "type": "boolean" },
+    { "name": "IsEmailConfirmed", "type": "boolean", "default": false },
+    { "name": "LastLoginAt", "type": ["null", "long"], "default": null },
+    { "name": "CreatedAt", "type": "long" },
+    { "name": "UpdatedAt", "type": "long" },
+    { "name": "RoleIds", "type": { "type": "array", "items": "long" } },
+    { "name": "RoleCodes", "type": { "type": "array", "items": "string" } },
+    { "name": "RoleNames", "type": { "type": "array", "items": "string" } },
+    { "name": "ActionType", "type": { "type": "enum", "name": "UserActionType", "symbols": ["Create", "Update", "Init", "Event"], "default": "Update" } },
+    { "name": "Followers", "type": { "type": "array", "items": {
+      "type": "record", "name": "UserFollower", "fields": [
+        { "name": "UserId", "type": "long" },
+        { "name": "CreatedAt", "type": "long" }
+      ]
+    } }, "default": [] }
+  ]
+}
+

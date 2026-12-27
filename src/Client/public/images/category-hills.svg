@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 232" fill="none">
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fffdf5"/><stop offset="1" stop-color="#ffdfae"/></linearGradient>
+    <linearGradient id="fields" x2="0" y2="1"><stop stop-color="#72ad8d"/><stop offset="1" stop-color="#246457"/></linearGradient>
+    <g id="pine" fill="currentColor">
+      <path d="M0 0l-12 26h5l-12 22h9l-14 24h48L10 48h9L7 26h5Z"/>
+      <path d="M-2 67h4v15h-4z"/>
+    </g>
+    <g id="sprig">
+      <path d="M0 0q-12-57-75-90" stroke="#317768" stroke-width="3"/>
+      <path d="M-55-76q-35 1-45-30 34 1 45 30M-30-54q-34 7-48-14 35-7 48 14M-9-26q-30 5-47-17 33-6 47 17" fill="#408675"/>
+      <path d="M-44-68q-22-24-7-52 16 15 7 52M-21-43q-19-20-5-49 16 19 5 49M-5-15q-13-20 6-42 13 25-6 42" fill="#80b797"/>
+    </g>
+  </defs>
+  <circle cx="291" cy="140" r="131" fill="#add3bf" opacity=".32"/>
+  <circle cx="307" cy="84" r="45" fill="#fff0ca"/>
+  <circle cx="307" cy="84" r="37" fill="#f5b866"/>
+  <path d="M135 78q8-11 22-8 17-30 44-5 16-6 27 8l36 5zm192-19q10-7 23-6 14-19 29-5 16-4 23 7l22 4Z" fill="#fff9e9"/>
+  <path d="M180 119l53-27 36 11 29-13 35 10 48-19 55 44-158 48Z" fill="#a3c8ac"/>
+  <path d="M133 131l54-18 40-4q36 0 90 30l-32 37Z" fill="#6f9f83"/>
+  <path d="M230 158q71-46 128-52l58 14-44 46-91 20Z" fill="url(#fields)"/>
+  <path d="M316 111q-64 10-19 18t-3 16q-32 8 1 28h-29q-31-22 14-30t-3-13q-39-12 39-19" fill="#ffde9c"/>
+  <use href="#pine" transform="translate(197 70) scale(.86)" color="#377963"/>
+  <use href="#pine" transform="translate(224 94) scale(.6)" color="#225d51"/>
+  <use href="#pine" transform="translate(374 65) scale(.91)" color="#275f52"/>
+  <use href="#pine" transform="translate(348 96) scale(.62)" color="#43836a"/>
+  <use href="#sprig" transform="translate(177 179) rotate(-8)"/>
+  <use href="#sprig" transform="translate(391 175) scale(-1 1) rotate(6)"/>
+  <g stroke="#306758" stroke-width="2.4" stroke-linecap="round">
+    <path d="M233 40q8-1 13 6 5-10 14-11M213 51q7-1 10 4 3-6 10-7M367 25q9 1 12 6 6-10 14-10"/>
+  </g>
+  <ellipse cx="284" cy="211" rx="200" ry="9" fill="#286256" opacity=".13"/>
+  <path d="M81 186q104-16 201 12 100-33 202-14l-6 14q-81-13-179 15h-33q-74-23-181-14Z" fill="#1e564b"/>
+  <path d="M92 185l33-50q96-11 156 31 70-47 164-34l31 53q-91-8-195 20-85-25-189-20" fill="#d1a365"/>
+  <path d="M94 179l36-51q78-15 151 38 71-55 160-41l32 53q-92-8-192 24-87-29-187-23" fill="url(#paper)"/>
+  <path d="M281 166v36q-7-16-9-42Z" fill="#d6ad74"/>
+  <path d="M116 161q80-6 144 25m-132-37q51-12 115 19m63 14q59-32 139-24m-128 6q47-26 120-19" stroke="#c59b64" stroke-width="1.6" opacity=".64"/>
+  <path d="M370 166q31-9 37-5l34 48-20-5-12 11z" fill="#d37448"/>
+</svg>

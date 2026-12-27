@@ -1,0 +1,55 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/Contracts/">
+    <Project Path="src/Contracts/Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/Gateway/">
+    <Project Path="src/Gateway/Gateway.Api/Gateway.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Auth/">
+    <Project Path="src/Services/Auth/Auth.Grpc/Auth.Grpc.csproj" />
+    <Project Path="src/Services/Auth/Auth.Application/Auth.Application.csproj" />
+    <Project Path="src/Services/Auth/Auth.Domain/Auth.Domain.csproj" />
+    <Project Path="src/Services/Auth/Auth.Infrastructure/Auth.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Jobs/">
+    <Project Path="src/Services/Jobs/Jobs.Application/Jobs.Application.csproj" />
+    <Project Path="src/Services/Jobs/Jobs.Domain/Jobs.Domain.csproj" />
+    <Project Path="src/Services/Jobs/Jobs.Grpc/Jobs.Grpc.csproj" />
+    <Project Path="src/Services/Jobs/Jobs.Infrastructure/Jobs.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Media/">
+    <Project Path="src/Services/Media/Media.Grpc/Media.Grpc.csproj" />
+    <Project Path="src/Services/Media/Media.Application/Media.Application.csproj" />
+    <Project Path="src/Services/Media/Media.Domain/Media.Domain.csproj" />
+    <Project Path="src/Services/Media/Media.Infrastructure/Media.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Notification/">
+    <Project Path="src/Services/Notification/Notification.Grpc/Notification.Grpc.csproj" />
+    <Project Path="src/Services/Notification/Notification.Application/Notification.Application.csproj" />
+    <Project Path="src/Services/Notification/Notification.Domain/Notification.Domain.csproj" />
+    <Project Path="src/Services/Notification/Notification.Infrastructure/Notification.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Post/">
+    <Project Path="src/Services/Post/Post.Grpc/Post.Grpc.csproj" />
+    <Project Path="src/Services/Post/Post.Application/Post.Application.csproj" />
+    <Project Path="src/Services/Post/Post.Domain/Post.Domain.csproj" />
+    <Project Path="src/Services/Post/Post.Infrastructure/Post.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Reporting/">
+    <Project Path="src/Services/Reporting/Reporting.Application/Reporting.Application.csproj" />
+    <Project Path="src/Services/Reporting/Reporting.Domain/Reporting.Domain.csproj" />
+    <Project Path="src/Services/Reporting/Reporting.Grpc/Reporting.Grpc.csproj" />
+    <Project Path="src/Services/Reporting/Reporting.Infrastructure/Reporting.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Shared/">
+    <Project Path="src/Shared/CronJob/CronJob.csproj" />
+    <Project Path="src/Shared/Elasticsearch/Elasticsearch.csproj" />
+    <Project Path="src/Shared/Kafka.Sink/Kafka.Sink.csproj" />
+    <Project Path="src/Shared/Observability/Observability.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Tests/Tests.csproj" />
+  </Folder>
+</Solution>

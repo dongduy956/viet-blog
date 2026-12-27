@@ -1,0 +1,50 @@
+using Contracts.Protos.Auth;
+using Contracts.Protos.Jobs;
+using Contracts.Protos.Media;
+using Contracts.Protos.Notification;
+using Contracts.Protos.Post;
+using Contracts.Protos.Reporting;
+using Contracts.Results;
+using Grpc.Core;
+using Reporting.Application.Services;
+
+namespace Reporting.Grpc.Services;
+
+public sealed class ReportingGrpcServiceImpl(
+    IdentityDashboardService identityDashboard,
+    IAdminContentDashboardService contentDashboard,
+    MediaDashboardService mediaDashboard,
+    AdminNotificationDashboardService notificationDashboard,
+    AdminBroadcastDashboardService broadcastDashboard)
+    : ReportingGrpcService.ReportingGrpcServiceBase
+{
+    public override async Task<AdminIdentityDashboard> GetAdminIdentityDashboard(
+        AdminIdentityDashboardQuery request,
+        ServerCallContext context) =>
+        (await identityDashboard.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AdminContentDashboard> GetAdminContentDashboard(
+        AdminContentDashboardQuery request,
+        ServerCallContext context) =>
+        (await contentDashboard.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AdminMediaDashboard> GetAdminMediaDashboard(
+        AdminMediaDashboardQuery request,
+        ServerCallContext context) =>
+        (await mediaDashboard.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AdminNotificationDashboard> GetAdminNotificationDashboard(
+        AdminNotificationDashboardQuery request,
+        ServerCallContext context) =>
+        (await notificationDashboard.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AdminBroadcastDashboard> GetAdminBroadcastDashboard(
+        AdminBroadcastDashboardQuery request,
+        ServerCallContext context) =>
+        (await broadcastDashboard.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+}
