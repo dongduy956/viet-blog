@@ -1,58 +1,58 @@
 # VietBlog
 
-**Tiếng Việt** · [English](README.en.md)
+**English** · [Tiếng Việt](README.vi.md)
 
-VietBlog là một trang blog hoàn chỉnh. Độc giả đọc và lưu bài, biên tập viên viết bài, quản trị viên xem số liệu và gửi bản tin. Trang có giao diện tiếng Việt và tiếng Anh, kèm trợ lý AI.
+VietBlog is a complete blog platform. Readers read and save articles, editors write them, and administrators follow the figures and send newsletters. The site runs in Vietnamese and English and includes an AI assistant.
 
-![Trang chủ](docs/images/vi/home.webp)
+![Home page](docs/images/en/home.webp)
 
-[Chức năng](#chức-năng) · [Cách chạy](#cách-chạy) · [Cách dùng](#cách-dùng) · [Hệ thống gồm những gì](#hệ-thống-gồm-những-gì) · [Khi gặp lỗi](#khi-gặp-lỗi)
+[Features](#features) · [Getting started](#getting-started) · [How to use it](#how-to-use-it) · [What is inside](#what-is-inside) · [Troubleshooting](#troubleshooting)
 
-## Chức năng
+## Features
 
-### Độc giả
+### Readers
 
-- Đọc bài theo danh mục, tác giả hoặc thẻ, tìm kiếm có bộ lọc.
-- Lưu bài, xem lịch sử đọc, đọc tiếp bài đang dở.
-- Bình luận, theo dõi tác giả, nhận bản tin qua email hoặc Telegram.
-- Đổi ngôn ngữ Việt/Anh và giao diện sáng/tối ở góc trên bên phải.
+- Browse articles by category, author or tag, and search with filters.
+- Save articles, see your reading history and continue where you stopped.
+- Comment, follow authors, and get the newsletter by email or Telegram.
+- Switch between Vietnamese and English, and between light and dark, at the top right.
 
-| Đọc bài | Tìm kiếm |
+| Reading | Search |
 | --- | --- |
-| ![Trang đọc bài](docs/images/vi/article.webp) | ![Trang tìm kiếm](docs/images/vi/search.webp) |
+| ![Article page](docs/images/en/article.webp) | ![Search page](docs/images/en/search.webp) |
 
-### Biên tập viên và quản trị viên
+### Editors and administrators
 
-- Xem số liệu về bài viết, lượt xem, thành viên và bình luận.
-- Viết bài bằng Markdown, lưu nháp, xuất bản.
-- Kiểm duyệt bình luận, quản lý danh mục, thẻ, chuỗi bài và thư viện ảnh.
-- Gửi tin qua email hoặc Telegram, gửi ngay hoặc hẹn giờ, rồi xem hiệu quả.
-- Quản lý người dùng và phân quyền theo vai trò.
-- Nhập và xuất dữ liệu bằng Excel hoặc CSV.
+- See figures for posts, views, members and comments.
+- Write posts in Markdown, save drafts and publish.
+- Moderate comments and manage categories, tags, series and the media library.
+- Send messages by email or Telegram, now or on a schedule, then see how they performed.
+- Manage users and control access by role.
+- Import and export data as Excel or CSV.
 
-| Tổng quan | Quản lý bài viết |
+| Dashboard | Posts |
 | --- | --- |
-| ![Trang tổng quan](docs/images/vi/dashboard.webp) | ![Danh sách bài viết](docs/images/vi/posts.webp) |
-| **Viết bài** | **Phân quyền** |
-| ![Màn hình viết bài](docs/images/vi/editor.webp) | ![Màn hình phân quyền](docs/images/vi/permissions.webp) |
+| ![Dashboard](docs/images/en/dashboard.webp) | ![Post list](docs/images/en/posts.webp) |
+| **Editor** | **Permissions** |
+| ![Post editor](docs/images/en/editor.webp) | ![Permissions page](docs/images/en/permissions.webp) |
 
-### Trợ lý AI
+### AI assistant
 
-Bấm nút tròn ở góc phải dưới để hỏi về bài viết, cách dùng trang hoặc số liệu. Trợ lý cũng làm giúp được các việc như lưu bài, duyệt bình luận. Mọi thay đổi chỉ được thực hiện sau khi bạn bấm **Xác nhận**.
+Press the round button at the bottom right to ask about articles, how the site works or its figures. The assistant can also do things for you, such as saving an article or approving comments. Nothing changes until you press **Confirm**.
 
-![Trợ lý AI](docs/images/vi/assistant.webp)
+![AI assistant](docs/images/en/assistant.webp)
 
-## Cách chạy
+## Getting started
 
-### Cần cài trước
+### Install first
 
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/), cấp cho Docker khoảng 10 GB RAM
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/), with about 10 GB of RAM available to Docker
 - [Bun](https://bun.sh)
-- Trên Windows: [Git](https://git-scm.com), rồi chạy các lệnh bên dưới trong **Git Bash**
+- On Windows: [Git](https://git-scm.com), then run the commands below in **Git Bash**
 
-### Bước 1. Tạo file cấu hình
+### Step 1. Create the configuration file
 
-Chạy một lần tại thư mục gốc của dự án. Lệnh này **ghi đè** file `.env` nếu đã có, nên hãy sao lưu trước.
+Run this once in the project root. It **overwrites** an existing `.env`, so back yours up first.
 
 ```bash
 openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt.pem 2>/dev/null
@@ -74,23 +74,23 @@ EOF
 rm jwt.pem
 ```
 
-Trang chạy được ngay với cấu hình này. Ba tính năng sau cần thông tin thật trong `.env`:
+The site runs with this configuration as it is. Three features need real values in `.env`:
 
-| Muốn dùng | Điền vào |
+| To use | Fill in |
 | --- | --- |
-| Gửi email | `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail và mật khẩu ứng dụng) |
-| Bot Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, và đổi `TELEGRAM_POLLING_ENABLED=true` |
-| Trợ lý AI | `AI_API_KEY`, lấy miễn phí tại [Google AI Studio](https://aistudio.google.com/apikey) |
+| Email | `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail with an app password) |
+| Telegram bot | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and set `TELEGRAM_POLLING_ENABLED=true` |
+| AI assistant | `AI_API_KEY`, free from [Google AI Studio](https://aistudio.google.com/apikey) |
 
-### Bước 2. Chạy máy chủ
+### Step 2. Start the backend
 
 ```bash
 docker compose up -d --build gateway jobs-service assistant-service cdc-init
 ```
 
-Lần đầu khá lâu vì phải tải và build, các lần sau nhanh hơn. Sau khi sửa `.env`, chạy lại đúng lệnh này.
+The first run takes a while because it downloads and builds everything. Later runs are faster. After changing `.env`, run this same command again.
 
-### Bước 3. Chạy trang web
+### Step 3. Start the website
 
 ```bash
 cd src/Client
@@ -98,80 +98,82 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Mở **http://localhost:3000**. Trang có sẵn bài viết, tác giả và bình luận mẫu.
+Open **http://localhost:3000**. Sample articles, authors and comments are already there. The site opens in Vietnamese; press the globe button to switch to English.
 
-### Bước 4. Tạo tài khoản quản trị
+### Step 4. Create an administrator
 
-1. Đăng ký tài khoản tại http://localhost:3000/register.
-2. Mở cửa sổ lệnh mới tại thư mục gốc. Thay `you@example.com` bằng email vừa đăng ký rồi chạy:
+1. Create an account at http://localhost:3000/register.
+2. Open a new terminal in the project root. Replace `you@example.com` with the email you registered, then run:
 
    ```bash
    docker compose exec postgres psql -U postgres -d auth -c "INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.id FROM users u, roles r WHERE u.email = 'you@example.com' AND r.code = 'admin'"
    ```
 
-   Hiện `INSERT 0 1` là thành công. Hiện `INSERT 0 0` là email chưa đúng.
-3. Đăng nhập tại http://localhost:3000/admin/login.
+   `INSERT 0 1` means it worked. `INSERT 0 0` means the email does not match.
+3. Sign in at http://localhost:3000/admin/login.
 
-### Dừng và chạy lại
+### Stop and restart
 
-| Việc | Lệnh tại thư mục gốc |
+| To | Run in the project root |
 | --- | --- |
-| Dừng, giữ dữ liệu | `docker compose stop` |
-| Chạy lại | `docker compose start` |
-| Xóa hết, làm lại từ đầu | `docker compose down -v` (**mất toàn bộ dữ liệu**) |
+| Stop and keep the data | `docker compose stop` |
+| Start again | `docker compose start` |
+| Delete everything and start over | `docker compose down -v` (**all data is lost**) |
 
-## Cách dùng
+## How to use it
 
-| Bạn muốn | Làm thế nào |
+| You want to | Do this |
 | --- | --- |
-| Tìm bài | Mở `/tim-kiem` hoặc nhấn `Ctrl+K` |
-| Xem bài đã lưu, lịch sử đọc | Mở `/bai-viet-cua-toi` |
-| Sửa hồ sơ, kết nối Telegram | Mở `/ca-nhan` |
-| Viết bài | Mở `/admin/posts/new`, nhập tiêu đề và nội dung, bấm **Xuất bản** |
-| Kiểm duyệt bình luận | Mở `/admin/comments` |
-| Gửi tin cho người đăng ký | Mở `/admin/newsletter-subscriptions/broadcast` |
-| Cho người khác viết bài | Mở `/admin/permissions`, chọn người dùng rồi gán vai trò |
-| Nhập, xuất Excel | Bấm **Nhập dữ liệu** hoặc **Xuất Excel** trên trang danh sách |
-| Đổi tên trang (mặc định là "App") | Mở `/admin/settings/general` |
+| Find an article | Open `/tim-kiem` or press `Ctrl+K` |
+| See saved articles and reading history | Open `/bai-viet-cua-toi` |
+| Edit your profile, connect Telegram | Open `/ca-nhan` |
+| Write a post | Open `/admin/posts/new`, enter a title and content, press **Publish** |
+| Moderate comments | Open `/admin/comments` |
+| Message subscribers | Open `/admin/newsletter-subscriptions/broadcast` |
+| Let someone else write | Open `/admin/permissions`, pick the user and assign a role |
+| Import or export Excel | Press **Import** or **Export Excel** on a list page |
+| Rename the site ("App" by default) | Open `/admin/settings/general` |
 
-Bài vừa xuất bản có thể mất vài giây mới hiện ở trang chủ và trang tìm kiếm.
+A post you just published can take a few seconds to appear on the home page and in search.
 
-## Hệ thống gồm những gì
+## What is inside
 
 ```mermaid
 flowchart LR
-    U[Trình duyệt] --> C[Trang web<br/>Next.js]
+    U[Browser] --> C[Website<br/>Next.js]
     C --> G[Gateway]
-    G --> S[7 service .NET]
+    G --> S[7 .NET services]
     S --> D[(PostgreSQL)]
-    D -->|Kafka| E[(Tìm kiếm<br/>và báo cáo)]
+    D -->|Kafka| E[(Search<br/>and reports)]
 ```
 
-| Service | Phụ trách |
+| Service | Responsible for |
 | --- | --- |
-| Auth | Tài khoản, đăng nhập, phân quyền |
-| Post | Bài viết, danh mục, bình luận, lượt xem |
-| Media | Ảnh và file tải lên |
-| Notification | Gửi email và Telegram |
-| Jobs | Nhập/xuất file, gửi tin hàng loạt |
-| Reporting | Số liệu trang tổng quan |
-| Assistant | Trợ lý AI |
+| Auth | Accounts, sign-in, permissions |
+| Post | Posts, categories, comments, views |
+| Media | Images and uploaded files |
+| Notification | Sending email and Telegram messages |
+| Jobs | File import and export, bulk messages |
+| Reporting | Dashboard figures |
+| Assistant | AI assistant |
 
-## Khi gặp lỗi
+## Troubleshooting
 
-| Hiện tượng | Cách xử lý |
+| What you see | What to do |
 | --- | --- |
-| Báo `Set POSTGRES_PASSWORD` hoặc `Set JWT_...` | Chưa có `.env` ở thư mục gốc. Làm lại Bước 1. |
-| Báo `port is already allocated` | Chương trình khác đang dùng cổng đó. Tắt nó rồi chạy lại Bước 2. |
-| Trang mở được nhưng chưa có bài viết | Dữ liệu mẫu đang được nạp. Chờ một lát rồi tải lại trang. |
-| Vào `/admin` báo 403 | Tài khoản chưa có quyền. Làm Bước 4, rồi đăng xuất và đăng nhập lại. |
-| Không thấy nút trợ lý AI | Chưa điền `AI_API_KEY`. Điền xong thì chạy lại Bước 2. |
+| `Set POSTGRES_PASSWORD` or `Set JWT_...` | There is no `.env` in the project root. Repeat Step 1. |
+| `port is already allocated` | Another program uses that port. Close it and repeat Step 2. |
+| The site opens but has no articles | The sample data is still loading. Wait a moment and reload. |
+| `/admin` shows 403 | The account has no permission yet. Do Step 4, then sign out and in again. |
+| No AI assistant button | `AI_API_KEY` is empty. Fill it in and repeat Step 2. |
 
-Lỗi khác: chạy `docker compose ps -a` để tìm service không ở trạng thái `Up`, rồi xem lỗi bằng `docker compose logs --tail 50 <tên-service>`. Riêng `cdc-init` và `elasticsearch-init` hiện `Exited (0)` là bình thường.
+For anything else, run `docker compose ps -a` to find a service that is not `Up`, then read its errors with `docker compose logs --tail 50 <service-name>`. `cdc-init` and `elasticsearch-init` showing `Exited (0)` is normal.
 
-## Tài liệu cho lập trình viên
+## For developers
 
-- [Chạy, gỡ lỗi và kiểm thử](docs/development.md)
-- [Bản đồ dự án](docs/project-map.md)
-- [Triển khai lên máy chủ](DEPLOYMENT.md)
-- [Giám sát hệ thống](observability/README.md)
+These documents are mostly in Vietnamese.
+
+- [Running, debugging and testing](docs/development.md)
+- [Project map](docs/project-map.md)
+- [Deployment](DEPLOYMENT.md)
+- [Monitoring](observability/README.md)
