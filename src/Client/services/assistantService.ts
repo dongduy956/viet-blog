@@ -1,4 +1,5 @@
-import { ApiError, privateApi, usePublicApi } from "@/libs/api";
+import { ApiError, privateApi, tokenStorage, usePublicApi } from "@/libs/api";
+import { isTokenExpired } from "@/libs/jwt";
 
 export interface AssistantReference {
     title: string;
@@ -6,11 +7,32 @@ export interface AssistantReference {
     detail: string;
 }
 
+/** A change the assistant prepared. It only happens when the person confirms it. */
+export interface AssistantAction {
+    operation: string;
+    /** Goes back to the server unchanged. */
+    arguments: string;
+    title: string;
+    details?: string[];
+    /** Cannot be undone, or reaches many people. */
+    dangerous?: boolean;
+}
+
+export interface AssistantActionResult {
+    message: string;
+    /** Shown once, such as the first password of a new account. */
+    secret?: string;
+    /** Something was left unchanged because of an error; message says how much. */
+    partial?: boolean;
+    references?: AssistantReference[];
+}
+
 export interface AssistantAnswerPart {
     text?: string;
     /** The text sent so far came before a tool call; this part starts the real answer. */
     restart?: boolean;
     references?: AssistantReference[];
+    actions?: AssistantAction[];
     done?: boolean;
 }
 
@@ -36,6 +58,10 @@ export async function askAssistant(
     signal: AbortSignal,
     onPart: (part: AssistantAnswerPart) => void,
 ): Promise<void> {
+    // Guests may ask too, so an expired token is not refused: the person would silently be answered as a guest.
+    const token = tokenStorage.getAccessToken();
+    if (token && isTokenExpired(token)) await tokenStorage.refreshTokens();
+
     const { data: response } = await privateApi.download("/api/assistant/ask", question, { signal });
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
@@ -54,4 +80,14 @@ export async function askAssistant(
             if (part.done) return;
         }
     }
+}
+
+/** Carries out a change after the person confirmed it, with that person's own permissions. */
+export async function runAssistantAction(action: AssistantAction, locale: string): Promise<AssistantActionResult> {
+    const { data } = await privateApi.post<AssistantActionResult>("/api/assistant/actions", {
+        operation: action.operation,
+        arguments: action.arguments,
+        locale,
+    });
+    return data;
 }

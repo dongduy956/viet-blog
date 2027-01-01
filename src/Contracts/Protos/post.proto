@@ -19,6 +19,7 @@ service PostGrpcService {
     rpc CreateComment (CommentCreation) returns (CreatedComment);
     rpc ListComments (CommentParams) returns (CommentCatalog);
     rpc ListAdminComments (AdminCommentParams) returns (CommentCatalog);
+    rpc ListMyComments (MyCommentsQuery) returns (CommentCatalog);
     rpc UpdateCommentStatus (CommentStatusUpdate) returns (CommentDetail);
     rpc UpdateCommentStatuses (CommentBatchStatusUpdate) returns (CommentModerationResult);
     rpc DeleteComment (CommentLookup) returns (DeleteCommentResult);
@@ -34,6 +35,7 @@ service PostGrpcService {
     rpc GetContentOverview (ContentOverviewQuery) returns (ContentOverviewSummary);
     rpc GetReaderDashboard (ReaderDashboardQuery) returns (ReaderDashboardSummary);
     rpc ListMostViewedPosts (MostViewedPostsQuery) returns (MostViewedPosts);
+    rpc GetReadingReport (ReadingReportQuery) returns (ReadingReport);
     rpc RecordReadingProgress (ReadingProgressUpdate) returns (PostActionResult);
 }
 
@@ -185,12 +187,16 @@ message PostDto {
     int64 save_count = 20;
     int32 reading_progress = 21;
     string author_name = 22;
+    // When the person saved or last opened the post. Only in lists of saved and read posts.
+    string activity_at = 23;
 }
 
 message MostViewedPostsQuery {
-    // 24h, 7d or 30d, counted back from now.
+    // 24h, 7d or 30d, counted back from now. Comments and saves also accept all.
     string period = 1;
     int32 limit = 2;
+    // views (default), comments or saves.
+    string metric = 3;
 }
 
 message RankedPost {
@@ -199,8 +205,28 @@ message RankedPost {
     string slug = 3;
     string category_name = 4;
     string published_at = 5;
-    // Views inside the requested period, not the all-time total.
+    // Views, comments or saves inside the requested period, not the all-time total.
     int64 view_count = 6;
+}
+
+message ReadingReportQuery {
+    google.protobuf.Timestamp from = 1;
+    google.protobuf.Timestamp to = 2;
+    // All posts when zero.
+    int64 post_id = 3;
+}
+
+message ReadingReport {
+    common.ResponseResult result = 2047;
+    int64 views = 1;
+    int64 guest_views = 2;
+    int64 signed_in_views = 3;
+    int64 signed_in_readers = 4;
+    // Readings by signed-in people that reached the end. Guests have no progress.
+    int64 completed_views = 5;
+    double average_progress = 6;
+    int64 saves = 7;
+    int64 comments = 8;
 }
 
 message MostViewedPosts {
@@ -336,6 +362,8 @@ message PublicPostParams {
     string before = 19;
     string after = 20;
     int32 limit = 21;
+    // Every word of search must appear. By default one is enough.
+    bool match_all_words = 22;
 }
 
 message PostCatalog {
@@ -361,6 +389,7 @@ message PostParams {
     google.protobuf.Timestamp created_at_to = 12;
     google.protobuf.Timestamp published_at_from = 13;
     google.protobuf.Timestamp published_at_to = 14;
+    bool match_all_words = 15;
 }
 
 message PostCreation {
@@ -415,6 +444,8 @@ message CommentParams {
     string before = 4;
     string after = 5;
     int32 limit = 6;
+    // The first page starts with the newest comment. Later pages follow the cursors, oldest first.
+    bool newest_first = 7;
 }
 
 message CommentCatalog {
@@ -440,6 +471,10 @@ message CommentDto {
     string updated_at = 11;
     string post_slug = 12;
     string parent_content = 13;
+}
+
+message MyCommentsQuery {
+    int32 limit = 1;
 }
 
 message AdminCommentParams {

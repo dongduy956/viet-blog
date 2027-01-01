@@ -470,6 +470,27 @@ public class user_test(host_auth host)
         Assert.Equal([roleId1, roleId2], await GetAssignedRoleIdsAsync(scope, created.Id));
     }
 
+    // Saving roles replaces all of them, so a caller has to know about the ones that are switched off.
+    [Fact]
+    public async Task get_user_by_id_lists_switched_off_roles_separately()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IUserService>();
+        var created = (await service.CreateAsync(
+            CreateUser(UniqueEmail(), UniqueUsername(), "Inactive Role", Password, null, null, null, null))).ShouldSucceed();
+        var on = await CreateRoleAsync(scope, "get_role_on", "On");
+        var off = await CreateRoleAsync(scope, "get_role_off", "Off");
+        (await service.UpsertRolesAsync(UpsertRolesRequest(created.Id, [on, off]))).ShouldSucceed();
+        var uow = scope.ServiceProvider.GetRequiredService<IAuthUnitOfWork>();
+        (await uow.Roles.Query().SingleAsync(role => role.Id == off)).IsActive = false;
+        await uow.SaveChangesAsync();
+
+        var result = (await service.GetByIdAsync(new UserLookup { Id = created.Id })).ShouldSucceed();
+
+        Assert.Equal(on, Assert.Single(result.Roles).Id);
+        Assert.Equal(off, Assert.Single(result.InactiveRoles).Id);
+    }
+
     [Fact]
     public async Task upsert_roles_adds_new_roles()
     {

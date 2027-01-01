@@ -13,6 +13,21 @@ namespace Tests;
 [Collection("assistant_api")]
 public class mcp_tools_test(host_assistant host) : IAsyncLifetime
 {
+    private static readonly string[] GuestTools =
+    [
+        "authors_detail", "authors_list", "posts_comments", "posts_detail", "posts_latest", "posts_most_discussed",
+        "posts_most_viewed", "posts_search", "site_help", "site_info", "site_statistics", "topics_list"
+    ];
+
+    private static readonly string[] MemberTools =
+    [
+        "my_comments", "my_comments_create", "my_follows", "my_follows_update", "my_library", "my_library_update", "my_posts", "my_profile",
+        "my_profile_update", "my_reading_stats", "my_subscriptions", "my_subscriptions_update"
+    ];
+
+    private static readonly string[] StaffTools =
+        ["admin_dashboard", "admin_help", "admin_jobs", "admin_report", "admin_taxonomy"];
+
     public Task InitializeAsync() => host.ResetAsync();
 
     public Task DisposeAsync() => Task.CompletedTask;
@@ -24,7 +39,54 @@ public class mcp_tools_test(host_assistant host) : IAsyncLifetime
 
         var tools = await client.ListToolsAsync();
 
-        Assert.Equal(["posts_latest", "posts_most_viewed", "posts_search"], tools.Select(tool => tool.Name).Order());
+        Assert.Equal(GuestTools, tools.Select(tool => tool.Name).Order());
+    }
+
+    [Fact]
+    public async Task signing_in_adds_personal_tools_only()
+    {
+        await using var client = await host.ConnectAsync(host_assistant.CreateToken());
+
+        var tools = await client.ListToolsAsync();
+
+        Assert.Equal(GuestTools.Concat(MemberTools).Order(), tools.Select(tool => tool.Name).Order());
+    }
+
+    // One permission opens the tools for it and the shared staff tools, which check the exact permission themselves.
+    [Theory]
+    [InlineData("posts:1", "admin_export_start admin_posts admin_readers")]
+    [InlineData("posts:2", "admin_posts_create")]
+    [InlineData("posts:4", "admin_posts_update")]
+    [InlineData("posts:8", "admin_posts_delete")]
+    [InlineData("comments:1", "admin_comments admin_export_start")]
+    [InlineData("comments:4", "admin_comments_moderate")]
+    [InlineData("comments:8", "admin_comments_delete")]
+    [InlineData("users:1", "admin_export_start admin_user_detail admin_users")]
+    [InlineData("users:2", "admin_users_create")]
+    [InlineData("users:4", "admin_users_update")]
+    [InlineData("users:8", "admin_users_delete")]
+    [InlineData("roles:1", "admin_export_start admin_roles")]
+    [InlineData("roles:2", "admin_roles_create")]
+    [InlineData("roles:4", "admin_roles_update")]
+    [InlineData("roles:8", "admin_roles_delete")]
+    [InlineData("media:1", "admin_media")]
+    [InlineData("media:8", "admin_media_delete")]
+    [InlineData("notifications:1", "admin_broadcast_detail admin_broadcasts admin_export_start admin_subscribers")]
+    [InlineData("notifications:4", "admin_broadcasts_create admin_subscribers_stop")]
+    [InlineData("notifications:8", "admin_broadcasts_delete admin_subscribers_delete")]
+    [InlineData("settings:1", "admin_settings admin_system_health")]
+    [InlineData("settings:4", "admin_settings_update")]
+    [InlineData("tags:1", "admin_export_start")]
+    [InlineData("tags:2", "admin_taxonomy_create")]
+    [InlineData("categories:4", "admin_taxonomy_update")]
+    [InlineData("series:8", "admin_taxonomy_delete")]
+    public async Task each_permission_opens_its_own_staff_tools(string permission, string expected)
+    {
+        await using var client = await host.ConnectAsync(host_assistant.CreateToken(permission));
+
+        var tools = (await client.ListToolsAsync()).Select(tool => tool.Name).Where(name => name.StartsWith("admin_", StringComparison.Ordinal));
+
+        Assert.Equal(expected.Split(' ', StringSplitOptions.RemoveEmptyEntries).Concat(StaffTools).Order(), tools.Order());
     }
 
     [Fact]
@@ -65,7 +127,8 @@ public class mcp_tools_test(host_assistant host) : IAsyncLifetime
         {
             Assert.True(method.GetCustomAttribute<McpServerToolAttribute>()!.ReadOnly, method.Name);
             Assert.False(string.IsNullOrWhiteSpace(method.GetCustomAttribute<DescriptionAttribute>()?.Description), method.Name);
-            Assert.True(method.IsDefined(typeof(AllowAnonymousAttribute)) || method.IsDefined(typeof(RequirePermissionAttribute)),
+            // RequirePermission and RequireStaff are kinds of Authorize.
+            Assert.True(method.IsDefined(typeof(AllowAnonymousAttribute)) || method.IsDefined(typeof(AuthorizeAttribute)),
                 $"{method.Name} must declare who may use it.");
             Assert.All(method.GetParameters().Where(parameter => parameter.ParameterType != typeof(CancellationToken)),
                 parameter => Assert.NotNull(parameter.GetCustomAttribute<DescriptionAttribute>()));

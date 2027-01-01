@@ -25,6 +25,28 @@ public class media_application_test(host_media host)
     }
 
     [Fact]
+    public async Task list_can_start_with_the_largest_files()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var database = scope.ServiceProvider.GetRequiredService<MediaDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<IMediaApplicationService>();
+        var uploaderId = UniqueId();
+        var files = new[] { 10, 30, 20 }.Select(size =>
+        {
+            var file = CreateFile(uploaderId, $"{size}.png", "image/png", DateTime.UtcNow);
+            file.FileSize = size;
+            return file;
+        }).ToArray();
+        database.MediaFiles.AddRange(files);
+        await database.SaveChangesAsync();
+
+        var page = (await service.ListAsync(new Mc.FileParams { Limit = 2, UploaderId = uploaderId, SortBy = "size" })).ShouldSucceed();
+
+        Assert.Equal([30L, 20L], page.Files.Select(file => file.FileSize));
+        Assert.Equal((3L, ""), (page.TotalCount, page.After));
+    }
+
+    [Fact]
     public async Task list_returns_total_count_and_cursor_pages()
     {
         await using var scope = host.Host.Services.CreateAsyncScope();

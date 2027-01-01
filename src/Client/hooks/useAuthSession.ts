@@ -5,7 +5,7 @@ import { AUTH_CHANGED_EVENT, tokenStorage } from "@/libs/api";
 import { useCurrentUser } from "@/services/userService";
 import { logout } from "@/services/authService";
 
-function subscribeToSession(onChange: () => void) {
+export function subscribeToSession(onChange: () => void) {
     window.addEventListener(AUTH_CHANGED_EVENT, onChange);
     window.addEventListener("storage", onChange);
     return () => {

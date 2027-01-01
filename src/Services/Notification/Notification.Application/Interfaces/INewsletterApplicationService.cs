@@ -9,6 +9,10 @@ public interface INewsletterApplicationService
         NewsletterSubscription request,
         CancellationToken cancellationToken = default);
 
+    Task<ServiceResult<MyNewsletterStatus>> GetStatusAsync(
+        string? email,
+        CancellationToken cancellationToken = default);
+
     Task<ServiceResult<SubscriberCatalog>> ListAsync(
         SubscriberParams request,
         CancellationToken cancellationToken = default);

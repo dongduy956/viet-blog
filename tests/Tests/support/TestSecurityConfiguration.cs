@@ -1,4 +1,6 @@
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
+using Microsoft.IdentityModel.Tokens;
 
 namespace Tests;
 
@@ -9,6 +11,11 @@ internal static class TestSecurityConfiguration
         using var rsa = RSA.Create(2048);
         return (rsa.ExportPkcs8PrivateKeyPem(), rsa.ExportSubjectPublicKeyInfoPem());
     });
+
+    // All hosts use the same key, and the library caches by key for the whole process. Without this, a host that stops disposes the
+    // key another host is still using.
+    [ModuleInitializer]
+    internal static void KeepKeysOfHostsApart() => CryptoProviderFactory.Default.CacheSignatureProviders = false;
 
     public static string JwtPrivateKey => JwtKeys.Value.PrivateKey;
     public static string JwtPublicKey => JwtKeys.Value.PublicKey;

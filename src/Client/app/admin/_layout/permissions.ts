@@ -1,3 +1,5 @@
+import { readJwtPayload, type JwtPayload } from "@/libs/jwt";
+
 export const ACTION_BITS = {
   read: 1,
   create: 2,
@@ -12,8 +14,6 @@ export interface AdminAccess {
   username: string;
   roles: string[];
 }
-
-type JwtPayload = Record<string, unknown>;
 
 const ADMIN_ROUTE_PERMISSIONS = [
   {
@@ -49,14 +49,6 @@ const ADMIN_ROUTE_PERMISSIONS = [
   { path: "/admin/settings/general", module: "settings", actionBit: ACTION_BITS.read },
 ] as const;
 
-function decodeBase64Url(value: string) {
-  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
-  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-  const binary = atob(padded);
-  const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
 function permissionClaims(payload: JwtPayload): string[] {
   const claim = payload.perm;
   if (typeof claim === "string") return [claim];
@@ -67,33 +59,28 @@ function permissionClaims(payload: JwtPayload): string[] {
 }
 
 export function parseAdminAccessToken(token: string): AdminAccess | null {
-  try {
-    const parts = token.split(".");
-    if (parts.length < 2 || !parts[1]) return null;
+  const payload = readJwtPayload(token);
+  if (!payload) return null;
 
-    const payload = JSON.parse(decodeBase64Url(parts[1])) as JwtPayload;
-    const permissionMasks: Record<string, number> = {};
-    for (const permission of permissionClaims(payload)) {
-      const separatorIndex = permission.indexOf(":");
-      if (separatorIndex <= 0) continue;
+  const permissionMasks: Record<string, number> = {};
+  for (const permission of permissionClaims(payload)) {
+    const separatorIndex = permission.indexOf(":");
+    if (separatorIndex <= 0) continue;
 
-      const moduleKey = permission.slice(0, separatorIndex).trim().toLowerCase();
-      const mask = Number(permission.slice(separatorIndex + 1));
-      if (!moduleKey || !Number.isSafeInteger(mask) || mask < 0) continue;
+    const moduleKey = permission.slice(0, separatorIndex).trim().toLowerCase();
+    const mask = Number(permission.slice(separatorIndex + 1));
+    if (!moduleKey || !Number.isSafeInteger(mask) || mask < 0) continue;
 
-      permissionMasks[moduleKey] = (permissionMasks[moduleKey] ?? 0) | mask;
-    }
-
-    return {
-      grantAllPermissions:
-        payload.grant_all_permissions === true || payload.grant_all_permissions === "true",
-      permissionMasks,
-      username: String(payload.unique_name ?? payload.name ?? payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] ?? ""),
-      roles: [payload.role ?? payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] ?? []].flat().filter((value): value is string => typeof value === "string"),
-    };
-  } catch {
-    return null;
+    permissionMasks[moduleKey] = (permissionMasks[moduleKey] ?? 0) | mask;
   }
+
+  return {
+    grantAllPermissions:
+      payload.grant_all_permissions === true || payload.grant_all_permissions === "true",
+    permissionMasks,
+    username: String(payload.unique_name ?? payload.name ?? payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] ?? ""),
+    roles: [payload.role ?? payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] ?? []].flat().filter((value): value is string => typeof value === "string"),
+  };
 }
 
 export function hasPermission(

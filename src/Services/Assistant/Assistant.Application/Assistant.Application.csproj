@@ -6,10 +6,14 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Google.GenAI" />
+    <PackageReference Include="Grpc.HealthCheck" />
     <PackageReference Include="Grpc.Net.ClientFactory" />
     <PackageReference Include="Microsoft.Extensions.AI" />
     <PackageReference Include="Microsoft.Extensions.AI.OpenAI" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Tools\Site\Help\*.md" LogicalName="Help.%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\..\Contracts\Contracts.csproj" />

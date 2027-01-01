@@ -122,6 +122,10 @@ public class MediaApplicationService(
                 ServiceError.Validation("Invalid pagination cursor.", "before", "invalid_cursor"));
 
         var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 24, 1, 100);
+        var largestFirst = request.SortBy == "size";
+        if (largestFirst && !string.IsNullOrEmpty(cursor))
+            return ServiceResult<FileCatalog>.Failure(
+                ServiceError.Validation("Sorting by size has no cursor.", "sortBy", "invalid_sort"));
         var (files, totalCount) = await uow.MediaFiles.ListAsync(
             request.Before,
             request.After,
@@ -129,7 +133,15 @@ public class MediaApplicationService(
             request.Search,
             request.MimeType,
             request.HasUploaderId ? request.UploaderId : null,
+            largestFirst,
             ct);
+        if (largestFirst)
+        {
+            var largest = new FileCatalog { TotalCount = totalCount };
+            largest.Files.AddRange(files.Take(limit).Select(ToMessage));
+            return ServiceResult<FileCatalog>.Success(largest);
+        }
+
         var hasAfter = !string.IsNullOrEmpty(request.After);
         var hasBefore = !string.IsNullOrEmpty(request.Before);
         string EncodeCursor(MediaFileEntity file) => CursorHelper.Encode(new CursorPayload

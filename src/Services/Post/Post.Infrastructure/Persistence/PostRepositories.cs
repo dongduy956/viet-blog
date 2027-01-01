@@ -82,7 +82,7 @@ public class CommentRepository : Repository<CommentEntity>, ICommentRepository
     public CommentRepository(PostDbContext context) : base(context) { }
 
     public async Task<(List<CommentEntity> Comments, long TotalCount)> ListByPostAsync(
-        long postId, string? before, string? after, int limit, CancellationToken ct = default)
+        long postId, string? before, string? after, int limit, bool newestFirst, CancellationToken ct = default)
     {
         var query = DbSet.Where(c => c.PostId == postId && c.Status == "approved");
         var total = await query.LongCountAsync(ct);
@@ -97,7 +97,7 @@ public class CommentRepository : Repository<CommentEntity>, ICommentRepository
                 : query.Where(comment => comment.CreatedAt < createdAt ||
                     comment.CreatedAt == createdAt && comment.Id < payload.LastId);
         }
-        var ordered = !string.IsNullOrEmpty(before)
+        var ordered = !string.IsNullOrEmpty(before) || newestFirst && string.IsNullOrEmpty(after)
             ? query.OrderByDescending(comment => comment.CreatedAt).ThenByDescending(comment => comment.Id)
             : query.OrderBy(comment => comment.CreatedAt).ThenBy(comment => comment.Id);
         var comments = await ordered.Take(limit + 1).ToListAsync(ct);

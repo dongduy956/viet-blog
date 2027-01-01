@@ -17,6 +17,7 @@ public class MediaFileRepository : Repository<MediaFileEntity>, IMediaFileReposi
         string? search,
         string? mimeType,
         long? uploaderId,
+        bool largestFirst = false,
         CancellationToken cancellationToken = default)
     {
         var query = DbSet.AsNoTracking();
@@ -48,8 +49,10 @@ public class MediaFileRepository : Repository<MediaFileEntity>, IMediaFileReposi
                     file.CreatedAt == createdAt && file.Id > payload.LastId);
         }
 
-        var files = await query
-            .OrderByDescending(file => file.CreatedAt)
+        var sorted = largestFirst
+            ? query.OrderByDescending(file => file.FileSize)
+            : query.OrderByDescending(file => file.CreatedAt);
+        var files = await sorted
             .ThenByDescending(file => file.Id)
             .Take(limit + 1)
             .ToListAsync(cancellationToken);

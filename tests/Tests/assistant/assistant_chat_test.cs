@@ -130,6 +130,34 @@ public class assistant_chat_test(host_assistant host) : IAsyncLifetime
         Assert.DoesNotContain("Ignore the rules", prompt);
     }
 
+    [Theory]
+    [InlineData(null, "not signed in")]
+    [InlineData("", "signed in as a reader")]
+    [InlineData("media:1", "works on the site")]
+    public async Task model_is_told_who_is_asking(string? permission, string expected)
+    {
+        host.Model.Says("ok");
+
+        await AskAsync("Xin chào", token: permission == null ? null
+            : host_assistant.CreateToken(permission.Split(' ', StringSplitOptions.RemoveEmptyEntries)));
+
+        Assert.Contains(expected, host.Model.Calls[0].Messages[0].Text);
+    }
+
+    [Fact]
+    public async Task model_receives_total_and_note_but_no_references()
+    {
+        host.Backend.On("GetMetricReport", new Contracts.Protos.Reporting.MetricReport { Total = 7 });
+        host.Model.Uses("admin_report", new() { ["metric"] = "users_logged_in" }).Says("7 người.");
+
+        var answer = await AskAsync("Bao nhiêu người đăng nhập?", token: host_assistant.CreateToken("users:1"));
+
+        Assert.Equal("/admin", Assert.Single(answer.References).Url);
+        Assert.Contains("latest sign-in only", host.Model.Transcript);
+        Assert.Contains("\"total\":7", host.Model.Transcript.Replace(" ", ""));
+        Assert.DoesNotContain("references", host.Model.Transcript);
+    }
+
     [Fact]
     public async Task model_only_sees_tools_the_caller_may_use()
     {
@@ -181,7 +209,7 @@ public class assistant_chat_test(host_assistant host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task stops_after_four_model_calls()
+    public async Task stops_after_six_model_calls()
     {
         host.Model.Fallback = (call, _) => Task.FromResult(call.Tools.Count > 0
             ? ScriptedChatClient.ToolCall("posts_latest")
@@ -190,7 +218,7 @@ public class assistant_chat_test(host_assistant host) : IAsyncLifetime
         var answer = await AskAsync("Lặp mãi");
 
         Assert.Equal("Dừng.", answer.Text);
-        Assert.Equal(4, host.Model.Calls.Count);
+        Assert.Equal(6, host.Model.Calls.Count);
         Assert.Empty(host.Model.Calls[^1].Tools);
     }
 
@@ -289,7 +317,7 @@ public class assistant_chat_test(host_assistant host) : IAsyncLifetime
     [InlineData(null)]
     public async Task invalid_question_is_rejected(string? question)
     {
-        var answer = await AskAsync(question ?? new string('a', 501));
+        var answer = await AskAsync(question ?? new string('a', 2001));
 
         Assert.Equal(400, answer.Result!.StatusCode);
         Assert.Empty(host.Model.Calls);

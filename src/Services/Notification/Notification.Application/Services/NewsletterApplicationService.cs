@@ -70,6 +70,22 @@ public class NewsletterApplicationService(
         });
     }
 
+    public async Task<ServiceResult<MyNewsletterStatus>> GetStatusAsync(
+        string? email,
+        CancellationToken ct = default)
+    {
+        if (!TryNormalizeEmail(email ?? string.Empty, out var canonicalEmail))
+            return ServiceResult<MyNewsletterStatus>.Failure(ServiceError.Unauthorized());
+
+        var subscription = await unitOfWork.NewsletterSubscriptions.GetByEmailAsync(canonicalEmail, ct);
+        return ServiceResult<MyNewsletterStatus>.Success(new MyNewsletterStatus
+        {
+            IsSubscribed = subscription?.IsActive == true,
+            SubscribedAt = subscription?.SubscribedAt.ToString("O") ?? string.Empty,
+            UnsubscribedAt = subscription?.UnsubscribedAt?.ToString("O") ?? string.Empty
+        });
+    }
+
     public async Task<ServiceResult<SubscriberCatalog>> ListAsync(
         SubscriberParams request,
         CancellationToken ct = default)

@@ -12,6 +12,7 @@ public interface IMediaFileRepository : IRepository<MediaFileEntity>
         string? search,
         string? mimeType,
         long? uploaderId,
+        bool largestFirst = false,
         CancellationToken cancellationToken = default);
 }
 

@@ -48,7 +48,7 @@ public class ai_live_test
     private static async Task<string> AskAsync(IChatClient client, string locale, string question) =>
         (await client.GetResponseAsync(
         [
-            new ChatMessage(ChatRole.System, SystemPrompt.For(DateTimeOffset.UtcNow, locale)),
+            new ChatMessage(ChatRole.System, SystemPrompt.For(DateTimeOffset.UtcNow, locale, AskerKind.Guest)),
             new ChatMessage(ChatRole.User, question)
         ])).Text;
 

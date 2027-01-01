@@ -17,10 +17,10 @@ public sealed class AssistantChatService(
     IOptions<AiOptions> aiOptions,
     ILogger<AssistantChatService> logger)
 {
-    private const int MaxQuestionLength = 500;
+    private const int MaxQuestionLength = 2000;
     private const int MaxHistoryTurns = 6;
     private const int MaxTurnLength = 2000;
-    private const int MaxModelCalls = 4;
+    private const int MaxModelCalls = 6;
 
     public bool IsAvailable => options.Value.Enabled && aiOptions.Value.IsConfigured;
 
@@ -54,7 +54,7 @@ public sealed class AssistantChatService(
             var answerStarted = false;
             var textBeforeTool = false;
             await foreach (var update in client.GetStreamingResponseAsync(
-                               BuildMessages(request.History, question, locale),
+                               BuildMessages(request.History, question, locale, session.Asker),
                                DirectReply.OptionsFor(session.Tools),
                                timeout.Token))
             {
@@ -83,8 +83,15 @@ public sealed class AssistantChatService(
             logger.LogInformation("Assistant answered with {InputTokens} input and {OutputTokens} output tokens",
                 usage.InputTokenCount, usage.OutputTokenCount);
 
-            if (!answerStarted) return Unavailable();
-            await send(new AssistantAnswerPart { Done = true, References = { session.References } });
+            // The cards say everything about a prepared change, also when the model wrote nothing.
+            if (!answerStarted && session.Actions.Count == 0) return Unavailable();
+            await send(new AssistantAnswerPart
+            {
+                Done = true,
+                Restart = textBeforeTool,
+                References = { session.References },
+                Actions = { session.Actions }
+            });
             return null;
         }
         catch (Exception) when (cancellationToken.IsCancellationRequested)
@@ -101,7 +108,7 @@ public sealed class AssistantChatService(
         }
     }
 
-    private List<ChatMessage> BuildMessages(IEnumerable<AssistantTurn> history, string question, string locale)
+    private List<ChatMessage> BuildMessages(IEnumerable<AssistantTurn> history, string question, string locale, AskerKind asker)
     {
         var turns = history
             .Where(turn => turn.Role is "user" or "assistant" && !string.IsNullOrWhiteSpace(turn.Text))
@@ -110,7 +117,7 @@ public sealed class AssistantChatService(
             .Select(turn => new ChatMessage(
                 turn.Role == "user" ? ChatRole.User : ChatRole.Assistant,
                 turn.Text.Length > MaxTurnLength ? turn.Text[..MaxTurnLength] : turn.Text));
-        return [new(ChatRole.System, SystemPrompt.For(time.GetUtcNow(), locale)), .. turns, new(ChatRole.User, question)];
+        return [new(ChatRole.System, SystemPrompt.For(time.GetUtcNow(), locale, asker)), .. turns, new(ChatRole.User, question)];
     }
 
     private static ServiceError QuotaExceeded() =>

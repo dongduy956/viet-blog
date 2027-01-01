@@ -10,7 +10,8 @@ public class RoleRepository : Repository<RoleEntity>, IRoleRepository
     public RoleRepository(AuthDbContext context) : base(context) { }
 
     public async Task<bool> IsCodeTakenAsync(string code, CancellationToken cancellationToken = default)
-        => await DbSet.AnyAsync(r => r.Code == code, cancellationToken);
+        // The unique index also covers deleted roles.
+        => await DbSet.IgnoreQueryFilters().AnyAsync(r => r.Code == code, cancellationToken);
 
     public Task<bool> IsNameTakenAsync(
         string name,

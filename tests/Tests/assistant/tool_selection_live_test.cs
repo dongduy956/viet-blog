@@ -14,6 +14,8 @@ public sealed record ToolSelectionTurn(string Role, string Text);
 public sealed record ToolSelectionCase(
     string Question,
     string? Tool,
+    // member = signed in without a permission, staff = every permission. A guest otherwise.
+    string? As = null,
     IReadOnlyDictionary<string, string>? Arguments = null,
     IReadOnlyList<ToolSelectionTurn>? History = null);
 
@@ -40,20 +42,36 @@ public class tool_selection_live_test(host_assistant host, ITestOutputHelper out
         Assert.All(cases, sample => Assert.True(sample.Tool == null || tools.Contains(sample.Tool), sample.Question));
     }
 
+    // Set ASSISTANT_LIVE_TOOLS to a list like "posts_search,topics_list" to ask about those tools only.
     [FactDebugOnly]
     public async Task selects_expected_tools()
     {
-        await using var mcp = await host.ConnectAsync();
-        var chatOptions = DirectReply.OptionsFor(await mcp.ListToolsAsync());
+        var asked = Environment.GetEnvironmentVariable("ASSISTANT_LIVE_TOOLS")?.Split(',');
+        var cases = LoadCases().Where(sample => asked == null || asked.Contains(sample.Tool ?? "none")).ToList();
+        var askers = new Dictionary<string, (AskerKind Kind, ChatOptions Options)>();
+        foreach (var (name, token) in new[]
+                 {
+                     ("guest", null), ("member", host_assistant.CreateToken()),
+                     ("staff", host_assistant.CreateToken(host_assistant.AllPermissions))
+                 })
+        {
+            await using var mcp = await host.ConnectAsync(token);
+            var tools = (await mcp.ListToolsAsync()).Where(tool => tool.Name != "test_secret").ToList();
+            askers[name] = (McpToolSession.AskerOf(tools.Select(tool => tool.Name)), DirectReply.OptionsFor(tools));
+        }
         using var client = AiClientFactory.Create(ai_live_test.LiveOptions());
         using var slots = new SemaphoreSlim(MaxConcurrentQuestions);
 
-        var mistakes = (await Task.WhenAll(LoadCases().Select(async sample =>
+        var mistakes = (await Task.WhenAll(cases.Select(async sample =>
         {
             await slots.WaitAsync();
             try
             {
-                return FindMistake(sample, await AskAsync(client, sample, chatOptions));
+                return FindMistake(sample, await AskAsync(client, sample, askers[sample.As ?? "guest"]));
+            }
+            catch (Exception exception)
+            {
+                return $"{sample.Question}: no answer, {exception.Message}";
             }
             finally
             {
@@ -69,11 +87,11 @@ public class tool_selection_live_test(host_assistant host, ITestOutputHelper out
     }
 
     // Only the first answer matters here, so each question costs one request of the free quota.
-    private static async Task<ChatResponse> AskAsync(IChatClient client, ToolSelectionCase sample, ChatOptions options)
+    private static async Task<ChatResponse> AskAsync(IChatClient client, ToolSelectionCase sample, (AskerKind Kind, ChatOptions Options) asker)
     {
         List<ChatMessage> messages =
         [
-            new(ChatRole.System, SystemPrompt.For(DateTimeOffset.UtcNow, "vi")),
+            new(ChatRole.System, SystemPrompt.For(DateTimeOffset.UtcNow, "vi", asker.Kind)),
             .. (sample.History ?? []).Select(turn =>
                 new ChatMessage(turn.Role == "user" ? ChatRole.User : ChatRole.Assistant, turn.Text)),
             new(ChatRole.User, sample.Question)
@@ -82,11 +100,12 @@ public class tool_selection_live_test(host_assistant host, ITestOutputHelper out
         {
             try
             {
-                return await client.GetResponseAsync(messages, options);
+                return await client.GetResponseAsync(messages, asker.Options);
             }
-            catch (Exception exception) when (attempt < MaxAttempts && AiErrors.IsQuotaExceeded(exception))
+            // The provider refuses requests for a moment when it is busy. That says nothing about the tools.
+            catch (Exception exception) when (attempt < MaxAttempts)
             {
-                await Task.Delay(TimeSpan.FromSeconds(15 * attempt));
+                await Task.Delay(TimeSpan.FromSeconds(AiErrors.IsQuotaExceeded(exception) ? 15 * attempt : 3 * attempt));
             }
         }
     }
@@ -107,10 +126,18 @@ public class tool_selection_live_test(host_assistant host, ITestOutputHelper out
     {
         var actual = call.Arguments?.TryGetValue(name, out var value) == true ? value?.ToString() : null;
         // Leaving these out is correct when the question asks for the default.
-        actual ??= name switch { "period" => "all", "limit" => "5", _ => string.Empty };
-        return name == "keyword"
+        actual ??= name switch
+        {
+            "period" => "all", "limit" => "5", "metric" => "comments", "sort" => call.Name == "admin_media" ? "newest" : "posts",
+            "kind" => call.Name switch { "my_library" => "saved", "my_follows" => "following", _ => "categories" },
+            "area" => "content", "channel" => "newsletter",
+            "saved" or "following" => "true",
+            "status" => call.Name switch { "admin_posts_create" => "draft", "admin_comments_moderate" => "pending", _ => string.Empty },
+            _ => string.Empty
+        };
+        return name is "keyword" or "author"
             ? actual.Contains(expected, StringComparison.OrdinalIgnoreCase)
-            : actual == expected;
+            : string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string Describe(IEnumerable<FunctionCallContent> calls) =>

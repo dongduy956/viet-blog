@@ -102,6 +102,14 @@ public class PostGrpcServiceImpl(
         return result.ToGrpcResponse(response => response);
     }
 
+    public override async Task<CommentCatalog> ListMyComments(
+        MyCommentsQuery request,
+        ServerCallContext context)
+    {
+        var result = await commentService.ListMineAsync(request, currentUser.UserId, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
     public override async Task<CommentCatalog> ListAdminComments(
         AdminCommentParams request,
         ServerCallContext context)
@@ -241,6 +249,14 @@ public class PostGrpcServiceImpl(
         ServerCallContext context)
     {
         var result = await publicContentService.GetMostViewedAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<ReadingReport> GetReadingReport(
+        ReadingReportQuery request,
+        ServerCallContext context)
+    {
+        var result = await publicContentService.GetReadingReportAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }
 

@@ -45,6 +45,10 @@ public class follow_test(host_auth host)
             new FollowingQuery(), follower.Id)).ShouldSucceed();
         Assert.Equal(1, following.TotalCount);
         Assert.Contains(following.Users, user => user.Id == author.Id);
+        var followers = (await service.ListFollowersAsync(new FollowerQuery(), author.Id)).ShouldSucceed();
+        Assert.Equal((1, follower.Id), (followers.TotalCount, Assert.Single(followers.Users).Id));
+        Assert.Empty((await service.ListFollowersAsync(new FollowerQuery(), follower.Id)).ShouldSucceed().Users);
+        Assert.Equal(401, (await service.ListFollowersAsync(new FollowerQuery(), 0)).Errors[0].StatusCode);
         (await service.FollowAsync(
             new UserFollowTarget { UserId = follower.Id }, follower.Id)).ShouldFail("Cannot follow this user");
 

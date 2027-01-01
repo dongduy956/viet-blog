@@ -8,6 +8,8 @@ option csharp_namespace = "Contracts.Protos.Assistant";
 
 service AssistantGrpcService {
     rpc Ask (AssistantQuestion) returns (stream AssistantAnswerPart);
+    // Carries out an action from an answer after the person confirmed it. The AI cannot call this.
+    rpc RunAction (AssistantActionRun) returns (AssistantActionResult);
     rpc GetStatus (AssistantStatusQuery) returns (AssistantStatus);
 }
 
@@ -30,6 +32,17 @@ message AssistantReference {
     string detail = 3;
 }
 
+// A change the assistant prepared. Nothing happens until the person confirms it with RunAction.
+message AssistantAction {
+    string operation = 1;
+    // JSON that goes back unchanged with RunAction.
+    string arguments = 2;
+    string title = 3;
+    repeated string details = 4;
+    // Cannot be undone, or reaches many people.
+    bool dangerous = 5;
+}
+
 // An answer is a series of text parts followed by one part with done set.
 message AssistantAnswerPart {
     // Set on the last part when the answer failed. Text sent earlier is then incomplete.
@@ -41,6 +54,25 @@ message AssistantAnswerPart {
     // Sent together with done.
     repeated AssistantReference references = 3;
     bool done = 4;
+    // Sent together with done.
+    repeated AssistantAction actions = 5;
+}
+
+message AssistantActionRun {
+    string operation = 1;
+    string arguments = 2;
+    // vi or en, the language of the interface.
+    string locale = 3;
+}
+
+message AssistantActionResult {
+    common.ResponseResult result = 2047;
+    string message = 1;
+    // Shown to the person once, such as a first password. Never goes to the AI.
+    string secret = 2;
+    repeated AssistantReference references = 3;
+    // Some items were changed before an error. message says how many.
+    bool partial = 4;
 }
 
 message AssistantStatusQuery {

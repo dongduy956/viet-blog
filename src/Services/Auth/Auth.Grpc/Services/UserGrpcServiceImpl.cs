@@ -94,6 +94,17 @@ public class UserGrpcServiceImpl(
         return result.ToGrpcResponse(response => response);
     }
 
+    public override async Task<PublicUserCatalog> ListFollowers(
+        FollowerQuery request,
+        ServerCallContext context)
+    {
+        var result = await userService.ListFollowersAsync(
+            request,
+            currentUser.UserId,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
     public override async Task<PublicUserCatalog> ListFollowingUsers(
         FollowingQuery request,
         ServerCallContext context)

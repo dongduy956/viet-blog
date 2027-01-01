@@ -1,9 +1,16 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import useSWRInfinite from "swr/infinite";
 import { privateApi, publicApi, tokenStorage } from "@/libs/api";
 import { normalizeApiData } from "@/libs/api/normalize";
+
+const FEEDS_CHANGED_EVENT = "app:feeds-changed";
+
+/** Loads every list on the page again. SWR skips paged lists when it refreshes by filter. */
+export function refreshCursorFeeds() {
+    window.dispatchEvent(new Event(FEEDS_CHANGED_EVENT));
+}
 
 export interface CursorRequest {
     before?: string;
@@ -50,6 +57,11 @@ export function useCursorFeed<Response extends CursorResponse, Item extends { id
         },
         { revalidateFirstPage: authenticated, revalidateOnFocus: authenticated, revalidateAll: authenticated, persistSize: false, shouldRetryOnError: false },
     );
+    useEffect(() => {
+        const refresh = () => void mutate().catch(() => undefined);
+        window.addEventListener(FEEDS_CHANGED_EVENT, refresh);
+        return () => window.removeEventListener(FEEDS_CHANGED_EVENT, refresh);
+    }, [mutate]);
     const data = useMemo(() => {
         if (!enabled || !pages?.length) return undefined;
         const items = pages.flatMap(page => (Array.isArray(page?.[itemsKey]) ? (page[itemsKey] as Item[]) : []));

@@ -14,7 +14,7 @@ flowchart LR
     G -->|gRPC| J[Jobs]
     G -->|gRPC| R[Reporting]
     G -->|gRPC| S[Assistant]
-    S -->|Tool đọc dữ liệu| P
+    S -->|Tool đọc dữ liệu| A & P & M & N & J & R
     S -->|HTTPS| AI[Nhà cung cấp AI]
     UI -->|Upload import và WebSocket| J
     UI -->|HTTP /uploads| M
@@ -44,7 +44,7 @@ Xem [hướng dẫn báo cáo](reports.md) để chọn màn hình theo vai trò
 | Đăng ký newsletter, liên kết Telegram, webhook/polling, gửi email/Telegram | [Notification](../src/Services/Notification) | `NotificationGrpcServiceImpl`, `NewsletterApplicationService`, `TelegramApplicationService`, `TelegramUpdateProcessor` và `Notification.Infrastructure/Messaging`. Client dùng `notificationService.ts` và các trang quản lý subscription. |
 | Xuất/nhập CSV, XLSX, lịch sử job, broadcast, progress và tải kết quả | [Jobs](../src/Services/Jobs) | `JobGrpcServiceImpl`, `Jobs.Grpc/Services` cho HTTP/WebSocket, `JobService`, `ImportJobService`, `Jobs.Application/Workers` và `Jobs.Infrastructure/Persistence/JobQueue.cs`. Client có `exportJobs.ts`, `importJobs.ts`, `broadcastService.ts`, các tracker và trang broadcast. |
 | Dashboard tổng hợp admin về content, identity, media, notification, broadcast | [Reporting](../src/Services/Reporting) | `ReportingGrpcServiceImpl` → dashboard service trong `Reporting.Application/Services` → `ReportingDbContext` và repository. Dữ liệu từ `Reporting.Infrastructure/Projections`. Client dùng `dashboardService.ts` và `app/admin/page.tsx`. Dashboard cá nhân của độc giả đi qua `PostGrpcServiceImpl.GetReaderDashboard`. |
-| Trợ lý AI: trả lời câu hỏi bằng tool đọc dữ liệu của các service khác | [Assistant](../src/Services/Assistant) | `AssistantGrpcServiceImpl` → `AssistantChatService` → MCP server `/mcp` → `Assistant.Application/Tools`. Client dùng `assistantService.ts`, `libs/assistantChat.ts` và `components/public/assistant`. Để thêm tool, xem [hướng dẫn](feature-workflows.md#thêm-tool-cho-trợ-lý-ai). |
+| Trợ lý AI: trả lời câu hỏi và làm giúp các thao tác tạo, sửa, xóa qua RPC của các service khác | [Assistant](../src/Services/Assistant) | `AssistantGrpcServiceImpl` → `AssistantChatService` → MCP server `/mcp` → `Assistant.Application/Tools`. Bài hướng dẫn sử dụng nằm trong `Tools/Site/Help`, số liệu theo thời gian lấy từ `MetricReportService` của Reporting. Thao tác được người dùng xác nhận đi qua `POST /api/assistant/actions` → `RunAction` → `ActionRunner` → `Tools/Actions`. Client dùng `assistantService.ts`, `libs/assistantChat.ts` và `components/public/assistant`. Để thêm tool, xem [hướng dẫn](feature-workflows.md#thêm-tool-cho-trợ-lý-ai). |
 
 ## Vai trò các tầng
 

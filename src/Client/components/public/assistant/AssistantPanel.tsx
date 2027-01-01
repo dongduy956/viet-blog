@@ -1,12 +1,16 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
 import { CloseOutlined, MessageOutlined, SendOutlined } from "@ant-design/icons";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { shouldSubmit, type ChatState } from "@/libs/assistantChat";
-import { AssistantMessage, FOCUS_RING } from "./AssistantMessage";
+import { subscribeToSession } from "@/hooks/useAuthSession";
+import { tokenStorage } from "@/libs/api";
+import { shouldSubmit, suggestionsFor, type ChatState } from "@/libs/assistantChat";
+import { AssistantMessage } from "./AssistantMessage";
+import { FOCUS_RING } from "./AssistantReferenceLink";
 
-const MAX_QUESTION_LENGTH = 500;
+const MAX_QUESTION_LENGTH = 2000;
 const ICON_BUTTON = `flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-colors ${FOCUS_RING}`;
 const CHOICE = `min-h-11 w-full cursor-pointer rounded-xl border border-(--border-subtle) px-3.5 py-2.5 text-left text-sm text-foreground transition-colors hover:border-primary-ink hover:bg-(--primary-light) ${FOCUS_RING}`;
 
@@ -16,11 +20,15 @@ interface AssistantPanelProps {
     onClose: () => void;
     onAsk: (question: string) => void;
     onRetry: () => void;
+    onConfirmAction: (messageId: number, index: number) => void;
+    onCancelAction: (messageId: number, index: number) => void;
 }
 
-export function AssistantPanel({ open, state, onClose, onAsk, onRetry }: AssistantPanelProps) {
+export function AssistantPanel({ open, state, onClose, onAsk, onRetry, onConfirmAction, onCancelAction }: AssistantPanelProps) {
     const { dict } = useLanguage();
     const text = dict.assistant;
+    const pathname = usePathname();
+    const token = useSyncExternalStore(subscribeToSession, tokenStorage.getAccessToken, () => null);
     const [draft, setDraft] = useState("");
     const dialogRef = useRef<HTMLDialogElement>(null);
     const logRef = useRef<HTMLDivElement>(null);
@@ -112,7 +120,7 @@ export function AssistantPanel({ open, state, onClose, onAsk, onRetry }: Assista
 
             {/* Screen readers hear the finished answer once instead of every new word. */}
             <p role="status" className="sr-only">
-                {state.pending ? text.thinking : answering && lastMessage.text}
+                {state.pending ? text.thinking : answering && [lastMessage.text, ...(lastMessage.actions ?? []).map(card => card.title)].join("\n")}
             </p>
 
             <div
@@ -129,7 +137,7 @@ export function AssistantPanel({ open, state, onClose, onAsk, onRetry }: Assista
                     {state.messages.length === 0 && (
                         <div className="space-y-2">
                             <p className="mb-4 text-base font-semibold">{text.greeting}</p>
-                            {[text.suggestPopular, text.suggestWeek, text.suggestLatest].map(suggestion => (
+                            {suggestionsFor(pathname, token).map(key => text[key]).map(suggestion => (
                                 <button
                                     key={suggestion}
                                     type="button"
@@ -159,8 +167,10 @@ export function AssistantPanel({ open, state, onClose, onAsk, onRetry }: Assista
                             key={message.id}
                             message={message}
                             animate={message.id > lastOldId}
-                            onOpenPost={() => {
-                                // On phones the panel covers the post the reader just opened.
+                            onConfirm={index => onConfirmAction(message.id, index)}
+                            onCancel={index => onCancelAction(message.id, index)}
+                            onOpenPage={() => {
+                                // On phones the panel covers the page the reader just opened.
                                 if (dialogRef.current?.matches(":modal")) onClose();
                             }}
                         />

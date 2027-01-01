@@ -27,7 +27,8 @@ public static class PublicPostSearchQuery
         var must = new List<object>();
         if (!string.IsNullOrWhiteSpace(request.Search))
             must.Add(ElasticsearchQuery.MultiMatch(request.Search.Trim(),
-                ["title^3", "slug", "summary", "tagNames"], type: "bool_prefix"));
+                ["title^3", "slug", "summary", "tagNames"], type: "bool_prefix",
+                @operator: request.MatchAllWords ? "and" : null));
         if (request.CategoryId > 0)
             filters.Add(ElasticsearchQuery.Term("categoryId", request.CategoryId));
         if (!string.IsNullOrWhiteSpace(request.CategorySlug))

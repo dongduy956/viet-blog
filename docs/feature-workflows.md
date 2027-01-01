@@ -38,13 +38,36 @@ Chọn service bằng [bản đồ dự án](project-map.md). Dùng các bước
 
 ## Thêm tool cho trợ lý AI
 
-Tool là các hàm trong [`Assistant.Application/Tools`](../src/Services/Assistant/Assistant.Application/Tools). AI đọc tên và mô tả của chúng để tự chọn, nên thêm tool không cần sửa phần chat, Gateway hay Client. Mẫu gần nhất là [`PostTools.cs`](../src/Services/Assistant/Assistant.Application/Tools/Posts/PostTools.cs). Ở lượt đầu AI bắt buộc phải chọn một tool để không tự bịa tên bài. Lời chào và câu ngoài phạm vi đi qua [`reply_without_lookup`](../src/Services/Assistant/Assistant.Application/Chat/DirectReply.cs).
+Tool là các hàm trong [`Assistant.Application/Tools`](../src/Services/Assistant/Assistant.Application/Tools). AI đọc tên và mô tả của chúng để tự chọn, nên thêm tool không cần sửa phần chat, Gateway hay Client. Tool đọc dữ liệu làm theo các bước ngay dưới đây. Tool tạo, sửa, xóa làm thêm [phần sau](#tool-tạo-sửa-xóa). Ở lượt đầu AI bắt buộc phải chọn một tool để không tự bịa số liệu. Lời chào và câu ngoài phạm vi đi qua [`reply_without_lookup`](../src/Services/Assistant/Assistant.Application/Chat/DirectReply.cs).
 
-1. **Chọn RPC.** Dùng RPC có sẵn hoặc thêm RPC mới ở service sở hữu dữ liệu. Xác nhận RPC tự kiểm tra quyền, vì Assistant chỉ chuyển tiếp token của người hỏi. Nếu là service chưa từng gọi, đăng ký gRPC client trong [`DependencyInjection.cs`](../src/Services/Assistant/Assistant.Application/DependencyInjection.cs) và thêm địa chỉ vào `ServiceAddresses` của appsettings và Compose.
-2. **Viết hàm.** Đặt tên `<nhóm>_<hành động>`, chỉ đọc dữ liệu, trả `ToolResult<T>` với số dòng có giới hạn. Các bài hoặc trang cần hiện thành thẻ bấm được thì đưa vào `References`, đường dẫn phải bắt đầu bằng `/`. Class mới có `[McpServerToolType]` được đăng ký tự động.
-3. **Mô tả.** Viết bằng tiếng Anh: khi nào dùng, khi nào không dùng, kèm vài từ tiếng Việt người hỏi hay gõ, ví dụ `("nhiều view", "hot")`. Lỗi gửi cho AI (`McpException`) cũng viết tiếng Anh. Câu trả lời cho người dùng vẫn theo ngôn ngữ họ chọn trên giao diện, do `SystemPrompt` quy định. Đây là thứ AI dựa vào để phân biệt các tool gần giống nhau.
-4. **Khai báo quyền.** Gắn `[AllowAnonymous]` cho dữ liệu công khai hoặc `[RequirePermission(module, bit)]` cho dữ liệu cần quyền. Người không đủ quyền sẽ không thấy tool, và AI cũng không. Trước khi thêm tool cần quyền đầu tiên, cho `askAssistant` trong [`assistantService.ts`](../src/Client/services/assistantService.ts) làm mới token đã hết hạn rồi mới gửi. Hiện tại Gateway coi token hết hạn là khách, đủ dùng cho tool công khai nhưng sẽ làm tool cần quyền biến mất.
-5. **Kiểm chứng.** Thêm test gọi tool qua `/mcp` trong [`mcp_tools_test.cs`](../tests/Tests/assistant/mcp_tools_test.cs), gồm cả trường hợp thiếu quyền. Thêm ít nhất 4 câu hỏi mẫu vào [`tool_selection_cases.json`](../tests/Tests/assistant/tool_selection_cases.json), rồi bấm **Debug Test** ở `selects_expected_tools` trong [`tool_selection_live_test.cs`](../tests/Tests/assistant/tool_selection_live_test.cs) để hỏi AI thật và chắc tool mới không làm AI chọn nhầm tool cũ.
+| Nhóm | Ai thấy | Trả lời về |
+| --- | --- | --- |
+| `Posts`, `Site` | Mọi người | Bài viết, chủ đề, tác giả, số liệu và thông tin công khai, cách dùng trang |
+| `Me` | Người đã đăng nhập | Dữ liệu của chính người hỏi |
+| `Admin` | Người có quyền tương ứng | Báo cáo, nội dung, người dùng, đăng ký nhận tin, broadcast, job, cài đặt, tình trạng service |
+
+Trước khi viết tool mới, xem câu hỏi có thuộc tool sẵn có không. Số liệu theo thời gian thường chỉ cần thêm một metric vào [`MetricReportService`](../src/Services/Reporting/Reporting.Application/Services/MetricReportService.cs) cho `admin_report`. Câu hỏi "làm thế nào" chỉ cần sửa hoặc thêm bài trong [`Tools/Site/Help`](../src/Services/Assistant/Assistant.Application/Tools/Site/Help).
+
+1. **Chọn RPC.** Dùng RPC có sẵn hoặc thêm RPC mới ở service sở hữu dữ liệu. Xác nhận RPC tự kiểm tra quyền trong [`GrpcAuthorizationPolicy`](../src/Contracts/Common/GrpcAuthorizationPolicy.cs), vì Assistant chỉ chuyển tiếp token của người hỏi. Nếu là service chưa từng gọi, đăng ký gRPC client trong [`DependencyInjection.cs`](../src/Services/Assistant/Assistant.Application/DependencyInjection.cs) và thêm địa chỉ vào `ServiceAddresses` của appsettings và Compose.
+2. **Viết hàm.** Đặt tên `<nhóm>_<hành động>`, trả `ToolResult<T>` với số dòng có giới hạn. Gọi service qua `ToolCall` để lỗi được viết thành câu AI hiểu, và kiểm tra tham số bằng `ToolInput`. Các trang cần hiện thành thẻ bấm được thì đưa vào `References`, đường dẫn phải bắt đầu bằng `/`. Class mới có `[McpServerToolType]` được đăng ký tự động.
+3. **Che dữ liệu cá nhân.** Mọi thứ tool trả về đều được gửi tới nhà cung cấp AI. Không trả email, số điện thoại, tài khoản Telegram hay địa chỉ người nhận. Chữ do người dùng nhập, như bình luận, phản hồi, tên file, phải đi qua [`PersonalData.Redact`](../src/Services/Assistant/Assistant.Application/Tools/PersonalData.cs). Test `no_tool_returns_contact_details` tự quét mọi tool, kể cả tool mới.
+4. **Mô tả.** Viết bằng tiếng Anh: khi nào dùng, khi nào không dùng, kèm vài từ tiếng Việt người hỏi hay gõ, ví dụ `("nhiều view", "hot")`. Lỗi gửi cho AI (`McpException`) cũng viết tiếng Anh. Câu trả lời cho người dùng vẫn theo ngôn ngữ họ chọn trên giao diện, do `SystemPrompt` quy định. Đây là thứ AI dựa vào để phân biệt các tool gần giống nhau.
+5. **Khai báo quyền.** Gắn `[AllowAnonymous]` cho dữ liệu công khai, `[Authorize]` cho dữ liệu của chính người hỏi, `[RequirePermission(module, bit)]` cho dữ liệu cần một quyền cụ thể, hoặc `[RequireStaff]` khi chỉ cần có quyền quản trị bất kỳ. Với `[RequireStaff]`, hàm phải tự bỏ phần người hỏi không được xem bằng `ToolContext`. Người không đủ quyền sẽ không thấy tool, và AI cũng không.
+6. **Kiểm chứng.** Thêm test gọi tool qua `/mcp` trong [`site_tools_test.cs`](../tests/Tests/assistant/site_tools_test.cs), gồm cả trường hợp thiếu quyền. Thêm ít nhất 4 câu hỏi mẫu vào [`tool_selection_cases.json`](../tests/Tests/assistant/tool_selection_cases.json), với `as` là `member` hoặc `staff` nếu cần đăng nhập. Sau đó bấm **Debug Test** ở `selects_expected_tools` trong [`tool_selection_live_test.cs`](../tests/Tests/assistant/tool_selection_live_test.cs) để hỏi AI thật và chắc tool mới không làm AI chọn nhầm tool cũ. Đặt biến `ASSISTANT_LIVE_TOOLS` để chỉ hỏi về vài tool và đỡ tốn quota.
+
+Khi đổi một tính năng mà người dùng nhìn thấy, sửa luôn bài tương ứng trong `Tools/Site/Help`. Trợ lý hướng dẫn theo đúng nội dung các bài này.
+
+### Tool tạo, sửa, xóa
+
+AI không tự thay đổi được dữ liệu. Tool chỉ chuẩn bị một thẻ xác nhận. Khi người dùng bấm **Xác nhận**, Client gọi `POST /api/assistant/actions`, và `ActionRunner` gọi RPC của service sở hữu dữ liệu bằng token của chính người đó. Vì vậy quyền luôn do service kiểm tra, và một bình luận chứa lời dụ AI cũng không tự gây ra thay đổi.
+
+Các tool này nằm trong [`Tools/Actions`](../src/Services/Assistant/Assistant.Application/Tools/Actions). Để thêm một tool:
+
+1. **Khai báo lệnh.** Tạo một `record` chứa đúng những gì sẽ làm, với id đã tìm ra thay cho tên người dùng gõ. Tên `record` là `operation` của thẻ. Nội dung này đi qua trình duyệt, nên coi nó như dữ liệu người dùng tự nhập.
+2. **Viết tool.** Gắn `[RequirePermission]` với bit 2, 4 hoặc 8. Tìm đối tượng bằng `NameMatch.Certain` hoặc các lớp `*Lookup`, vì tên na ná là nhầm đối tượng. Kiểm tra đầu vào rồi trả `Proposal.Of(tiêu đề, các dòng chi tiết, lệnh)`. Các dòng chi tiết phải cho người dùng thấy đủ thứ sắp thay đổi. Đặt `dangerous: true` khi không khôi phục được hoặc ảnh hưởng nhiều người.
+3. **Viết phần thực hiện.** Cài `IActionHandler<TCommand>` cho lệnh đó, kiểm tra lại quyền và giới hạn rồi gọi RPC. Khi sửa, đọc lại bản ghi hiện tại và giữ nguyên các trường không đổi. Handler được đăng ký tự động.
+4. **Trả kết quả.** Câu thông báo viết theo ngôn ngữ giao diện. Khi chỉ làm được một phần, đặt `Partial` để thẻ và AI không coi là đã xong. Thứ chỉ được hiện một lần, như mật khẩu đầu tiên, đặt vào `secret`. Nó không bao giờ được gửi cho AI.
+5. **Kiểm chứng.** Thêm trường hợp vào `ActionSamples` trong [`assistant_actions_test.cs`](../tests/Tests/assistant/assistant_actions_test.cs), cùng test thiếu quyền, và 4 câu hỏi mẫu như trên.
 
 ## Ví dụ từ một prompt
 

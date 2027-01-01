@@ -203,6 +203,25 @@ public class UserService(
             cancellationToken);
     }
 
+    public async Task<ServiceResult<PublicUserCatalog>> ListFollowersAsync(
+        FollowerQuery request,
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId <= 0)
+            return ServiceResult<PublicUserCatalog>.Failure(ServiceError.Unauthorized());
+
+        var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 20, 1, 100);
+        var follows = uow.UserFollows.Query().AsNoTracking()
+            .Where(follow => follow.FollowingId == userId && follow.Follower.IsActive && follow.Follower.DeletedAt == null);
+        var users = await follows
+            .OrderByDescending(follow => follow.CreatedAt).ThenBy(follow => follow.FollowerId)
+            .Take(limit).Select(follow => follow.Follower).ToListAsync(cancellationToken);
+        var response = new PublicUserCatalog { TotalCount = await follows.LongCountAsync(cancellationToken) };
+        response.Users.AddRange(await ToPublicMessagesAsync(users, cancellationToken));
+        return ServiceResult<PublicUserCatalog>.Success(response);
+    }
+
     private async Task<ServiceResult<PublicUserCatalog>> SearchPublicUsersAsync(
         string before,
         string after,
@@ -630,7 +649,8 @@ public class UserService(
             must.Add(ElasticsearchQuery.MultiMatch(
                 request.Search.Trim(),
                 ["email", "username", "displayName", "bio", "roleCodes", "roleNames"],
-                type: "bool_prefix"));
+                type: "bool_prefix",
+                @operator: request.MatchAllWords ? "and" : null));
         }
 
         if (request.HasIsActive)
@@ -921,10 +941,19 @@ public class UserService(
             AvatarUrl = avatarUrl ?? string.Empty,
             Bio = user.Bio ?? string.Empty,
             IsActive = user.IsActive,
-            CreatedAt = user.CreatedAt.ToString("O")
+            CreatedAt = user.CreatedAt.ToString("O"),
+            LastLoginAt = user.LastLoginAt?.ToString("O") ?? string.Empty,
+            IsEmailConfirmed = user.IsEmailConfirmed
         };
         response.Roles.AddRange(user.UserRoles
             .Where(userRole => userRole.Role != null && userRole.Role.IsActive && userRole.Role.DeletedAt == null)
+            .Select(userRole => new UserRoleMessage
+            {
+                Id = userRole.Role.Id,
+                Name = userRole.Role.Name
+            }));
+        response.InactiveRoles.AddRange(user.UserRoles
+            .Where(userRole => userRole.Role is { IsActive: false, DeletedAt: null })
             .Select(userRole => new UserRoleMessage
             {
                 Id = userRole.Role.Id,

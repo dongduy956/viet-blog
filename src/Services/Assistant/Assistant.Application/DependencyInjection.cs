@@ -2,9 +2,17 @@ using System.Security.Cryptography;
 using Assistant.Application.Ai;
 using Assistant.Application.Chat;
 using Assistant.Application.Tools;
+using Assistant.Application.Tools.Actions;
+using Assistant.Application.Tools.Admin;
 using Contracts.Common;
 using Contracts.Configurations;
+using Contracts.Protos.Auth;
+using Contracts.Protos.Jobs;
+using Contracts.Protos.Media;
+using Contracts.Protos.Notification;
 using Contracts.Protos.Post;
+using Contracts.Protos.Reporting;
+using Grpc.Health.V1;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.AI;
@@ -45,10 +53,28 @@ public static class DependencyInjection
     {
         services.AddHttpContextAccessor();
         services.AddSingleton<ForwardAuthorizationInterceptor>();
-        services.AddGrpcClient<PostGrpcService.PostGrpcServiceClient>(options =>
-                options.Address = new Uri(configuration["ServiceAddresses:Post"]
-                    ?? throw new InvalidOperationException("ServiceAddresses:Post must be configured.")))
-            .AddInterceptor<ForwardAuthorizationInterceptor>();
+        services.AddSingleton<ICurrentUser, CurrentUser>();
+        services.AddSingleton<ToolContext>();
+        services.AddTransient<SiteLookup>();
+        services.AddTransient<StaffLookup>();
+        services.AddTransient<TaxonomyLookup>();
+        services.AddScoped<ActionRunner>();
+
+        AddClient<AuthGrpcService.AuthGrpcServiceClient>(services, configuration, "Auth");
+        AddClient<UserGrpcService.UserGrpcServiceClient>(services, configuration, "Auth");
+        AddClient<RoleGrpcService.RoleGrpcServiceClient>(services, configuration, "Auth");
+        AddClient<PermissionGrpcService.PermissionGrpcServiceClient>(services, configuration, "Auth");
+        AddClient<PostGrpcService.PostGrpcServiceClient>(services, configuration, "Post");
+        AddClient<CategoryGrpcService.CategoryGrpcServiceClient>(services, configuration, "Post");
+        AddClient<TagGrpcService.TagGrpcServiceClient>(services, configuration, "Post");
+        AddClient<SeriesGrpcService.SeriesGrpcServiceClient>(services, configuration, "Post");
+        AddClient<MediaGrpcService.MediaGrpcServiceClient>(services, configuration, "Media");
+        AddClient<NotificationGrpcService.NotificationGrpcServiceClient>(services, configuration, "Notification");
+        AddClient<JobGrpcService.JobGrpcServiceClient>(services, configuration, "Jobs");
+        AddClient<ReportingGrpcService.ReportingGrpcServiceClient>(services, configuration, "Reporting");
+        foreach (var service in SystemTools.CheckedServices)
+            services.AddGrpcClient<Health.HealthClient>(SystemTools.HealthClientName(service),
+                options => options.Address = AddressOf(configuration, service));
 
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
         // Registered as an instance: the JWT library caches the key process-wide, so the container must not dispose it.
@@ -78,4 +104,13 @@ public static class DependencyInjection
             .WithToolsFromAssembly(typeof(DependencyInjection).Assembly)
             .AddAuthorizationFilters();
     }
+
+    private static void AddClient<TClient>(IServiceCollection services, IConfiguration configuration, string service)
+        where TClient : class =>
+        services.AddGrpcClient<TClient>(options => options.Address = AddressOf(configuration, service))
+            .AddInterceptor<ForwardAuthorizationInterceptor>();
+
+    private static Uri AddressOf(IConfiguration configuration, string service) =>
+        new(configuration[$"ServiceAddresses:{service}"]
+            ?? throw new InvalidOperationException($"ServiceAddresses:{service} must be configured."));
 }

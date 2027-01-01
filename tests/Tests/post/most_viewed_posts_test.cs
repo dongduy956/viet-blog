@@ -73,6 +73,42 @@ public class most_viewed_posts_test(host_post host)
         Assert.Equal(400, result.Errors[0].StatusCode);
     }
 
+    [Fact]
+    public async Task ranks_by_approved_comments_or_saves()
+    {
+        var discussed = Published("Discussed", totalViews: 0);
+        discussed.Comments = [Comment("approved", 1), Comment("approved", 40), Comment("spam", 1)];
+        var saved = Published("Saved", totalViews: 0);
+        saved.SavedByUsers = [new SavedPostEntity { UserId = 1, SavedAt = DateTime.UtcNow.AddDays(-40) }];
+
+        var comments = await RankAsync("all", "comments", discussed, saved);
+        Assert.Equal((discussed.Id, 2L), (Assert.Single(comments).Id, comments[0].ViewCount));
+        Assert.Equal(1, Assert.Single(await RankAsync("30d", "comments", discussed)).ViewCount);
+        Assert.Equal(saved.Id, Assert.Single(await RankAsync("all", "saves", discussed, saved)).Id);
+        Assert.Empty(await RankAsync("30d", "saves", saved));
+    }
+
+    [Theory]
+    [InlineData("all", "views")]
+    [InlineData("7d", "likes")]
+    public async Task rejects_unsupported_metric(string period, string metric)
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IPublicContentService>();
+
+        var result = await service.GetMostViewedAsync(new MostViewedPostsQuery { Period = period, Metric = metric });
+
+        Assert.Equal(400, result.Errors[0].StatusCode);
+    }
+
+    private static CommentEntity Comment(string status, int daysAgo) => new()
+    {
+        Content = "Comment",
+        Status = status,
+        CreatedAt = DateTime.UtcNow.AddDays(-daysAgo),
+        UpdatedAt = DateTime.UtcNow
+    };
+
     private static PostEntity Published(string title, int totalViews, params TimeSpan[] viewAges)
     {
         var suffix = Guid.NewGuid().ToString("N");
@@ -90,15 +126,17 @@ public class most_viewed_posts_test(host_post host)
     }
 
     // The host database is shared, so only the posts created by the test are compared.
-    private async Task<List<RankedPost>> RankAsync(string period, params PostEntity[] posts)
+    private Task<List<RankedPost>> RankAsync(string period, params PostEntity[] posts) => RankAsync(period, "", posts);
+
+    private async Task<List<RankedPost>> RankAsync(string period, string metric, params PostEntity[] posts)
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<PostDbContext>();
-        db.Posts.AddRange(posts);
+        db.Posts.AddRange(posts.Where(post => post.Id == 0));
         await db.SaveChangesAsync();
         var service = scope.ServiceProvider.GetRequiredService<IPublicContentService>();
 
-        var result = await service.GetMostViewedAsync(new MostViewedPostsQuery { Period = period, Limit = 100 });
+        var result = await service.GetMostViewedAsync(new MostViewedPostsQuery { Period = period, Metric = metric, Limit = 100 });
 
         Assert.True(result.IsSuccess);
         var ids = posts.Select(post => post.Id).ToHashSet();

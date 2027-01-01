@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddScoped<IdentityDashboardService>();
         services.AddScoped<MediaDashboardService>();
+        services.AddScoped<MetricReportService>();
         services.AddScoped<AdminNotificationDashboardService>();
         services.AddScoped<AdminBroadcastDashboardService>();
         services.AddScoped<IAdminContentDashboardService, AdminContentDashboardService>();

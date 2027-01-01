@@ -136,6 +136,14 @@ public class NotificationGrpcServiceImpl(
         return result.ToGrpcResponse(response => response);
     }
 
+    public override async Task<MyNewsletterStatus> GetMyNewsletterSubscription(
+        MyNewsletterQuery request,
+        ServerCallContext context)
+    {
+        var result = await newsletterService.GetStatusAsync(currentUser.Email, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
     public override async Task<SubscriberCatalog> GetNewsletterSubscriptions(
         SubscriberParams request,
         ServerCallContext context)

@@ -89,7 +89,7 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
 
         var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 20, 1, 100);
         var (comments, totalCount) = await uow.Comments.ListByPostAsync(
-            request.PostId, request.Before, request.After, limit, cancellationToken);
+            request.PostId, request.Before, request.After, limit, request.NewestFirst, cancellationToken);
         string EncodeCursor(CommentEntity comment) => CursorHelper.Encode(new CursorPayload
         {
             CreatedAtTicks = comment.CreatedAt.Ticks,
@@ -194,6 +194,28 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
             After = result.AfterCursor ?? string.Empty
         };
         response.Comments.AddRange(result.Items.Select(ToMessage));
+        return ServiceResult<CommentCatalog>.Success(response);
+    }
+
+    public async Task<ServiceResult<CommentCatalog>> ListMineAsync(
+        MyCommentsQuery request,
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId <= 0)
+            return ServiceResult<CommentCatalog>.Failure(ServiceError.Unauthorized());
+
+        var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 20, 1, 100);
+        var query = uow.Comments.Query().AsNoTracking()
+            .Include(comment => comment.Post)
+            .Where(comment => comment.UserId == userId && comment.Post!.DeletedAt == null);
+        var comments = await query
+            .OrderByDescending(comment => comment.CreatedAt)
+            .ThenByDescending(comment => comment.Id)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+        var response = new CommentCatalog { TotalCount = await query.LongCountAsync(cancellationToken) };
+        response.Comments.AddRange(comments.Select(ToMessage));
         return ServiceResult<CommentCatalog>.Success(response);
     }
 

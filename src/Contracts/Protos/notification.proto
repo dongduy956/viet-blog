@@ -17,6 +17,7 @@ service NotificationGrpcService {
     rpc DeleteTelegramSubscription (SubscriberLookup) returns (TelegramSubscriptionActionResult);
     rpc DeleteTelegramSubscriptions (SubscriptionBatchDeletion) returns (SubscriptionBatchDeletionResult);
     rpc SubscribeNewsletter (NewsletterSubscription) returns (NewsletterSubscriptionResult);
+    rpc GetMyNewsletterSubscription (MyNewsletterQuery) returns (MyNewsletterStatus);
     rpc GetNewsletterSubscriptions (SubscriberParams) returns (SubscriberCatalog);
     rpc DeactivateNewsletterSubscription (SubscriberLookup) returns (NewsletterActionResult);
     rpc DeleteNewsletterSubscription (SubscriberLookup) returns (NewsletterActionResult);
@@ -167,6 +168,16 @@ message NewsletterSubscriptionResult {
     bool success = 1;
     bool already_subscribed = 2;
     string subscribed_at = 3;
+}
+
+// Answers for the e-mail address of the signed-in person only.
+message MyNewsletterQuery {}
+
+message MyNewsletterStatus {
+    common.ResponseResult result = 2047;
+    bool is_subscribed = 1;
+    string subscribed_at = 2;
+    string unsubscribed_at = 3;
 }
 
 message SubscriberLookup {

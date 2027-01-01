@@ -15,6 +15,10 @@ public interface ICommentService
     Task<ServiceResult<CommentCatalog>> ListAdminAsync(
         AdminCommentParams request,
         CancellationToken cancellationToken = default);
+    Task<ServiceResult<CommentCatalog>> ListMineAsync(
+        MyCommentsQuery request,
+        long userId,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<CommentDetail>> UpdateStatusAsync(
         CommentStatusUpdate request,
         CancellationToken cancellationToken = default);

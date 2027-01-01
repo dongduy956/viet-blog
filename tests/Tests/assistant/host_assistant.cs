@@ -6,10 +6,19 @@ using System.Security.Cryptography;
 using Assistant.Application.Ai;
 using Assistant.Application.Chat;
 using Assistant.Application.Tools;
+using Assistant.Application.Tools.Admin;
 using Contracts.Protos.Assistant;
+using Contracts.Protos.Auth;
+using Contracts.Protos.Jobs;
+using Contracts.Protos.Media;
+using Contracts.Protos.Notification;
 using Contracts.Protos.Post;
+using Contracts.Protos.Reporting;
 using Contracts.Results;
+using Google.Protobuf;
 using Grpc.Core;
+using Grpc.Core.Interceptors;
+using Grpc.Health.V1;
 using Grpc.Net.Client;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -29,12 +38,13 @@ namespace Tests;
 [CollectionDefinition("assistant_api")]
 public class host_assistant_collection : ICollectionFixture<host_assistant> { }
 
-/// <summary>Runs the real Assistant host against an in-process Post service and a scripted model.</summary>
+/// <summary>Runs the real Assistant host against in-process fakes of the other services and a scripted model.</summary>
 public class host_assistant : IDisposable
 {
     public readonly WebApplicationFactory<AssistantGrpc::Program> Host;
     public HttpClient Client { get; }
     public FakePostService Post { get; } = new();
+    public FakeBackend Backend { get; } = new();
     public ScriptedChatClient Model { get; } = new();
     public TestTimeProvider Time { get; } = new();
     public TestOnlyTools.CallCounter SecretCalls { get; } = new();
@@ -46,7 +56,7 @@ public class host_assistant : IDisposable
     public host_assistant()
     {
         AssistantWeb? host = null;
-        postHost = CreatePostHost();
+        postHost = CreateBackendHost();
         try
         {
             postHost.StartAsync().GetAwaiter().GetResult();
@@ -73,6 +83,7 @@ public class host_assistant : IDisposable
     public Task ResetAsync()
     {
         Post.Reset();
+        Backend.Reset();
         Model.Reset();
         Time.Reset();
         SecretCalls.Count = 0;
@@ -104,6 +115,12 @@ public class host_assistant : IDisposable
         return await McpClient.CreateAsync(transport);
     }
 
+    public static readonly string[] AllPermissions =
+    [
+        "posts:31", "categories:15", "tags:15", "series:15", "media:15", "comments:15", "users:15", "roles:15",
+        "notifications:15", "settings:15"
+    ];
+
     public static string CreateToken(params string[] permissions) => CreateToken(TimeSpan.FromMinutes(5), permissions);
 
     public static string CreateToken(TimeSpan lifetime, params string[] permissions)
@@ -131,15 +148,28 @@ public class host_assistant : IDisposable
         }
     }
 
-    private WebApplication CreatePostHost()
+    private WebApplication CreateBackendHost()
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
-        builder.Services.AddGrpc();
+        builder.Services.AddGrpc(options => options.Interceptors.Add<FakeBackend>());
         builder.Services.AddSingleton(Post);
+        builder.Services.AddSingleton(Backend);
         var app = builder.Build();
         app.MapGrpcService<FakePostService>();
+        app.MapGrpcService<FakeAuth>();
+        app.MapGrpcService<FakeUsers>();
+        app.MapGrpcService<FakeRoles>();
+        app.MapGrpcService<FakePermissions>();
+        app.MapGrpcService<FakeCategories>();
+        app.MapGrpcService<FakeTags>();
+        app.MapGrpcService<FakeSeries>();
+        app.MapGrpcService<FakeMedia>();
+        app.MapGrpcService<FakeNotifications>();
+        app.MapGrpcService<FakeJobs>();
+        app.MapGrpcService<FakeReporting>();
+        app.MapGrpcService<FakeHealth>();
         return app;
     }
 }
@@ -155,7 +185,8 @@ internal class AssistantWeb(
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("Jwt:PublicKey", TestSecurityConfiguration.JwtPublicKey);
-        builder.UseSetting("ServiceAddresses:Post", "http://localhost");
+        foreach (var service in SystemTools.CheckedServices)
+            builder.UseSetting($"ServiceAddresses:{service}", "http://localhost");
         builder.UseSetting("Assistant:Enabled", "true");
         builder.UseSetting("Assistant:McpEndpoint", "http://localhost/mcp");
         builder.UseSetting("Ai:Provider", AiOptions.Gemini);
@@ -170,8 +201,18 @@ internal class AssistantWeb(
             services.AddSingleton<TimeProvider>(time);
             services.AddSingleton(secretCalls);
             services.AddMcpServer().WithTools<TestOnlyTools>();
-            services.AddHttpClient(nameof(PostGrpcService.PostGrpcServiceClient))
-                .ConfigurePrimaryHttpMessageHandler(() => postHost.GetTestServer().CreateHandler());
+            string[] clients =
+            [
+                nameof(AuthGrpcService.AuthGrpcServiceClient), nameof(UserGrpcService.UserGrpcServiceClient),
+                nameof(RoleGrpcService.RoleGrpcServiceClient), nameof(PermissionGrpcService.PermissionGrpcServiceClient),
+                nameof(PostGrpcService.PostGrpcServiceClient), nameof(CategoryGrpcService.CategoryGrpcServiceClient),
+                nameof(TagGrpcService.TagGrpcServiceClient), nameof(SeriesGrpcService.SeriesGrpcServiceClient),
+                nameof(MediaGrpcService.MediaGrpcServiceClient), nameof(NotificationGrpcService.NotificationGrpcServiceClient),
+                nameof(JobGrpcService.JobGrpcServiceClient), nameof(ReportingGrpcService.ReportingGrpcServiceClient),
+                .. SystemTools.CheckedServices.Select(SystemTools.HealthClientName)
+            ];
+            foreach (var client in clients)
+                services.AddHttpClient(client).ConfigurePrimaryHttpMessageHandler(() => postHost.GetTestServer().CreateHandler());
             services.AddHttpClient(McpToolSessionFactory.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(() => Server.CreateHandler());
         });
@@ -252,3 +293,61 @@ public sealed class FakePostService : PostGrpcService.PostGrpcServiceBase
         if (FailWith != null) throw new RpcException(new Status(StatusCode.Internal, FailWith));
     }
 }
+
+/// <summary>Answers every RPC with what a test prepared, or an empty message, and remembers what was asked.</summary>
+public sealed class FakeBackend : Interceptor
+{
+    private static readonly string[] HandledByFakePost = ["ListPublicPosts", "ListMostViewedPosts"];
+    private readonly Dictionary<string, Func<IMessage, IMessage>> answers = [];
+    private readonly List<IMessage> requests = [];
+
+    /// <summary>Used for RPCs without a prepared answer.</summary>
+    public Action<IMessage>? Fill { get; set; }
+
+    public void On<TRequest>(string method, Func<TRequest, IMessage> answer) where TRequest : IMessage =>
+        answers[method] = request => answer((TRequest)request);
+
+    public void On(string method, IMessage answer) => answers[method] = _ => answer;
+
+    public IReadOnlyList<IMessage> Requests => requests;
+
+    /// <summary>What the last call was authorized with.</summary>
+    public string? Authorization { get; private set; }
+
+    public T Sent<T>() => Assert.Single(requests.OfType<T>());
+
+    public int CountOf<T>() => requests.OfType<T>().Count();
+
+    public void Reset()
+    {
+        answers.Clear();
+        Fill = null;
+        lock (requests) requests.Clear();
+    }
+
+    public override Task<TResponse> UnaryServerHandler<TRequest, TResponse>(
+        TRequest request, ServerCallContext context, UnaryServerMethod<TRequest, TResponse> continuation)
+    {
+        lock (requests) requests.Add((IMessage)request);
+        Authorization = context.RequestHeaders.GetValue("authorization");
+        var method = context.Method.Split('/')[^1];
+        if (answers.TryGetValue(method, out var answer)) return Task.FromResult((TResponse)answer((IMessage)request));
+        if (Fill == null && HandledByFakePost.Contains(method)) return continuation(request, context);
+        var response = Activator.CreateInstance<TResponse>();
+        Fill?.Invoke((IMessage)response);
+        return Task.FromResult(response);
+    }
+}
+
+public sealed class FakeAuth : AuthGrpcService.AuthGrpcServiceBase;
+public sealed class FakeUsers : UserGrpcService.UserGrpcServiceBase;
+public sealed class FakeRoles : RoleGrpcService.RoleGrpcServiceBase;
+public sealed class FakePermissions : PermissionGrpcService.PermissionGrpcServiceBase;
+public sealed class FakeCategories : CategoryGrpcService.CategoryGrpcServiceBase;
+public sealed class FakeTags : TagGrpcService.TagGrpcServiceBase;
+public sealed class FakeSeries : SeriesGrpcService.SeriesGrpcServiceBase;
+public sealed class FakeMedia : MediaGrpcService.MediaGrpcServiceBase;
+public sealed class FakeNotifications : NotificationGrpcService.NotificationGrpcServiceBase;
+public sealed class FakeJobs : JobGrpcService.JobGrpcServiceBase;
+public sealed class FakeReporting : ReportingGrpcService.ReportingGrpcServiceBase;
+public sealed class FakeHealth : Health.HealthBase;

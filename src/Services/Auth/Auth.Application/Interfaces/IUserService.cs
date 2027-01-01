@@ -31,6 +31,10 @@ public interface IUserService
         FollowingSummaryQuery request,
         long followerId,
         CancellationToken cancellationToken = default);
+    Task<ServiceResult<PublicUserCatalog>> ListFollowersAsync(
+        FollowerQuery request,
+        long userId,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<PublicUserCatalog>> ListFollowingAsync(
         FollowingQuery request,
         long followerId,

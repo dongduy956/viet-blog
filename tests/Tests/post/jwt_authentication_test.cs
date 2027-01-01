@@ -103,6 +103,35 @@ public class jwt_authentication_test
         Assert.Equal("accepted", result);
     }
 
+    // These methods also answer calls that do not come through the Gateway.
+    [Theory]
+    [InlineData("ListAdminComments", "comments:1")]
+    [InlineData("UpdateCommentStatus", "comments:4")]
+    [InlineData("UpdateCommentStatuses", "comments:4")]
+    [InlineData("DeleteComment", "comments:8")]
+    [InlineData("DeleteComments", "comments:8")]
+    [InlineData("GetReadingReport", "posts:1")]
+    public async Task staff_method_needs_its_own_permission(string method, string permission)
+    {
+        var jwtOptions = LoadPostJwtOptions();
+        using var rsa = RSA.Create(2048);
+        var interceptor = new JwtValidationInterceptor(rsa, Options.Create(jwtOptions));
+        Task<string> Call(params string[] permissions)
+        {
+            var httpContext = new DefaultHttpContext();
+            httpContext.Request.Headers.Authorization =
+                $"Bearer {CreateToken(rsa, jwtOptions.Issuer, jwtOptions.Audience, permissions)}";
+            return interceptor.UnaryServerHandler(new object(),
+                new TestServerCallContext(httpContext, $"/post.PostGrpcService/{method}"),
+                (_, _) => Task.FromResult("accepted"));
+        }
+
+        var refused = await Assert.ThrowsAsync<RpcException>(() => Call("tags:31"));
+
+        Assert.Equal(StatusCode.PermissionDenied, refused.StatusCode);
+        Assert.Equal("accepted", await Call(permission));
+    }
+
     private static JwtOptions LoadPostJwtOptions()
     {
         var root = FindRepositoryRoot();

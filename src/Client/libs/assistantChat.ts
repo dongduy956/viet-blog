@@ -1,16 +1,47 @@
+import { ACTION_BITS, hasPermission, parseAdminAccessToken } from "@/app/admin/_layout/permissions";
 import { ApiError } from "@/libs/api/base";
-import type { AssistantAnswerPart, AssistantReference } from "@/services/assistantService";
+import type { AssistantAction, AssistantActionResult, AssistantAnswerPart, AssistantReference } from "@/services/assistantService";
 
 const MAX_HISTORY_TURNS = 6;
-const PAGES_WITHOUT_ASSISTANT = ["/admin", "/login", "/register", "/forgot-password", "/reset-password"];
+const PAGES_WITHOUT_ASSISTANT = [
+    "/admin/login", "/admin/register", "/admin/forgot-password",
+    "/login", "/register", "/forgot-password", "/reset-password",
+];
+
+const STAFF_SUGGESTIONS = [
+    { key: "suggestReport", module: "posts" },
+    { key: "suggestPending", module: "comments" },
+    { key: "suggestNewUsers", module: "users" },
+] as const;
 
 export type ChatErrorKey = "errorRate" | "errorQuota" | "errorUnavailable";
+
+export type ActionStatus = "waiting" | "running" | "done" | "partial" | "cancelled" | "failed" | "unclear";
+
+/** A change that waits for the person, and what became of it. */
+export type ActionCard = AssistantAction & {
+    status: ActionStatus;
+    result?: AssistantActionResult;
+    /** Why it was not done, or is not known to be done. */
+    problem?: string;
+};
+
+const ACTION_NOTES: Record<ActionStatus, string> = {
+    waiting: "waiting for confirmation",
+    running: "in progress",
+    done: "done",
+    partial: "partly done",
+    cancelled: "cancelled",
+    failed: "failed",
+    unclear: "outcome unknown",
+};
 
 export type ChatMessage = {
     id: number;
     role: "user" | "assistant";
     text: string;
     references?: AssistantReference[];
+    actions?: ActionCard[];
     /** The connection or the AI failed before the answer was finished. */
     incomplete?: boolean;
 };
@@ -26,6 +57,7 @@ export type ChatAction =
     | { type: "ask"; question: string }
     | { type: "part"; part: AssistantAnswerPart }
     | { type: "fail"; error: ChatErrorKey }
+    | { type: "action"; messageId: number; index: number; change: Pick<ActionCard, "status" | "result" | "problem"> }
     | { type: "retry" }
     | { type: "reset" };
 
@@ -45,7 +77,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
             };
         case "part": {
             if (!state.pending) return state;
-            const { text = "", restart, references = [], done } = action.part;
+            const { text = "", restart, references = [], actions = [], done } = action.part;
             const written = last?.role === "assistant" ? last : null;
             return {
                 ...state,
@@ -54,6 +86,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     role: "assistant",
                     text: written && !restart ? written.text + text : text,
                     references: references.filter(reference => isInternalUrl(reference.url)),
+                    actions: actions.map(prepared => ({ ...prepared, status: "waiting" as const })),
                 }],
                 pending: !done,
             };
@@ -67,6 +100,15 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
                     : state.messages,
                 pending: false,
                 error: action.error,
+            };
+        case "action":
+            return {
+                ...state,
+                messages: state.messages.map(message => message.id !== action.messageId ? message : {
+                    ...message,
+                    actions: message.actions?.map((card, index) =>
+                        index === action.index ? { ...card, problem: undefined, ...action.change } : card),
+                }),
             };
         case "retry":
             if (state.pending || !state.error) return state;
@@ -83,6 +125,23 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
 
 export function isAssistantPath(pathname: string): boolean {
     return !PAGES_WITHOUT_ASSISTANT.some(page => pathname === page || pathname.startsWith(`${page}/`));
+}
+
+/** Whether a conversation may hold answers fetched for somebody other than the person now on the page. */
+export function belongsToOther(askedBy: string | null, current: string | null): boolean {
+    return askedBy !== null && askedBy !== current;
+}
+
+/** Example questions that the person on this page is allowed to have answered. */
+export function suggestionsFor(pathname: string, token: string | null) {
+    if (!token) return ["suggestPopular", "suggestLatest", "suggestHelp"] as const;
+    if (!pathname.startsWith("/admin/") && pathname !== "/admin")
+        return ["suggestPopular", "suggestHistory", "suggestHelp"] as const;
+    const access = parseAdminAccessToken(token);
+    return [
+        ...STAFF_SUGGESTIONS.filter(({ module }) => hasPermission(access, module, ACTION_BITS.read)).map(({ key }) => key),
+        "suggestAdminHelp" as const,
+    ];
 }
 
 export function errorKeyFor(error: unknown): ChatErrorKey {
@@ -109,7 +168,11 @@ export function historyFor(messages: ChatMessage[]): { role: string; text: strin
     return messages
         .filter((message, index) => isAnswer(message) || (message.role === "user" && isAnswer(messages[index + 1])))
         .slice(-MAX_HISTORY_TURNS)
-        .map(({ role, text }) => ({ role, text }));
+        .map(({ role, text, actions = [] }) => ({
+            role,
+            // The AI has to know what became of its cards, but never sees what a change returned.
+            text: [text, ...actions.map(({ status, title }) => `[${ACTION_NOTES[status]}] ${title}`)].filter(Boolean).join("\n"),
+        }));
 }
 
 export function shouldSubmit(event: {

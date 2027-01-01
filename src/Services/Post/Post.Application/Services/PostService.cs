@@ -418,8 +418,10 @@ public class PostService(
                 .Select(group => new { PostId = group.Key, Progress = group.Max(view => view.ReadingProgress) })
                 .ToDictionaryAsync(item => item.PostId, item => item.Progress, cancellationToken);
         var models = entities.Select(ToMessage).ToList();
+        var activityByPost = page.Items.ToDictionary(item => item.Post.Id, item => item.ActivityAt);
         foreach (var model in models)
         {
+            model.ActivityAt = activityByPost[model.Id]?.ToString("O") ?? string.Empty;
             model.SaveCount = saves.GetValueOrDefault(model.Id);
             model.ReadingProgress = progress.GetValueOrDefault(model.Id);
         }
@@ -749,7 +751,8 @@ public class PostService(
             must.Add(ElasticsearchQuery.MultiMatch(
                 request.Search.Trim(),
                 ["title", "slug", "summary", "categoryName", "tagNames", "seriesTitles"],
-                type: "bool_prefix"));
+                type: "bool_prefix",
+                @operator: request.MatchAllWords ? "and" : null));
         }
 
         if (request.AuthorIds.Count > 0)

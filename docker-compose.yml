@@ -412,7 +412,12 @@ services:
             dockerfile: src/Services/Assistant/Assistant.Grpc/Dockerfile
         environment:
             - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - ServiceAddresses__Auth=http://auth-service:5001
             - ServiceAddresses__Post=http://post-service:5002
+            - ServiceAddresses__Media=http://media-service:5003
+            - ServiceAddresses__Notification=http://notification-service:5004
+            - ServiceAddresses__Jobs=http://jobs-service:5005
+            - ServiceAddresses__Reporting=http://reporting-service:5007
             - Assistant__Enabled=${ASSISTANT_ENABLED:-true}
             - Assistant__DailyQuestionLimit=${ASSISTANT_DAILY_QUESTION_LIMIT:-200}
             - Assistant__McpEndpoint=http://localhost:5009/mcp
@@ -431,7 +436,17 @@ services:
             - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
             - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
         depends_on:
+            auth-service:
+                condition: service_started
             post-service:
+                condition: service_started
+            media-service:
+                condition: service_started
+            notification-service:
+                condition: service_started
+            jobs-service:
+                condition: service_started
+            reporting-service:
                 condition: service_started
 
     gateway:

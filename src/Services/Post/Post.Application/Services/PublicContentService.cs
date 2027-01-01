@@ -210,6 +210,10 @@ public class PublicContentService(IPostUnitOfWork uow) : IPublicContentService
         MostViewedPostsQuery request,
         CancellationToken cancellationToken = default)
     {
+        var metric = request.Metric.Length == 0 ? "views" : request.Metric;
+        if (metric is not ("views" or "comments" or "saves"))
+            return ServiceResult<MostViewedPosts>.Failure(
+                ServiceError.Validation("Metric must be views, comments or saves.", "metric", "invalid_metric"));
         TimeSpan? period = request.Period switch
         {
             "24h" => TimeSpan.FromHours(24),
@@ -217,22 +221,33 @@ public class PublicContentService(IPostUnitOfWork uow) : IPublicContentService
             "30d" => TimeSpan.FromDays(30),
             _ => null
         };
-        if (period == null)
+        // All-time views are already stored on the post and served by ListPublicPosts.
+        if (period == null && (request.Period != "all" || metric == "views"))
             return ServiceResult<MostViewedPosts>.Failure(
                 ServiceError.Validation("Period must be 24h, 7d or 30d.", "period", "invalid_period"));
 
         var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 5, 1, 100);
         var now = DateTime.UtcNow;
-        var since = now - period.Value;
-        var viewCounts = uow.PostViews.Query().AsNoTracking()
-            .Where(view => view.ViewedAt >= since && view.ViewedAt <= now)
-            .GroupBy(view => view.PostId)
+        var since = period == null ? DateTime.UnixEpoch : now - period.Value;
+        var postIds = metric switch
+        {
+            "comments" => uow.Comments.Query().AsNoTracking()
+                .Where(comment => comment.Status == "approved" && comment.CreatedAt >= since && comment.CreatedAt <= now)
+                .Select(comment => comment.PostId),
+            "saves" => uow.SavedPosts.Query().AsNoTracking()
+                .Where(saved => saved.SavedAt >= since && saved.SavedAt <= now)
+                .Select(saved => saved.PostId),
+            _ => uow.PostViews.Query().AsNoTracking()
+                .Where(view => view.ViewedAt >= since && view.ViewedAt <= now)
+                .Select(view => view.PostId)
+        };
+        var counts = postIds.GroupBy(postId => postId)
             .Select(group => new { PostId = group.Key, Count = group.LongCount() });
         var posts = await (
             from post in uow.Posts.Query().AsNoTracking()
-            join views in viewCounts on post.Id equals views.PostId
+            join ranked in counts on post.Id equals ranked.PostId
             where post.Status == "published" && post.PublishedAt != null && post.PublishedAt <= now
-            orderby views.Count descending, post.Id
+            orderby ranked.Count descending, post.Id
             select new
             {
                 post.Id,
@@ -240,7 +255,7 @@ public class PublicContentService(IPostUnitOfWork uow) : IPublicContentService
                 post.Slug,
                 CategoryName = post.Category == null ? "" : post.Category.Name,
                 post.PublishedAt,
-                views.Count
+                ranked.Count
             }).Take(limit).ToListAsync(cancellationToken);
 
         var response = new MostViewedPosts();
@@ -254,6 +269,46 @@ public class PublicContentService(IPostUnitOfWork uow) : IPublicContentService
             ViewCount = post.Count
         }));
         return ServiceResult<MostViewedPosts>.Success(response);
+    }
+
+    public async Task<ServiceResult<ReadingReport>> GetReadingReportAsync(
+        ReadingReportQuery request,
+        CancellationToken cancellationToken = default)
+    {
+        var from = request.From?.ToDateTime() ?? DateTime.UnixEpoch;
+        var to = request.To?.ToDateTime() ?? DateTime.UtcNow;
+        if (from >= to)
+            return ServiceResult<ReadingReport>.Failure(
+                ServiceError.Validation("The start must be before the end.", "from", "invalid_range"));
+
+        var views = uow.PostViews.Query().AsNoTracking()
+            .Where(view => view.ViewedAt >= from && view.ViewedAt < to);
+        var saves = uow.SavedPosts.Query().AsNoTracking()
+            .Where(saved => saved.SavedAt >= from && saved.SavedAt < to);
+        var comments = uow.Comments.Query().AsNoTracking()
+            .Where(comment => comment.Status == "approved" && comment.CreatedAt >= from && comment.CreatedAt < to);
+        if (request.PostId > 0)
+        {
+            views = views.Where(view => view.PostId == request.PostId);
+            saves = saves.Where(saved => saved.PostId == request.PostId);
+            comments = comments.Where(comment => comment.PostId == request.PostId);
+        }
+
+        var signedIn = views.Where(view => view.ViewerId != null);
+        var total = await views.LongCountAsync(cancellationToken);
+        var signedInViews = await signedIn.LongCountAsync(cancellationToken);
+        return ServiceResult<ReadingReport>.Success(new ReadingReport
+        {
+            Views = total,
+            SignedInViews = signedInViews,
+            GuestViews = total - signedInViews,
+            SignedInReaders = await signedIn.Select(view => view.ViewerId).Distinct().LongCountAsync(cancellationToken),
+            CompletedViews = await signedIn.LongCountAsync(view => view.ReadingProgress >= 100, cancellationToken),
+            AverageProgress = Math.Round(
+                await signedIn.AverageAsync(view => (double?)view.ReadingProgress, cancellationToken) ?? 0, 1),
+            Saves = await saves.LongCountAsync(cancellationToken),
+            Comments = await comments.LongCountAsync(cancellationToken)
+        });
     }
 
     public async Task<ServiceResult<ReaderDashboardSummary>> GetDashboardAsync(

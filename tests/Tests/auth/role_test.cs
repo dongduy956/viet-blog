@@ -327,6 +327,18 @@ public class role_test(host_auth host)
         var role = Assert.Single(result.Roles);
         Assert.Equal(newer.Id, role.Id);
     }
+
+    [Fact]
+    public async Task create_with_the_code_of_a_deleted_role_is_a_conflict()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IRoleService>();
+        var code = UniqueCode();
+        var created = (await service.CreateAsync(CreateRole(code, UniqueName("Deleted"), null))).ShouldSucceed();
+        (await service.DeleteAsync(new RoleLookup { Id = created.Role.Id })).ShouldSucceed();
+
+        var result = await service.CreateAsync(CreateRole(code, UniqueName("Again"), null));
+
+        result.ShouldFail("Role code already taken");
+    }
 }
-
-

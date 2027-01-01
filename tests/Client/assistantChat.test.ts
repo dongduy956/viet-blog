@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { ApiError } from "../../src/Client/libs/api/base";
 import {
+    belongsToOther,
     chatReducer,
     errorKeyFor,
     historyFor,
@@ -9,19 +10,40 @@ import {
     isInternalUrl,
     nextLength,
     shouldSubmit,
+    suggestionsFor,
     visibleText,
     type ChatMessage,
 } from "../../src/Client/libs/assistantChat";
-import { askAssistant, type AssistantAnswerPart } from "../../src/Client/services/assistantService";
+import { isTokenExpired, tokenUserId } from "../../src/Client/libs/jwt";
+import { ACCESS_TOKEN_KEY, REFRESH_TOKEN_KEY } from "../../src/Client/libs/api/types";
+import { askAssistant, runAssistantAction, type AssistantAnswerPart } from "../../src/Client/services/assistantService";
 
 const enter = { key: "Enter", shiftKey: false, isComposing: false, keyCode: 13, repeat: false };
 const reference = { title: "Top", url: "/posts/top", detail: "3 lượt xem" };
 
+const tokenWith = (payload: object) => `h.${Buffer.from(JSON.stringify(payload)).toString("base64url")}.s`;
+
 describe("assistant chat", () => {
-    test("shows only on reader pages", () => {
-        for (const path of ["/", "/posts/a", "/administrators", "/ca-nhan"]) expect(isAssistantPath(path)).toBe(true);
-        for (const path of ["/admin", "/admin/posts", "/login", "/register", "/forgot-password", "/reset-password"])
+    test("shows everywhere except on the sign-in pages", () => {
+        for (const path of ["/", "/posts/a", "/ca-nhan", "/admin", "/admin/posts"]) expect(isAssistantPath(path)).toBe(true);
+        for (const path of ["/admin/login", "/admin/register", "/admin/forgot-password", "/login", "/register", "/forgot-password", "/reset-password"])
             expect(isAssistantPath(path)).toBe(false);
+    });
+
+    test("a conversation is dropped when another account takes over, not when its own token is renewed", () => {
+        const [a, renewed, b] = [tokenWith({ sub: "1", exp: 1 }), tokenWith({ sub: "1", exp: 2 }), tokenWith({ sub: "2" })].map(tokenUserId);
+        expect(belongsToOther(a, renewed)).toBe(false);
+        expect(belongsToOther(a, b)).toBe(true);
+        expect(belongsToOther(a, tokenUserId(null))).toBe(true);
+        expect(belongsToOther(tokenUserId(null), b)).toBe(false);
+    });
+
+    test("suggests only questions the person may have answered", () => {
+        expect(suggestionsFor("/", null)).not.toContain("suggestHistory");
+        expect(suggestionsFor("/admin", null)).not.toContain("suggestReport");
+        expect(suggestionsFor("/", tokenWith({ perm: "comments:1" }))).toContain("suggestHistory");
+        expect(suggestionsFor("/admin/comments", tokenWith({ perm: "comments:1" }))).toEqual(["suggestPending", "suggestAdminHelp"]);
+        expect(suggestionsFor("/admin", tokenWith({ grant_all_permissions: "true" }))).toHaveLength(4);
     });
 
     test("Enter sends, but not while an input method is composing Vietnamese text", () => {
@@ -199,5 +221,132 @@ describe("reading a streamed answer", () => {
         expect(parts).toHaveLength(1);
         expect(errorKeyFor(error)).toBe("errorUnavailable");
         expect(error).toBeInstanceOf(Error);
+    });
+});
+
+describe("changes that wait for confirmation", () => {
+    const originalFetch = globalThis.fetch;
+    afterEach(() => {
+        globalThis.fetch = originalFetch;
+    });
+    const approve = { operation: "ModerateComments", arguments: '{"ids":[1]}', title: "Duyệt 1 bình luận" };
+    const remove = { operation: "DeletePosts", arguments: '{"ids":[2]}', title: "Xóa 1 bài viết", details: ["Bài A"], dangerous: true };
+    const prepared = chatReducer(
+        chatReducer(initialChatState, { type: "ask", question: "Duyệt giúp mình" }),
+        { type: "part", part: { text: "Bạn xem thẻ nhé.", done: true, actions: [approve, remove] } },
+    );
+    const answerId = prepared.messages[1].id;
+
+    test("a prepared change waits, and only the chosen card changes", () => {
+        expect(prepared.messages[1].actions).toEqual([{ ...approve, status: "waiting" }, { ...remove, status: "waiting" }]);
+        const cancelled = chatReducer(prepared, { type: "action", messageId: answerId, index: 1, change: { status: "cancelled" } });
+        expect(cancelled.messages[1].actions!.map(card => card.status)).toEqual(["waiting", "cancelled"]);
+    });
+
+    test("trying again clears the earlier problem", () => {
+        const slowed = chatReducer(prepared, { type: "action", messageId: answerId, index: 0, change: { status: "waiting", problem: "slow down" } });
+        expect(slowed.messages[1].actions![0].problem).toBe("slow down");
+        const running = chatReducer(slowed, { type: "action", messageId: answerId, index: 0, change: { status: "running" } });
+        expect(running.messages[1].actions![0].problem).toBeUndefined();
+    });
+
+    test("the AI is told what became of each card, but never the secret", () => {
+        const done = chatReducer(prepared, {
+            type: "action", messageId: answerId, index: 0, change: { status: "done", result: { message: "Xong", secret: "S3cret-pass" } },
+        });
+        const [, answer] = historyFor(done.messages);
+        expect(answer.text).toBe("Bạn xem thẻ nhé.\n[done] Duyệt 1 bình luận\n[waiting for confirmation] Xóa 1 bài viết");
+        expect(JSON.stringify(historyFor(done.messages))).not.toContain("S3cret-pass");
+    });
+
+    test("an unfinished or unclear change is never remembered as done or failed", () => {
+        const noteFor = (status: "partial" | "unclear") => historyFor(chatReducer(prepared, {
+            type: "action", messageId: answerId, index: 0, change: { status },
+        }).messages)[1].text.split("\n")[1];
+        expect(noteFor("partial")).toBe("[partly done] Duyệt 1 bình luận");
+        expect(noteFor("unclear")).toBe("[outcome unknown] Duyệt 1 bình luận");
+    });
+
+    test("an answer without text still tells the AI about its card", () => {
+        const silent = chatReducer(chatReducer(initialChatState, { type: "ask", question: "?" }), { type: "part", part: { done: true, actions: [approve] } });
+        expect(historyFor(silent.messages)[1].text).toBe("[waiting for confirmation] Duyệt 1 bình luận");
+    });
+
+    test("confirming sends the operation back unchanged", async () => {
+        const sent: { url: string; body: unknown }[] = [];
+        globalThis.fetch = (async (url: string, init: RequestInit) => {
+            sent.push({ url, body: JSON.parse(init.body as string) });
+            return Response.json({ data: { message: "Đã duyệt 1 bình luận." }, hasError: false, errors: [] });
+        }) as unknown as typeof fetch;
+        expect(await runAssistantAction(approve, "vi")).toEqual({ message: "Đã duyệt 1 bình luận." });
+        expect(sent).toEqual([{
+            url: "/api/assistant/actions",
+            body: { operation: "ModerateComments", arguments: '{"ids":[1]}', locale: "vi" },
+        }]);
+    });
+});
+
+describe("asking with an expired session", () => {
+    const originalFetch = globalThis.fetch;
+    const globals = globalThis as Record<string, unknown>;
+    const replaced = ["window", "localStorage", "sessionStorage"];
+    const originals = replaced.map(name => [name, globals[name]] as const);
+    afterEach(() => {
+        globalThis.fetch = originalFetch;
+        for (const [name, value] of originals) {
+            if (value === undefined) delete globals[name];
+            else globals[name] = value;
+        }
+    });
+
+    const storage = (values: Record<string, string>) => ({
+        getItem: (key: string) => values[key] ?? null,
+        setItem: (key: string, value: string) => { values[key] = value; },
+        removeItem: (key: string) => { delete values[key]; },
+    });
+    const seconds = Math.floor(Date.now() / 1000);
+    const expired = tokenWith({ exp: seconds - 60 });
+    const fresh = tokenWith({ exp: seconds + 900 });
+
+    const ask = async (accessToken: string | null, refreshWorks: boolean) => {
+        const values: Record<string, string> = accessToken ? { [ACCESS_TOKEN_KEY]: accessToken, [REFRESH_TOKEN_KEY]: "refresh" } : {};
+        const location = { pathname: "/", search: "", href: "/" };
+        globals.localStorage = storage(values);
+        globals.sessionStorage = storage({});
+        globals.window = Object.assign(new EventTarget(), { location, localStorage: globals.localStorage, sessionStorage: globals.sessionStorage });
+        const calls: { url: string; authorization?: string }[] = [];
+        globalThis.fetch = (async (url: string, init: RequestInit) => {
+            calls.push({ url, authorization: (init.headers as Record<string, string>).Authorization });
+            if (url.endsWith("/refresh-token"))
+                return refreshWorks
+                    ? Response.json({ data: { accessToken: fresh, refreshToken: "next" }, hasError: false, errors: [] })
+                    : Response.json({ data: null, hasError: true, errors: ["expired"] }, { status: 401 });
+            return new Response('{"text":"ok"}\n{"done":true}\n');
+        }) as unknown as typeof fetch;
+        await askAssistant({ message: "?", locale: "vi", history: [] }, new AbortController().signal, () => {});
+        return { calls, location };
+    };
+
+    test("the token is renewed before the question is sent", async () => {
+        const { calls } = await ask(expired, true);
+        expect(calls).toHaveLength(2);
+        expect(calls[1]).toEqual({ url: "/api/assistant/ask", authorization: `Bearer ${fresh}` });
+    });
+
+    test("a valid token and a guest need no renewal", async () => {
+        expect((await ask(fresh, true)).calls.map(call => call.authorization)).toEqual([`Bearer ${fresh}`]);
+        expect((await ask(null, true)).calls.map(call => call.authorization)).toEqual([undefined]);
+    });
+
+    test("a session that cannot be renewed still gets an answer, without leaving the page", async () => {
+        const { calls, location } = await ask(expired, false);
+        expect(calls.at(-1)!.url).toBe("/api/assistant/ask");
+        expect(location.href).toBe("/");
+    });
+
+    test("a token is treated as expired shortly before its end, and when it cannot be read", () => {
+        expect(isTokenExpired(tokenWith({ exp: 1000 }), 960_000)).toBe(false);
+        expect(isTokenExpired(tokenWith({ exp: 1000 }), 975_000)).toBe(true);
+        expect(isTokenExpired("broken")).toBe(true);
     });
 });

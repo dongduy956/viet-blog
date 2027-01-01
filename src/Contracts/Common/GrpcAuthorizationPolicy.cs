@@ -46,7 +46,7 @@ internal static class GrpcAuthorizationPolicy
 
         AddAuthenticated(requirements, "/auth.UserGrpcService",
             "GetCurrentUser", "UpdateCurrentUser", "FollowUser", "UnfollowUser",
-            "GetFollowingUserIds", "ListFollowingUsers");
+            "GetFollowingUserIds", "ListFollowingUsers", "ListFollowers");
         AddPermissions(requirements, "/auth.UserGrpcService", "users",
             ("GetUser", 1), ("GetUsers", 1), ("CreateUser", 2), ("UpdateUser", 4),
             ("UpsertRoles", 4), ("DeleteUser", 8), ("DeleteUsers", 8));
@@ -61,10 +61,13 @@ internal static class GrpcAuthorizationPolicy
         AddAuthenticated(requirements, "/post.PostGrpcService",
             "CreateComment", "SavePost", "UnsavePost", "GetSavedPostIds",
             "ListSavedPosts", "ListReadingHistory", "GetReaderDashboard",
-            "RecordReadingProgress");
+            "RecordReadingProgress", "ListMyComments");
         AddPermissions(requirements, "/post.PostGrpcService", "posts",
             ("GetPost", 1), ("ListPosts", 1), ("CreatePost", 2), ("UpdatePost", 4),
-            ("DeletePost", 8), ("DeletePosts", 8));
+            ("DeletePost", 8), ("DeletePosts", 8), ("GetReadingReport", 1));
+        AddPermissions(requirements, "/post.PostGrpcService", "comments",
+            ("ListAdminComments", 1), ("UpdateCommentStatus", 4), ("UpdateCommentStatuses", 4),
+            ("DeleteComment", 8), ("DeleteComments", 8));
         AddPermissions(requirements, "/post.CategoryGrpcService", "categories",
             ("CreateCategory", 2), ("UpdateCategory", 4),
             ("DeleteCategory", 8), ("DeleteCategories", 8));
@@ -78,12 +81,16 @@ internal static class GrpcAuthorizationPolicy
             ("GetFilesCatalog", 1), ("DeleteFile", 8));
 
         AddAuthenticated(requirements, "/notification.NotificationGrpcService",
-            "GenerateConnectToken", "GetTelegramAccount", "DisconnectTelegram");
+            "GenerateConnectToken", "GetTelegramAccount", "DisconnectTelegram", "GetMyNewsletterSubscription");
         AddPermissions(requirements, "/notification.NotificationGrpcService", "notifications",
             ("GetBroadcastTracking", 1),
             ("GetTelegramSubscriptions", 1), ("DeactivateTelegramSubscription", 4),
-            ("DeleteTelegramSubscription", 8), ("GetNewsletterSubscriptions", 1),
-            ("DeactivateNewsletterSubscription", 4), ("DeleteNewsletterSubscription", 8));
+            ("DeleteTelegramSubscription", 8), ("DeleteTelegramSubscriptions", 8), ("GetNewsletterSubscriptions", 1),
+            ("DeactivateNewsletterSubscription", 4), ("DeleteNewsletterSubscription", 8),
+            ("DeleteNewsletterSubscriptions", 8));
+
+        // The owning service checks the exact permission for each action.
+        AddAuthenticated(requirements, "/assistant.AssistantGrpcService", "RunAction");
 
         return requirements;
     }

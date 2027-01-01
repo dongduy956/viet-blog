@@ -181,6 +181,23 @@ public class GatewayAssistantTests
         Assert.Equal((true, 402), (failure.GetProperty("hasError").GetBoolean(), failure.GetProperty("statusCode").GetInt32()));
     }
 
+    [Fact]
+    public async Task Confirmed_action_needs_sign_in_and_reaches_the_assistant_unchanged()
+    {
+        await using var assistant = await StartAssistantAsync((_, _) => Task.CompletedTask);
+        await using var factory = new AssistantGatewayWeb(assistantAddress: assistant.Urls.Single());
+        using var client = factory.CreateClient();
+        var action = new { operation = "DeletePosts", arguments = """{"ids":[9007199254740993]}""", locale = "vi" };
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.PostAsJsonAsync("/api/assistant/actions", action)).StatusCode);
+        client.DefaultRequestHeaders.Authorization = new("Bearer", host_assistant.CreateToken());
+        var response = await client.PostAsJsonAsync("/api/assistant/actions", action);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("""DeletePosts {"ids":[9007199254740993]} vi Bearer """,
+            JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement.GetProperty("data").GetProperty("message").GetString());
+    }
+
     private static AssistantAnswerPart QuotaExceeded() => ServiceResult<AssistantAnswerPart>
         .Failure(new ServiceError(402, "assistant_quota_exceeded", "The assistant has used up its quota."))
         .ToGrpcResponse(part => part);
@@ -189,6 +206,8 @@ public class GatewayAssistantTests
         Func<AssistantQuestion, IServerStreamWriter<AssistantAnswerPart>, Task> ask)
     {
         var builder = WebApplication.CreateBuilder();
+        // The output folder holds the settings of a real service, which would add its ports.
+        builder.Configuration.Sources.Clear();
         builder.Logging.ClearProviders();
         builder.WebHost.ConfigureKestrel(kestrel => kestrel.Listen(IPAddress.Loopback, 0,
             listen => listen.Protocols = HttpProtocols.Http2));
@@ -205,6 +224,12 @@ public class GatewayAssistantTests
     {
         public override Task Ask(AssistantQuestion request, IServerStreamWriter<AssistantAnswerPart> responseStream, ServerCallContext context) =>
             ask(request, responseStream);
+
+        public override Task<AssistantActionResult> RunAction(AssistantActionRun request, ServerCallContext context) =>
+            Task.FromResult(new AssistantActionResult
+            {
+                Message = $"{request.Operation} {request.Arguments} {request.Locale} {context.RequestHeaders.GetValue("authorization")?[..7]}"
+            });
     }
 
     private static async Task<List<int>> CallRolesAsync(WebApplicationFactory<GatewayApi::Program> factory, params string[] forwardedFor)

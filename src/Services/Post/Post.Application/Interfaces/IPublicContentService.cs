@@ -11,6 +11,9 @@ public interface IPublicContentService
     Task<ServiceResult<MostViewedPosts>> GetMostViewedAsync(
         MostViewedPostsQuery request,
         CancellationToken cancellationToken = default);
+    Task<ServiceResult<ReadingReport>> GetReadingReportAsync(
+        ReadingReportQuery request,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<ReaderDashboardSummary>> GetDashboardAsync(
         ReaderDashboardQuery request,
         long userId,

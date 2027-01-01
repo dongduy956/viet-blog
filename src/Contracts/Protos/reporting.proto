@@ -1,5 +1,7 @@
 syntax = "proto3";
 
+import "google/protobuf/timestamp.proto";
+import "Protos/common.proto";
 import "Protos/auth.proto";
 import "Protos/post.proto";
 import "Protos/media.proto";
@@ -16,4 +18,33 @@ service ReportingGrpcService {
     rpc GetAdminMediaDashboard (media.AdminMediaDashboardQuery) returns (media.AdminMediaDashboard);
     rpc GetAdminNotificationDashboard (notification.AdminNotificationDashboardQuery) returns (notification.AdminNotificationDashboard);
     rpc GetAdminBroadcastDashboard (jobs.AdminBroadcastDashboardQuery) returns (jobs.AdminBroadcastDashboard);
+    rpc GetMetricReport (MetricReportQuery) returns (MetricReport);
+}
+
+message MetricReportQuery {
+    // See MetricReportService for the supported names and the permission each one needs.
+    string metric = 1;
+    string group_by = 2;
+    // Both are optional. Without them the report covers all time.
+    google.protobuf.Timestamp from = 3;
+    google.protobuf.Timestamp to = 4;
+    int64 post_id = 5;
+    int64 author_id = 6;
+    int64 category_id = 7;
+    string status = 8;
+    int32 limit = 9;
+}
+
+message MetricReportRow {
+    string key = 1;
+    string label = 2;
+    int64 value = 3;
+}
+
+message MetricReport {
+    common.ResponseResult result = 2047;
+    int64 total = 1;
+    repeated MetricReportRow rows = 2;
+    // Groups found before the limit was applied.
+    int64 group_count = 3;
 }

@@ -42,6 +42,22 @@ public class newsletter_test(host_notification host)
     }
 
     [Fact]
+    public async Task own_status_follows_the_signed_in_email()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<INewsletterApplicationService>();
+        var email = $"mine.{Guid.NewGuid():N}@example.com";
+
+        Assert.False((await service.GetStatusAsync(email)).ShouldSucceed().IsSubscribed);
+        (await service.SubscribeAsync(new Nc.NewsletterSubscription { Email = email })).ShouldSucceed();
+        var status = (await service.GetStatusAsync(email.ToUpperInvariant())).ShouldSucceed();
+
+        Assert.True(status.IsSubscribed);
+        Assert.NotEmpty(status.SubscribedAt);
+        Assert.Equal(401, (await service.GetStatusAsync(null)).Errors[0].StatusCode);
+    }
+
+    [Fact]
     public async Task subscribing_an_inactive_email_reactivates_the_existing_row()
     {
         await using var scope = host.Host.Services.CreateAsyncScope();

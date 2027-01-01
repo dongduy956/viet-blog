@@ -3,18 +3,23 @@
 import React, { useEffect, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
+import { mutate } from "swr";
 import { MessageOutlined } from "@ant-design/icons";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { AUTH_CHANGED_EVENT, tokenStorage } from "@/libs/api";
+import { refreshCursorFeeds } from "@/hooks/useCursorFeed";
+import { ApiError, AUTH_CHANGED_EVENT, getApiErrorMessage, tokenStorage } from "@/libs/api";
+import { tokenUserId } from "@/libs/jwt";
 import {
+    belongsToOther,
     chatReducer,
     errorKeyFor,
     historyFor,
     initialChatState,
     isAssistantPath,
+    type ActionCard,
     type ChatAction,
 } from "@/libs/assistantChat";
-import { askAssistant, useAssistantStatus } from "@/services/assistantService";
+import { askAssistant, runAssistantAction, useAssistantStatus } from "@/services/assistantService";
 
 const AssistantPanel = dynamic(() => import("./AssistantPanel").then(module => module.AssistantPanel), { ssr: false });
 
@@ -28,18 +33,20 @@ export function AssistantLauncher() {
     const [loaded, setLoaded] = useState(false);
     const launcherRef = useRef<HTMLButtonElement>(null);
     const requestRef = useRef<AbortController | null>(null);
+    const conversationRef = useRef(0);
 
     useEffect(() => {
         // The next person on this device must not see answers fetched with the previous account.
-        let signedIn = Boolean(tokenStorage.getAccessToken());
+        let userId = tokenUserId(tokenStorage.getAccessToken());
         const onSessionChange = () => {
-            const stillSignedIn = Boolean(tokenStorage.getAccessToken());
-            if (signedIn && !stillSignedIn) {
+            const currentUserId = tokenUserId(tokenStorage.getAccessToken());
+            if (belongsToOther(userId, currentUserId)) {
                 requestRef.current?.abort();
                 requestRef.current = null;
+                conversationRef.current++;
                 dispatch({ type: "reset" });
             }
-            signedIn = stillSignedIn;
+            userId = currentUserId;
         };
         window.addEventListener(AUTH_CHANGED_EVENT, onSessionChange);
         window.addEventListener("storage", onSessionChange);
@@ -65,6 +72,30 @@ export function AssistantLauncher() {
         } finally {
             if (requestRef.current === controller) requestRef.current = null;
         }
+    };
+
+    const confirmAction = async (messageId: number, index: number) => {
+        const card = state.messages.find(message => message.id === messageId)?.actions?.[index];
+        if (card?.status !== "waiting") return;
+        const conversation = conversationRef.current;
+        const update = (change: Pick<ActionCard, "status" | "result" | "problem">) => {
+            // Another account may have taken over while this was running, with its own messages.
+            if (conversation === conversationRef.current) dispatch({ type: "action", messageId, index, change });
+        };
+        update({ status: "running" });
+        try {
+            const result = await runAssistantAction(card, locale);
+            update({ status: result.partial ? "partial" : "done", result });
+        } catch (error) {
+            const status = error instanceof ApiError ? error.status : 0;
+            if (status === 429) update({ status: "waiting", problem: dict.assistant.errorRate });
+            else if (status >= 400 && status < 500)
+                update({ status: "failed", problem: getApiErrorMessage(error, dict.assistant.actionFailed) });
+            else update({ status: "unclear", problem: dict.assistant.actionUnclear });
+        }
+        // The page behind the chat may show what just changed, also when the outcome is unclear.
+        void mutate(() => true);
+        refreshCursorFeeds();
     };
 
     const close = () => {
@@ -98,6 +129,9 @@ export function AssistantLauncher() {
                     onClose={close}
                     onAsk={question => request(question, { type: "ask", question })}
                     onRetry={() => request(state.lastQuestion, { type: "retry" })}
+                    onConfirmAction={confirmAction}
+                    onCancelAction={(messageId, index) =>
+                        dispatch({ type: "action", messageId, index, change: { status: "cancelled" } })}
                 />
             )}
         </>

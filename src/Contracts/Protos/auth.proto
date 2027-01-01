@@ -203,6 +203,7 @@ service UserGrpcService {
     rpc UnfollowUser (UserFollowTarget) returns (UserFollowResult);
     rpc GetFollowingUserIds (FollowingSummaryQuery) returns (FollowingSummary);
     rpc ListFollowingUsers (FollowingQuery) returns (PublicUserCatalog);
+    rpc ListFollowers (FollowerQuery) returns (PublicUserCatalog);
     rpc CreateUser (UserCreation) returns (CreatedUser);
     rpc UpdateUser (UserUpdate) returns (UpdatedUser);
     rpc DeleteUser (UserLookup) returns (DeleteUserResult);
@@ -326,6 +327,10 @@ message FollowingQuery {
     int32 limit = 5;
 }
 
+message FollowerQuery {
+    int32 limit = 1;
+}
+
 message UserDetail {
     common.ResponseResult result = 2047;
     int64 id = 1;
@@ -337,6 +342,10 @@ message UserDetail {
     bool is_active = 7;
     string created_at = 8;
     repeated UserRoleMessage roles = 9;
+    string last_login_at = 10;
+    bool is_email_confirmed = 11;
+    // Roles the user holds that are switched off. They give no permissions, but have to be sent back when roles are replaced.
+    repeated UserRoleMessage inactive_roles = 12;
 }
 
 message UserCreation {
@@ -417,6 +426,8 @@ message UserParams {
     repeated int64 role_ids = 6;
     google.protobuf.Timestamp created_at_from = 7;
     google.protobuf.Timestamp created_at_to = 8;
+    // Every word of search must match, instead of any of them.
+    bool match_all_words = 9;
 }
 
 message UserCatalog {

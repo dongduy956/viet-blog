@@ -50,7 +50,9 @@ Notification stores destinations, Telegram identifiers and feedback separately f
 
 The chat is off in production until you enable it. While it is off or has no key, `GET /api/assistant/status` reports `available: false` and the site shows no chat button.
 
-1. Read the [Gemini API terms](https://ai.google.dev/gemini-api/terms) for the tier you use. On the free tier Google may use questions and answers to improve its products, and human reviewers may read them. The chat tells visitors that questions go to an AI provider and asks them not to enter personal information.
+1. Read the [Gemini API terms](https://ai.google.dev/gemini-api/terms) for the tier you use. On the free tier Google may use questions and answers to improve its products, and human reviewers may read them. The chat tells visitors that questions, and the data needed to answer them, go to an AI provider and asks them not to enter personal information.
+
+   Signed-in people can ask about their own account and staff can ask about everything their permissions allow. E-mail addresses, phone numbers and Telegram accounts are removed first, but names, comments and site figures are sent.
 2. Set `AI_API_KEY` and `ASSISTANT_ENABLED=true` in the VPS `.env`, then deploy a tag. To apply it to the release that is already running, use the values of that release:
 
    ```sh
@@ -58,9 +60,11 @@ The chat is off in production until you enable it. While it is off or has no key
      docker compose -f docker-compose.yml -f docker-compose.production.yml up -d --no-build assistant-service
    ```
 
-3. Ask a question on the public site and check that the answer links to a post.
+3. Ask a question on the public site and check that the answer links to a post. Then ask "Hệ thống có đang chạy ổn không?" in `/admin` and check that every service is healthy. The assistant calls all other services. Last, ask it to create a draft post, press **Xác nhận** on the card, and check that the draft is in `/admin/posts`. Delete the draft afterwards.
 
 To use another provider, set `AI_PROVIDER=openai-compatible`, `AI_MODEL` and `AI_BASE_URL`. The model must support tool calling.
+
+Changes run only after the person confirms them, through `POST /api/assistant/actions`, with that person's own permissions. They do not use the AI quota. The limit is 30 per minute.
 
 Limits are 10 questions per minute per IP address and 200 questions per UTC day for the whole site. The daily count is kept in memory and restarts with the service. Change it with `ASSISTANT_DAILY_QUESTION_LIMIT` to match the quota of your AI account.
 
