@@ -179,6 +179,7 @@ services:
         environment:
             - "ConnectionStrings__AuthDb=Host=postgres;Port=5432;Database=auth;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
             - "Jwt__PrivateKey=${JWT_PRIVATE_KEY:?Set JWT_PRIVATE_KEY}"
+            - Grpc__Media=http://media-service:5003
             - Kafka__BootstrapServers=kafka:29092
             - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
             - RoleSearch__ElasticSearch=http://elasticsearch:9200

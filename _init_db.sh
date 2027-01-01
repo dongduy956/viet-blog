@@ -234,7 +234,7 @@ ON CONFLICT (code) DO UPDATE SET
 
 INSERT INTO users (email, username, display_name, password_hash, is_active, is_email_confirmed)
 VALUES (
-    'dongduy0612@gmail.com',
+    'admin@app.local',
     'admin',
     'Administrator',
     'AQIDBAUGBwgJCgsMDQ4PEA==.yMF7HGFzLN5XdGHja2gt6rLdpc1yeX0lF1Jt/Lw51rM=',
