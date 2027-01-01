@@ -76,6 +76,8 @@ message UserImportBatch {
 
 message UserReferenceQuery {
     repeated string usernames = 1;
+    // Person who started the import.
+    int64 requested_by = 2;
 }
 
 message UserReference {
@@ -87,6 +89,7 @@ message UserReferenceResult {
     common.ResponseResult result = 2047;
     repeated UserReference users = 1;
     repeated string missing_usernames = 2;
+    bool requester_may_publish = 3;
 }
 
 message CategoryImportRow {
@@ -149,4 +152,6 @@ message PostImportRow {
 message PostImportBatch {
     ImportBatchContext context = 1;
     repeated PostImportRow rows = 2;
+    // Without this, rows that would change the publication status are refused.
+    bool may_change_status = 3;
 }

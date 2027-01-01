@@ -45,7 +45,11 @@ public sealed class UserActions(
         var login = Username(ToolInput.Optional(username, "username", MaxUsername) ??
             address[..Math.Min(address.IndexOf('@'), MaxUsername)]);
         var displayName = ToolInput.Required(name, "name", 150);
-        if (roles is { Length: > 0 }) context.Require("users", 4);
+        if (roles is { Length: > 0 })
+        {
+            context.Require("users", 4);
+            context.Require("roles", 4);
+        }
         var given = await RolesAsync(roles, cancellationToken);
         return Proposal.Of(
             context.Pick($"Tạo tài khoản: {displayName}", $"Create account: {displayName}"),
@@ -75,6 +79,7 @@ public sealed class UserActions(
         [Description("New bio")] string? bio = null,
         CancellationToken cancellationToken = default)
     {
+        if (addRoles is { Length: > 0 } || removeRoles is { Length: > 0 }) context.Require("roles", 4);
         var found = await staffLookup.UserAsync(user, cancellationToken);
         if (active == false && found.Id == context.User.UserId)
             throw new McpException("People cannot lock the account they are signed in with.");
@@ -89,8 +94,8 @@ public sealed class UserActions(
             active switch
             {
                 true => context.Pick("Mở khóa, đăng nhập lại được", "Unlock, can sign in again"),
-                false => context.Pick("Khóa, không đăng nhập mới được nữa. Phiên đang mở có thể vẫn dùng được.",
-                    "Lock, can no longer sign in. A session that is already open may keep working."),
+                false => context.Pick("Khóa, không đăng nhập mới được nữa. Phiên đang mở sẽ hết trong khoảng 15 phút.",
+                    "Lock, can no longer sign in. A session that is already open ends within about 15 minutes."),
                 _ => null
             },
             Proposal.Line(context.Pick("Thêm vai trò", "Give roles"), Names(given)),
@@ -156,9 +161,10 @@ public sealed class UserActions(
                     new UserRoleUpsert { UserId = created.Id, RoleIds = { command.RoleIds } }, cancellationToken: cancellationToken));
             }
             // The account exists by now, so the password must still reach the person.
-            catch (ServiceFailureException)
+            catch (ServiceFailureException failure)
             {
-                message += context.Pick(" Vai trò thì chưa gán được, bạn gán lại giúp mình nhé.", " The roles could not be given. Please assign them again.");
+                var reason = ActionRunner.Explain(failure, context.Culture);
+                message += context.Pick($" Vai trò thì chưa gán được: {reason}", $" The roles could not be given: {reason}");
                 partial = true;
             }
         }

@@ -32,11 +32,7 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
                 ServiceError.Validation("Comment content is too long", "content", "comment_content_too_long"));
 
         var now = DateTime.UtcNow;
-        var postExists = await uow.Posts.Query().AsNoTracking().AnyAsync(
-            post => post.Id == request.PostId && post.Status == "published" &&
-                post.PublishedAt != null && post.PublishedAt <= now,
-            cancellationToken);
-        if (!postExists)
+        if (!await IsPublishedAsync(request.PostId, now, cancellationToken))
             return ServiceResult<CreatedComment>.Failure(
                 ServiceError.NotFound("Published post not found", "post_not_found"));
 
@@ -87,6 +83,10 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
             return ServiceResult<CommentCatalog>.Failure(
                 ServiceError.Validation("Invalid pagination cursor.", "before", "invalid_cursor"));
 
+        if (!await IsPublishedAsync(request.PostId, DateTime.UtcNow, cancellationToken))
+            return ServiceResult<CommentCatalog>.Failure(
+                ServiceError.NotFound("Published post not found", "post_not_found"));
+
         var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 20, 1, 100);
         var (comments, totalCount) = await uow.Comments.ListByPostAsync(
             request.PostId, request.Before, request.After, limit, request.NewestFirst, cancellationToken);
@@ -104,7 +104,7 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
             Before = result.BeforeCursor ?? string.Empty,
             After = result.AfterCursor ?? string.Empty
         };
-        response.Comments.AddRange(result.Items.Select(ToMessage));
+        response.Comments.AddRange(result.Items.Select(ToPublicMessage));
         return ServiceResult<CommentCatalog>.Success(response);
     }
 
@@ -306,6 +306,20 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
         {
             DeletedCount = comments.Count
         });
+    }
+
+    private Task<bool> IsPublishedAsync(long postId, DateTime now, CancellationToken cancellationToken) =>
+        uow.Posts.Query().AsNoTracking().AnyAsync(
+            post => post.Id == postId && post.Status == "published" &&
+                post.PublishedAt != null && post.PublishedAt <= now,
+            cancellationToken);
+
+    // Guests read this list, and the e-mail address is only for the staff who moderate comments.
+    private static CommentDto ToPublicMessage(CommentEntity comment)
+    {
+        var message = ToMessage(comment);
+        message.AuthorEmail = string.Empty;
+        return message;
     }
 
     private static CommentDto ToMessage(CommentEntity comment) => new()

@@ -78,7 +78,7 @@ public sealed class post_import_destination_test(host_post host)
             await db.SaveChangesAsync();
         }
 
-        var request = new PostImportBatch { Context = Context() };
+        var request = new PostImportBatch { Context = Context(), MayChangeStatus = true };
         for (var index = 0; index < 2; index++)
         {
             var row = new PostImportRow
@@ -113,6 +113,44 @@ public sealed class post_import_destination_test(host_post host)
             Assert.Single(post.Series);
             Assert.NotNull(post.PublishedAt);
         });
+    }
+
+    [Theory]
+    [InlineData(null, "published", false, false)]
+    [InlineData(null, "", false, true)]
+    [InlineData("draft", "published", false, false)]
+    [InlineData("published", "draft", false, false)]
+    [InlineData("published", "", false, true)]
+    [InlineData("published", "Published", false, true)]
+    [InlineData("draft", "published", true, true)]
+    public async Task import_changes_the_status_only_for_a_requester_who_may_publish(
+        string? current, string status, bool mayChangeStatus, bool accepted)
+    {
+        var slug = $"status-{Guid.NewGuid():N}";
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostDbContext>();
+        if (current != null)
+        {
+            var now = DateTime.UtcNow;
+            db.Posts.Add(new PostEntity
+            {
+                AuthorId = 42, Title = "Before", Slug = slug, Content = "Body", Status = current,
+                PublishedAt = current == "published" ? now : null, CreatedAt = now, UpdatedAt = now
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var result = await Client().ImportPostsAsync(new PostImportBatch
+        {
+            Context = Context(),
+            MayChangeStatus = mayChangeStatus,
+            Rows = { new PostImportRow { RowNumber = 2, AuthorId = 42, Title = "After", Slug = slug, Content = "Body", Status = status } }
+        }, Headers());
+
+        Assert.Equal(accepted ? [] : ["publish_permission_required"], result.Errors.Select(error => error.Code));
+        db.ChangeTracker.Clear();
+        var saved = await db.Posts.SingleOrDefaultAsync(post => post.Slug == slug);
+        Assert.Equal(accepted ? "After" : current == null ? null : "Before", saved?.Title);
     }
 
     private PostImportGrpcService.PostImportGrpcServiceClient Client()

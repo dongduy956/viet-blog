@@ -24,7 +24,7 @@ public sealed partial class RoleActions(
 {
     private const string PermissionsDescription =
         "module:action, for example posts:create. Modules: posts, categories, tags, series, media, comments, users, roles, notifications, " +
-        "settings. Actions: read, create, update, delete. module:all means every action.";
+        "settings. Actions: read, create, update, delete, and publish for posts only. module:all means every action.";
 
     [McpServerTool(Name = "admin_roles_create", ReadOnly = true, UseStructuredContent = true)]
     [RequirePermission("roles", 2)]
@@ -41,6 +41,7 @@ public sealed partial class RoleActions(
         if (roleCode.Length == 0) throw new McpException("code must contain letters.");
         if (grant is { Length: > 0 }) context.Require("roles", 4);
         var given = await ExpandAsync(0, grant, cancellationToken);
+        RequireHeld(given);
         return Proposal.Of(
             context.Pick($"Tạo vai trò: {title}", $"Create role: {title}"),
             [
@@ -66,6 +67,7 @@ public sealed partial class RoleActions(
     {
         var found = await ChangeableAsync(role, cancellationToken);
         var given = await ExpandAsync(found.Id, grant, cancellationToken);
+        RequireHeld(given);
         var taken = await ExpandAsync(found.Id, revoke, cancellationToken);
         var newName = ToolInput.Optional(name, "name", 150);
         var text = ToolInput.Optional(description, "description", 500);
@@ -118,9 +120,10 @@ public sealed partial class RoleActions(
         {
             await SavePermissionsAsync(created.Id, command.Grant, [], cancellationToken);
         }
-        catch (ServiceFailureException)
+        catch (ServiceFailureException failure)
         {
-            message += context.Pick(" Quyền thì chưa cấp được, bạn cấp lại giúp mình nhé.", " The permissions could not be given. Please set them again.");
+            var reason = ActionRunner.Explain(failure, context.Culture);
+            message += context.Pick($" Quyền thì chưa cấp được: {reason}", $" The permissions could not be given: {reason}");
             partial = true;
         }
         return new(message, Page(), Partial: partial);
@@ -157,7 +160,7 @@ public sealed partial class RoleActions(
 
     public async Task<ActionOutcome> RunAsync(DeleteRoles command, CancellationToken cancellationToken)
     {
-        // The service itself does not protect the built-in roles.
+        // The service refuses built-in roles too, but without naming the role.
         foreach (var id in command.Ids)
         {
             var role = (await ToolCall.RunAsync(roles.GetRoleAsync(new RoleLookup { Id = id }, cancellationToken: cancellationToken))).Role;
@@ -210,6 +213,16 @@ public sealed partial class RoleActions(
             return matches.Count > 0 ? matches : throw new McpException(
                 $"\"{PersonalData.Redact(text)}\" is not a permission. Available: {string.Join(", ", available.Select(item => Key(item.Module, item.Action)))}.");
         }).Distinct().ToList();
+    }
+
+    // The service refuses this too, but only after the person has confirmed.
+    private void RequireHeld(IEnumerable<(ModulePermissionMessage Module, ActionPermissionMessage Action)> given)
+    {
+        var missing = Keys(given.Where(item => item.Action.PermissionMask == 0 &&
+            !context.User.HasPermission($"{item.Module.ModuleCode}:{item.Action.ActionBitValue}")));
+        if (missing.Length > 0)
+            throw new McpException("People can only give permissions that they have themselves, and the person asking does not have " +
+                $"{string.Join(", ", missing)}. Tell them so and suggest asking an administrator.");
     }
 
     private async Task<IReadOnlyList<ModulePermissionMessage>> ModulesAsync(long roleId, CancellationToken cancellationToken) =>

@@ -49,7 +49,7 @@ public sealed partial class PostActions(
         [Description("true to feature it on the home page")] bool featured = false,
         CancellationToken cancellationToken = default)
     {
-        ToolInput.OneOf(status, "status", "draft", "published");
+        if (ToolInput.OneOf(status, "status", "draft", "published") == "published") context.Require("posts", 16);
         var name = ToolInput.Required(title, "title", 255);
         var text = ToolInput.Required(content, "content", 100_000);
         var slug = Slug.From(name);
@@ -101,6 +101,7 @@ public sealed partial class PostActions(
     {
         var newStatus = ToolInput.OneOf(status, "status", "keep", "published", "draft", "archived") == "keep" ? null : status;
         var found = await FindAsync(posts, cancellationToken);
+        if (newStatus != null && found.Any(post => post.Status != newStatus)) context.Require("posts", 16);
         var single = new[] { title, slug, summary, findText, appendText, content }.Any(value => !string.IsNullOrWhiteSpace(value));
         if (single && found.Count > 1) throw new McpException("title, slug, summary and text can only be changed for one post at a time.");
         var newTitle = ToolInput.Optional(title, "title", 255);

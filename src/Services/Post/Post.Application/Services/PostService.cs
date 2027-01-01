@@ -64,6 +64,20 @@ public class PostService(
         return ServiceResult<PostDetail>.Success(new PostDetail { Post = model });
     }
 
+    public static ServiceError PublishPermissionRequired { get; } = ServiceError.Forbidden(
+        "Changing the publication status of a post needs the publish permission", "publish_permission_required");
+
+    public async Task<bool> ChangesStatusAsync(
+        string status,
+        long? postId = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return false;
+        status = status.Trim().ToLowerInvariant();
+        return postId == null ? status != "draft" : await uow.Posts.Query().AnyAsync(
+            post => post.Id == postId && post.DeletedAt == null && post.Status != status, cancellationToken);
+    }
+
     public async Task<ServiceResult<PostDetail>> CreateAsync(
         PostCreation request,
         CancellationToken cancellationToken = default)
@@ -570,6 +584,12 @@ public class PostService(
             {
                 ImportBatchProtocol.AddError(result, row.RowNumber, "unsupported_post_status", "status",
                     "Post status must be draft, published, or archived.");
+                continue;
+            }
+            if (!request.MayChangeStatus && status != (post?.Status ?? "draft"))
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, PublishPermissionRequired.Code, "status",
+                    "The person who started the import needs the publish permission to change the status of a post.");
                 continue;
             }
 

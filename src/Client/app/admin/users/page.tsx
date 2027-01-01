@@ -56,9 +56,10 @@ import {
   useListUsers,
   useUpdateUser,
 } from "@/services/userService";
-import { ACTION_BITS, hasPermission } from "../_layout/permissions";
+import { ACTION_BITS, canAssignUserRoles, hasPermission } from "../_layout/permissions";
 import { SecurityNav } from "../_layout/SecurityNav";
 import { useCurrentAdminAccess } from "../_layout/useAdminAccess";
+import { canChangeAccount, isAdminRole } from "../permissions/adminRole";
 
 type UserFormValues = (CreateUserRequest | UpdateUserRequest) & {
   roleIds?: number[];
@@ -99,7 +100,7 @@ export default function UsersPage() {
   const canUpdate = hasPermission(access, "users", ACTION_BITS.update);
   const canDelete = hasPermission(access, "users", ACTION_BITS.delete);
   const canReadRoles = hasPermission(access, "roles", ACTION_BITS.read);
-  const canAssignRoles = canReadRoles && hasPermission(access, "roles", ACTION_BITS.update);
+  const canAssignRoles = canAssignUserRoles(access);
 
   const [after, setAfter] = useState<string | undefined>();
   const [before, setBefore] = useState<string | undefined>();
@@ -172,6 +173,13 @@ export default function UsersPage() {
   const items = useMemo(() => data?.users ?? [], [data?.users]);
   const roles = useMemo(() => rolesData?.roles ?? [], [rolesData?.roles]);
   const afterCursor = data?.after ?? undefined;
+  const isLocked = (user: UserProfileMessage) => !canChangeAccount(access, user, roles);
+  const deleteBlockedReason = (user: UserProfileMessage) =>
+    user.id === currentUserId
+      ? dict.adminUsers.cannotDeleteSelf
+      : isLocked(user)
+        ? dict.adminUsers.fullAccessRequired
+        : undefined;
 
   const resetFilters = () => {
     setSearch("");
@@ -275,7 +283,7 @@ export default function UsersPage() {
   };
 
   const openEditDrawer = (item: UserProfileMessage) => {
-    if (!canUpdate) return;
+    if (!canUpdate || isLocked(item)) return;
     setEditing(item);
     setAvatarFile(null);
     setAvatarPreview(item.avatarUrl || null);
@@ -349,10 +357,15 @@ export default function UsersPage() {
           ...(userValues as CreateUserRequest),
           ...avatarPayload,
         });
-        if (canAssignRoles) {
-          await upsertUserRoles({ userId: createdUser.id, roleIds });
+        try {
+          if (canAssignRoles && roleIds.length > 0) {
+            await upsertUserRoles({ userId: createdUser.id, roleIds });
+          }
+          message.success(dict.adminUsers.createSuccess);
+        } catch (err) {
+          // The account exists by now, so sending the form again would only fail.
+          message.warning(`${dict.adminUsers.createdWithoutRoles} ${getApiErrorMessage(err, dict.common.errorOccurred)}`);
         }
-        message.success(dict.adminUsers.createSuccess);
       }
 
       closeDrawer();
@@ -520,15 +533,17 @@ export default function UsersPage() {
       width: 110,
       align: "right",
       render: (_value, r) => {
-        const isCurrentUser = r.id === currentUserId;
+        const locked = isLocked(r);
+        const blockedReason = deleteBlockedReason(r);
 
         return (
           <Space size={4}>
             {canUpdate && (
-              <Tooltip title={dict.common.edit}>
+              <Tooltip title={locked ? dict.adminUsers.fullAccessRequired : dict.common.edit}>
                 <Button
                   type="text"
                   size="small"
+                  disabled={locked}
                   icon={<EditOutlined className="text-xs" />}
                   onClick={() => openEditDrawer(r)}
                   aria-label={dict.common.edit}
@@ -537,15 +552,15 @@ export default function UsersPage() {
               </Tooltip>
             )}
             {canDelete &&
-              (isCurrentUser ? (
-                <Tooltip title={dict.adminUsers.cannotDeleteSelf}>
+              (blockedReason ? (
+                <Tooltip title={blockedReason}>
                   <Button
                     type="text"
                     size="small"
                     danger
                     disabled
                     icon={<DeleteOutlined className="text-xs" />}
-                    aria-label={dict.adminUsers.cannotDeleteSelf}
+                    aria-label={blockedReason}
                     className="!min-w-[36px] !min-h-[36px] !w-9 !h-9 rounded-lg"
                   />
                 </Tooltip>
@@ -763,7 +778,7 @@ export default function UsersPage() {
                 selectedRowKeys,
                 onChange: (keys) => setSelectedRowKeys(keys.map(Number)),
                 getCheckboxProps: (record) => ({
-                  disabled: record.id === currentUserId,
+                  disabled: Boolean(deleteBlockedReason(record)),
                 }),
               }
             : undefined
@@ -782,6 +797,8 @@ export default function UsersPage() {
         }}
         renderMobileCard={(record) => {
           const isCurrentUser = record.id === currentUserId;
+          const locked = isLocked(record);
+          const blockedReason = deleteBlockedReason(record);
           return (
             <div className="space-y-2.5">
               <div className="flex items-start justify-between gap-2">
@@ -855,6 +872,7 @@ export default function UsersPage() {
                   {canUpdate && (
                     <Button
                       size="small"
+                      disabled={locked}
                       icon={<EditOutlined className="text-xs" />}
                       onClick={() => openEditDrawer(record)}
                       className="!min-h-[44px] px-3 !rounded-lg !border-[var(--border-subtle)] !bg-[var(--surface-card)] !text-[var(--foreground)] text-xs font-medium"
@@ -863,8 +881,8 @@ export default function UsersPage() {
                     </Button>
                   )}
                   {canDelete &&
-                    (isCurrentUser ? (
-                      <Tooltip title={dict.adminUsers.cannotDeleteSelf}>
+                    (blockedReason ? (
+                      <Tooltip title={blockedReason}>
                         <Button
                           danger
                           disabled
@@ -1065,6 +1083,7 @@ export default function UsersPage() {
                 maxTagCount="responsive"
                 options={roles.map((role) => ({
                   value: role.id,
+                  disabled: !access?.grantAllPermissions && isAdminRole(role),
                   label: `${role.name} (${role.code})`,
                 }))}
               />

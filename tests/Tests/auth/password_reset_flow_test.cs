@@ -105,6 +105,37 @@ public class password_reset_flow_test(host_auth host)
     }
 
     [Fact]
+    public async Task reset_password_ends_every_session_of_that_account_only()
+    {
+        using var scope = host.Host.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var (user, other) = (await CreateUserAsync(services), await CreateUserAsync(services));
+        var context = services.GetRequiredService<AuthDbContext>();
+        foreach (var account in new[] { user, other })
+            account.PasswordHash = PasswordHasher.Hash("old-password");
+        await context.SaveChangesAsync();
+        var authService = services.GetRequiredService<IAuthService>();
+        async Task<string> SignInAsync(string username, string password) => (await authService.LoginAsync(
+            new LoginCredential { Username = username, Password = password })).ShouldSucceed().RefreshToken;
+        var (phone, laptop) = (await SignInAsync(user.Username, "old-password"), await SignInAsync(user.Username, "old-password"));
+        var unrelated = await SignInAsync(other.Username, "old-password");
+        var token = Guid.NewGuid().ToString("N");
+        await services.GetRequiredService<IPasswordResetStore>()
+            .StoreAsync(user.Id, user.Email, token, "123456", TimeSpan.FromMinutes(10));
+
+        (await authService.ResetPasswordAsync(new PasswordReset { Token = token, NewPassword = "new-password" })).ShouldSucceed();
+
+        foreach (var session in new[] { phone, laptop })
+        {
+            var refused = await authService.RefreshAsync(new TokenRefresh { RefreshToken = session });
+            Assert.Equal("inactive_refresh_token", Assert.Single(refused.Errors).Code);
+        }
+        (await authService.RefreshAsync(new TokenRefresh { RefreshToken = unrelated })).ShouldSucceed();
+        var signedInAgain = await SignInAsync(user.Username, "new-password");
+        (await authService.RefreshAsync(new TokenRefresh { RefreshToken = signedInAgain })).ShouldSucceed();
+    }
+
+    [Fact]
     public async Task reset_password_with_email_code_updates_persisted_hash()
     {
         using var scope = host.Host.Services.CreateScope();

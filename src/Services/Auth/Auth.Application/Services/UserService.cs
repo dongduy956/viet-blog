@@ -366,6 +366,11 @@ public class UserService(
         UserCreation request,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(request.Password) || request.Password.Length < 6)
+            return ServiceResult<CreatedUser>.Failure(
+                ServiceError.Validation("Password must contain at least 6 characters", "password", "weak_password"));
+        if (MissingSignInName(request.Email, request.Username) is { } missing)
+            return ServiceResult<CreatedUser>.Failure(missing);
         if (await uow.Users.IsEmailTakenAsync(request.Email, cancellationToken))
             return ServiceResult<CreatedUser>.Failure(
                 ServiceError.Conflict("Email already taken", "email_taken", "email"));
@@ -406,13 +411,19 @@ public class UserService(
             ToCreatedUser(user, avatarUpload?.Url));
     }
 
+    /// <summary>An account without an e-mail or a username can be opened with an empty sign-in form.</summary>
+    internal static ServiceError? MissingSignInName(string email, string username) =>
+        string.IsNullOrWhiteSpace(email) ? ServiceError.Validation("Email is required", "email")
+        : string.IsNullOrWhiteSpace(username) ? ServiceError.Validation("Username is required", "username")
+        : null;
+
     public Task<ServiceResult<UpdatedUser>> UpdateAsync(
         UserUpdate request,
         CancellationToken cancellationToken = default) =>
         UpdateUserAsync(
             request.Id,
-            string.IsNullOrEmpty(request.Email) ? null : request.Email,
-            string.IsNullOrEmpty(request.Username) ? null : request.Username,
+            string.IsNullOrWhiteSpace(request.Email) ? null : request.Email,
+            string.IsNullOrWhiteSpace(request.Username) ? null : request.Username,
             string.IsNullOrEmpty(request.DisplayName) ? null : request.DisplayName,
             string.IsNullOrEmpty(request.Bio) ? null : request.Bio,
             request.AvatarFileContent.Length == 0 ? null : request.AvatarFileContent.ToByteArray(),
@@ -702,7 +713,11 @@ public class UserService(
         var found = matches.ToDictionary(user => user.Username, StringComparer.OrdinalIgnoreCase);
         var response = new UserReferenceResult
         {
-            Result = new ResponseResult { Success = true, StatusCode = 200 }
+            Result = new ResponseResult { Success = true, StatusCode = 200 },
+            RequesterMayPublish = await uow.RolePermissions.HasFullAccessAsync(request.RequestedBy, cancellationToken) ||
+                PermissionChecker.HasPermission(
+                    $"posts:{(await uow.RolePermissions.GetPermissionMaskByUserIdAsync(
+                        request.RequestedBy, cancellationToken)).GetValueOrDefault("posts")}", "posts", 16)
         };
         response.Users.AddRange(matches.Select(user => new UserReference
         {
@@ -723,6 +738,7 @@ public class UserService(
         var existingUsers = await uow.Users.Query()
             .IgnoreQueryFilters()
             .Include(user => user.UserRoles)
+            .ThenInclude(userRole => userRole.Role)
             .Where(user => emails.Contains(user.Email) || usernames.Contains(user.Username))
             .ToListAsync(cancellationToken);
         var usersByEmail = existingUsers.ToDictionary(user => user.Email, StringComparer.Ordinal);
@@ -742,6 +758,19 @@ public class UserService(
                 .ToListAsync(cancellationToken);
         var rolesByCode = importedRoles.ToDictionary(role => role.Code, StringComparer.OrdinalIgnoreCase);
         var newUsers = new List<UserEntity>();
+
+        // The batch comes from Jobs, so the rights are those of the person who started the import.
+        var requesterHasFullAccess = await uow.RolePermissions.HasFullAccessAsync(
+            request.Context.RequestedBy, cancellationToken);
+        var requesterMayAssignRoles = requesterHasFullAccess || PermissionChecker.HasPermission(
+            $"roles:{(await uow.RolePermissions.GetPermissionMaskByUserIdAsync(
+                request.Context.RequestedBy, cancellationToken)).GetValueOrDefault("roles")}", "roles", 4);
+
+        var rolesBeyondRequester = await uow.RolePermissions.GetRolesBeyondAsync(
+            request.Context.RequestedBy,
+            importedRoles.Select(role => role.Id)
+                .Union(existingUsers.SelectMany(user => user.UserRoles).Select(userRole => userRole.RoleId)).ToArray(),
+            cancellationToken);
 
         foreach (var row in request.Rows)
         {
@@ -790,6 +819,38 @@ public class UserService(
                 continue;
             }
 
+            var addedRoles = roleCodes
+                .Select(code => rolesByCode[code])
+                .Where(role => user == null || user.UserRoles.All(userRole => userRole.RoleId != role.Id))
+                .ToArray();
+            if (addedRoles.Length > 0 && !requesterMayAssignRoles)
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, "role_assignment_forbidden", "role_codes",
+                    "Giving roles needs the permission to update roles.");
+                continue;
+            }
+            if (!requesterHasFullAccess &&
+                (addedRoles.Any(role => role.GrantAllPermissions) || user != null && HasFullAccessRole(user)))
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, AccessGuard.FullAccessRequiredCode, "role_codes",
+                    "Only a person with full access can change accounts and roles that have full access.");
+                continue;
+            }
+            if (addedRoles.FirstOrDefault(role => rolesBeyondRequester.Contains(role.Id)) is { } strongerRole)
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, AccessGuard.NotHeldCode, "role_codes",
+                    $"Role '{strongerRole.Code}' gives permissions that the person who started the import does not have.");
+                continue;
+            }
+            // A new address is enough to reset the password and sign in with all rights of the account.
+            if (user != null && user.Id != request.Context.RequestedBy && user.Email != email &&
+                user.UserRoles.Any(userRole => userRole.Role.DeletedAt == null && rolesBeyondRequester.Contains(userRole.RoleId)))
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, AccessGuard.StrongerAccountCode, "email",
+                    "Only a person who has every permission of this account can change its e-mail address.");
+                continue;
+            }
+
             var now = DateTime.UtcNow;
             if (user == null)
             {
@@ -804,7 +865,7 @@ public class UserService(
                     CreatedAt = now,
                     UpdatedAt = now
                 };
-                AddImportedRoles(user, roleCodes, rolesByCode, now);
+                AddImportedRoles(user, addedRoles, now);
                 newUsers.Add(user);
                 usersByEmail.Add(email, user);
                 usersByUsername.Add(username, user);
@@ -829,7 +890,7 @@ public class UserService(
                 user.Bio = row.Bio.Trim();
             if (row.HasIsActive)
                 user.IsActive = row.IsActive;
-            AddImportedRoles(user, roleCodes, rolesByCode, now);
+            AddImportedRoles(user, addedRoles, now);
             user.UpdatedAt = now;
             result.Updated++;
         }
@@ -840,15 +901,10 @@ public class UserService(
 
     private static void AddImportedRoles(
         UserEntity user,
-        IEnumerable<string> roleCodes,
-        IReadOnlyDictionary<string, RoleEntity> rolesByCode,
+        IEnumerable<RoleEntity> roles,
         DateTime createdAt)
     {
-        var currentRoleIds = user.UserRoles.Select(userRole => userRole.RoleId).ToHashSet();
-        foreach (var roleCode in roleCodes)
-        {
-            var role = rolesByCode[roleCode];
-            if (!currentRoleIds.Add(role.Id)) continue;
+        foreach (var role in roles)
             user.UserRoles.Add(new UserRoleEntity
             {
                 User = user,
@@ -856,8 +912,10 @@ public class UserService(
                 RoleId = role.Id,
                 CreatedAt = createdAt
             });
-        }
     }
+
+    private static bool HasFullAccessRole(UserEntity user) =>
+        user.UserRoles.Any(userRole => userRole.Role is { GrantAllPermissions: true, DeletedAt: null });
 
     private static Dictionary<string, object?> BuildCursorQuery(string? before, string? after)
     {

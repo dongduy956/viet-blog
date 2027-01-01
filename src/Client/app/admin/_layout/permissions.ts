@@ -95,6 +95,12 @@ export function hasPermission(
   return (mask & actionBit) === actionBit;
 }
 
+/** Giving a role changes the account as well, so the server asks for both update rights. */
+export function canAssignUserRoles(access: AdminAccess | null) {
+  return hasPermission(access, "users", ACTION_BITS.update) &&
+    hasPermission(access, "roles", ACTION_BITS.read | ACTION_BITS.update);
+}
+
 export function canAccessAdminPath(pathname: string, access: AdminAccess | null) {
   if (!access) return false;
 

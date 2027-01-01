@@ -1,4 +1,5 @@
 import type { ModulePermissionDto } from "@/libs/api";
+import { hasPermission, type AdminAccess } from "../_layout/permissions";
 
 export type ChangeSet = Record<string, boolean>;
 
@@ -23,6 +24,13 @@ export function savedActions(modules: ModulePermissionDto[]) {
     }
   }
   return saved;
+}
+
+/** The server refuses permissions that the person does not have. Those a role already gives may stay. */
+export function grantableKeys(modules: ModulePermissionDto[], access: AdminAccess | null) {
+  return new Set(modules.flatMap(module => (module.actions ?? [])
+    .filter(action => action.permissionMask > 0 || hasPermission(access, module.moduleCode, action.actionBitValue))
+    .map(action => actionKey(module.moduleId, action.actionCode))));
 }
 
 export function roleUpdates(modules: ModulePermissionDto[], changes: ChangeSet) {

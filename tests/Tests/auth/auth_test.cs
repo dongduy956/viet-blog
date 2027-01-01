@@ -307,8 +307,10 @@ public class auth_test(host_auth host)
         failedResult.ShouldFail("Refresh token is expired or revoked");
     }
 
-    [Fact]
-    public async Task refresh_token_deleted_user()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task refresh_is_refused_once_the_account_is_deleted_or_locked(bool deleted)
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var service = scope.ServiceProvider.GetRequiredService<IAuthService>();
@@ -317,25 +319,21 @@ public class auth_test(host_auth host)
         var email = UniqueEmail();
         var username = UniqueUsername();
         (await service.RegisterAsync(
-            CreateRegisterRequest(email, username, "Deleted UserEntity", Password))).ShouldSucceed();
+            CreateRegisterRequest(email, username, "Closed UserEntity", Password))).ShouldSucceed();
         var loginResult = (await service.LoginAsync(
             CreateLoginRequest(username, Password, IpAddress))).ShouldSucceed();
 
-        // Soft-delete the user via unit of work
         var user = await uow.Users.GetByEmailAsync(email);
         Assert.NotNull(user);
-        user.DeletedAt = DateTime.UtcNow;
+        if (deleted) user.DeletedAt = DateTime.UtcNow;
+        else user.IsActive = false;
         await uow.Users.UpdateAsync(user);
         await uow.SaveChangesAsync();
 
-        // Refresh should still work (token is valid, user being missing gets empty username)
-        var result = (await service.RefreshAsync(
-            CreateRefreshTokenRequest(loginResult.RefreshToken, IpAddress))).ShouldSucceed();
+        var error = (await service.RefreshAsync(
+            CreateRefreshTokenRequest(loginResult.RefreshToken, IpAddress))).ShouldFail("Account is disabled");
 
-        Assert.NotNull(result);
-        Assert.NotEmpty(result.AccessToken);
-        Assert.NotEmpty(result.RefreshToken);
-        Assert.True(result.ExpiresIn > 0);
+        Assert.Equal((401, "account_disabled"), (error.StatusCode, error.Code));
     }
 
     // ===================== LogoutAsync =====================

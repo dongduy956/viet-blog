@@ -14,7 +14,7 @@ Actions and their bit values
 
 Modules
 - posts: 1, 2, 4, 8, 16. categories, tags, series, media, users, roles: 1, 2, 4, 8. comments and notifications: 1, 4, 8. settings: 1, 4.
-- Publish currently has no effect. Publishing needs posts create for a new post or posts update for an existing one.
+- posts publish allows changing the status: publish, unpublish or archive. It is used together with posts create for a new post or posts update for an existing one.
 - Sending a broadcast needs notifications update. Import needs create and update of the module.
 
 Effective permissions
@@ -23,10 +23,16 @@ Effective permissions
 - New rights apply at the next sign-in, or within about 15 minutes when the session renews.
 
 System role
-- The built-in administrator role has full access. The admin pages do not allow editing or deleting it.
+- The built-in administrator role has full access. Nobody can edit or delete it or change its permissions.
+- Other roles with full access can be changed, given and taken only by a person who has full access.
+- A role that is switched off gives no rights, and that includes full access.
+
+Giving permissions
+- You can only give permissions that you have yourself. This applies to ticking permissions of a role, assigning a role to a user and switching a role on again. Cells you cannot tick are greyed out. What a role or user already has can be kept or taken away.
+- "You can only give permissions that you have yourself" means the role allows more than you may do. Ask a person with full access.
 
 Needed permissions
-- roles read to open both pages, create to add, update to edit roles and save permissions, delete to remove. The view by user also needs users read, and users update to assign.
+- roles read to open both pages, create to add, update to edit roles and save permissions, delete to remove. The view by user also needs users read, and users update together with roles update to assign.
 
 Common problems
 - A user sees `/admin/403`: no role, an inactive role, or no read permission for that page.

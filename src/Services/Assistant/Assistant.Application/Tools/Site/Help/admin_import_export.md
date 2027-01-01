@@ -25,8 +25,9 @@ Columns (* required)
 Rules
 - A row with an existing key (role code, e-mail or username, slug) updates that item; otherwise it creates one.
 - Referenced categories, tags, series and roles must already exist. Roles, tags and series are added, never removed.
-- Post status is draft, published or archived; empty means draft for a new post.
+- Post status is draft, published or archived; empty means draft for a new post and no change for an existing one. Rows that publish a post or change its status also need posts publish.
 - Deleted items cannot be restored by import. System roles are refused.
+- Rows that give a user new roles also need roles update and every permission of those roles. Accounts and roles with full access are changed only when a person with full access starts the import. A row that changes a user's e-mail address needs every permission of that user.
 - A cell in an XLSX file can hold 32,767 characters; use CSV for longer articles.
 
 Results

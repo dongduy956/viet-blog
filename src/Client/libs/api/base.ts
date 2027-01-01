@@ -56,7 +56,7 @@ const redirectToLogin = () => {
         const isAdminRoute = window.location.pathname.startsWith("/admin");
         const loginPath = isAdminRoute ? "/admin/login" : "/login";
         const returnUrl = `${window.location.pathname}${window.location.search}`;
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Runs outside React, and the reload drops private data still held in memory.
+        // Runs outside React, and the reload drops private data still held in memory.
         window.location.href = `${loginPath}?returnUrl=${encodeURIComponent(returnUrl)}`;
     }, 100);
 };

@@ -99,11 +99,12 @@ type MatrixProps = {
   fullAccess: boolean;
   permissions: ChangeSet;
   changes: ChangeSet;
+  grantable: Set<string>;
   onChange: (keys: string[], grant: boolean) => void;
 };
 
 export default function PermissionMatrix({
-  modules, roleNames, userMode, editable, fullAccess, permissions, changes, onChange,
+  modules, roleNames, userMode, editable, fullAccess, permissions, changes, grantable, onChange,
 }: MatrixProps) {
   const { locale, dict } = useLanguage();
   const vi = locale === "vi";
@@ -121,14 +122,14 @@ export default function PermissionMatrix({
   const keysFor = (m: ModulePermissionDto) => (m.actions ?? []).map(a => actionKey(m.moduleId, a.actionCode));
   const visible = filtered.flatMap(keysFor);
   const granted = (key: string) => fullAccess || Boolean(permissions[key]);
-  const all = visible.length > 0 && visible.every(granted);
+  const canSelect = (key: string) => grantable.has(key) && !granted(key);
   const toggleGroup = (keys: string[], label: string) => {
     const count = keys.filter(granted).length;
     return (
       <Checkbox
-        checked={keys.length > 0 && count === keys.length}
+        checked={count > 0 && !keys.some(canSelect)}
         indeterminate={count > 0 && count < keys.length}
-        disabled={!keys.length} aria-label={label}
+        disabled={!count && !keys.some(canSelect)} aria-label={label}
         onChange={event => onChange(keys, event.target.checked)}
       />
     );
@@ -170,7 +171,7 @@ export default function PermissionMatrix({
           )}
           {editable && (
             <div className="flex flex-wrap gap-x-4">
-              <button className={styles.textButton} type="button" disabled={all || !visible.length}
+              <button className={styles.textButton} type="button" disabled={!visible.some(canSelect)}
                 onClick={() => onChange(visible, true)}>{dict.adminPermissions.selectAll}</button>
               <button className={styles.textButton} type="button" disabled={!visible.some(granted)}
                 onClick={() => onChange(visible, false)}>{dict.adminPermissions.clearAll}</button>
@@ -256,8 +257,11 @@ export default function PermissionMatrix({
                                 <span className={styles.no} role="img" aria-label={status}><StopOutlined /></span>
                               </Tooltip>
                             ) : editable ? (
-                              <Checkbox aria-label={label + " · " + name} checked={checked}
-                                onChange={e => onChange([key], e.target.checked)} />
+                              <Tooltip title={checked || canSelect(key) ? undefined
+                                : t("Bạn không có quyền này nên không cấp được.", "You do not have this permission, so you cannot give it.")}>
+                                <Checkbox aria-label={label + " · " + name} checked={checked} disabled={!checked && !canSelect(key)}
+                                  onChange={e => onChange([key], e.target.checked)} />
+                              </Tooltip>
                             ) : (
                               <span className={checked ? styles.yes : styles.no} role="img" aria-label={status}>
                                 {checked ? <CheckOutlined /> : <MinusOutlined />}

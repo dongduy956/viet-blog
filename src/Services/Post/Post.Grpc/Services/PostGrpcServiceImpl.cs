@@ -2,6 +2,7 @@ using Contracts.Common;
 using Contracts.Protos.Post;
 using Contracts.Results;
 using Post.Application.Interfaces;
+using Post.Application.Services;
 using Grpc.Core;
 
 namespace Post.Grpc.Services;
@@ -15,6 +16,11 @@ public class PostGrpcServiceImpl(
     IPublicContentService publicContentService,
     ICurrentUser currentUser) : PostGrpcService.PostGrpcServiceBase
 {
+    private bool MayPublish => currentUser.HasPermission("posts:16");
+
+    private static PostDetail PublishPermissionRequired() =>
+        ServiceResult<PostDetail>.Failure(PostService.PublishPermissionRequired).ToGrpcResponse(response => response);
+
     public override async Task<PostDetail> GetPost(
         PostLookup request,
         ServerCallContext context)
@@ -51,6 +57,11 @@ public class PostGrpcServiceImpl(
         PostCreation request,
         ServerCallContext context)
     {
+        if (!MayPublish && await postService.ChangesStatusAsync(request.Status, cancellationToken: context.CancellationToken))
+            return PublishPermissionRequired();
+
+        // Whoever is signed in is the author, whatever the request says.
+        request.AuthorId = currentUser.UserId;
         var result = await postService.CreateAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }
@@ -59,6 +70,9 @@ public class PostGrpcServiceImpl(
         PostUpdate request,
         ServerCallContext context)
     {
+        if (!MayPublish && await postService.ChangesStatusAsync(request.Status, request.Id, context.CancellationToken))
+            return PublishPermissionRequired();
+
         var result = await postService.UpdateAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }

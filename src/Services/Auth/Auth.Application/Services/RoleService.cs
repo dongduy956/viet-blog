@@ -13,6 +13,9 @@ namespace Auth.Application.Services;
 
 public class RoleService(IAuthUnitOfWork uow, IRoleSearchService roleSearchService) : IRoleService
 {
+    internal static ServiceError SystemRoleReadOnly { get; } =
+        ServiceError.Forbidden("Built-in roles cannot be changed", "system_role_read_only");
+
     public async Task<ServiceResult<RoleDetail>> GetByIdAsync(
         RoleLookup request,
         CancellationToken cancellationToken = default)
@@ -29,6 +32,10 @@ public class RoleService(IAuthUnitOfWork uow, IRoleSearchService roleSearchServi
         RoleCreation request,
         CancellationToken cancellationToken = default)
     {
+        if (string.IsNullOrWhiteSpace(request.Code))
+            return ServiceResult<RoleDetail>.Failure(ServiceError.Validation("Role code is required", "code"));
+        if (string.IsNullOrWhiteSpace(request.Name))
+            return ServiceResult<RoleDetail>.Failure(ServiceError.Validation("Role name is required", "name"));
         if (await uow.Roles.IsCodeTakenAsync(request.Code, cancellationToken))
             return ServiceResult<RoleDetail>.Failure(
                 ServiceError.Conflict("Role code already taken", "role_code_taken", "code"));
@@ -61,6 +68,8 @@ public class RoleService(IAuthUnitOfWork uow, IRoleSearchService roleSearchServi
                             .FirstOrDefaultAsync(cancellationToken);
         if (role == null)
             return ServiceResult<RoleDetail>.Failure(ServiceError.NotFound("Role not found", "role_not_found"));
+        if (role.IsSystem)
+            return ServiceResult<RoleDetail>.Failure(SystemRoleReadOnly);
 
         var code = string.IsNullOrWhiteSpace(request.Code) ? null : request.Code;
         var name = string.IsNullOrWhiteSpace(request.Name) ? null : request.Name;
@@ -97,6 +106,8 @@ public class RoleService(IAuthUnitOfWork uow, IRoleSearchService roleSearchServi
                             .FirstOrDefaultAsync(cancellationToken);
         if (role == null)
             return ServiceResult<DeleteRoleResult>.Failure(ServiceError.NotFound("Role not found", "role_not_found"));
+        if (role.IsSystem)
+            return ServiceResult<DeleteRoleResult>.Failure(SystemRoleReadOnly);
         role.DeletedAt = DateTime.UtcNow;
         role.UpdatedAt = DateTime.UtcNow;
         await uow.Roles.UpdateAsync(role, cancellationToken);
@@ -111,6 +122,8 @@ public class RoleService(IAuthUnitOfWork uow, IRoleSearchService roleSearchServi
         var roles = await uow.Roles.Query()
             .Where(r => request.Ids.Contains(r.Id) && r.DeletedAt == null)
             .ToListAsync(cancellationToken);
+        if (roles.Any(role => role.IsSystem))
+            return ServiceResult<BatchDeletionResult>.Failure(SystemRoleReadOnly);
 
         foreach (var role in roles)
         {
@@ -186,6 +199,10 @@ public class RoleService(IAuthUnitOfWork uow, IRoleSearchService roleSearchServi
             .ToListAsync(cancellationToken);
         var rolesByCode = existingRoles.ToDictionary(role => role.Code, StringComparer.Ordinal);
         var rolesByName = existingRoles.ToDictionary(role => role.Name, StringComparer.Ordinal);
+        var requesterHasFullAccess = await uow.RolePermissions.HasFullAccessAsync(
+            request.Context.RequestedBy, cancellationToken);
+        var rolesBeyondRequester = await uow.RolePermissions.GetRolesBeyondAsync(
+            request.Context.RequestedBy, existingRoles.Select(role => role.Id).ToArray(), cancellationToken);
         var newRoles = new List<RoleEntity>();
 
         foreach (var row in request.Rows)
@@ -208,6 +225,18 @@ public class RoleService(IAuthUnitOfWork uow, IRoleSearchService roleSearchServi
             {
                 ImportBatchProtocol.AddError(result, row.RowNumber, "system_role_read_only", "code",
                     "System roles cannot be changed by import.");
+                continue;
+            }
+            if (role?.GrantAllPermissions == true && !requesterHasFullAccess)
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, AccessGuard.FullAccessRequiredCode, "code",
+                    "Only a person with full access can change a role that has full access.");
+                continue;
+            }
+            if (role is { IsActive: false } && row.HasIsActive && row.IsActive && rolesBeyondRequester.Contains(role.Id))
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, AccessGuard.NotHeldCode, "is_active",
+                    "Switching on a role needs every permission that it gives.");
                 continue;
             }
             if (rolesByName.TryGetValue(name, out var nameOwner) && !ReferenceEquals(nameOwner, role))

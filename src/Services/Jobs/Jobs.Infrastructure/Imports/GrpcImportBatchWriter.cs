@@ -158,7 +158,7 @@ public sealed class GrpcImportBatchWriter(
         IReadOnlyList<PostImportDataRow> rows,
         CancellationToken cancellationToken)
     {
-        var lookup = new UserReferenceQuery();
+        var lookup = new UserReferenceQuery { RequestedBy = context.RequestedBy };
         lookup.Usernames.AddRange(rows.Select(row => row.AuthorUsername)
             .Distinct(StringComparer.OrdinalIgnoreCase));
         var references = await auth.ResolveUsersAsync(lookup, Headers(), cancellationToken: cancellationToken);
@@ -168,7 +168,7 @@ public sealed class GrpcImportBatchWriter(
             item => item.UserId,
             StringComparer.OrdinalIgnoreCase);
         var localErrors = new List<ImportRowIssue>();
-        var request = new PostImportBatch { Context = context };
+        var request = new PostImportBatch { Context = context, MayChangeStatus = references.RequesterMayPublish };
         for (var index = 0; index < rows.Count; index++)
         {
             var row = rows[index];

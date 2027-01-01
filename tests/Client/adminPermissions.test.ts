@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   canAccessAdminPath,
+  canAssignUserRoles,
   hasPermission,
   parseAdminAccessToken,
 } from "../../src/Client/app/admin/_layout/permissions";
@@ -89,6 +90,17 @@ describe("admin permissions", () => {
     expect(canAccessAdminPath("/admin/telegram-subscriptions", access)).toBe(false);
     expect(canAccessAdminPath("/admin/broadcasts", access)).toBe(false);
     expect(canAccessAdminPath("/admin/newsletter-subscriptions/broadcast", access)).toBe(true);
+  });
+
+  test("assigning roles requires the rights the server asks for", () => {
+    const access = (...perm: string[]) =>
+      parseAdminAccessToken(createToken({ perm, exp: Math.floor(Date.now() / 1000) + 60 }));
+
+    expect(canAssignUserRoles(access("users:5", "roles:5"))).toBe(true);
+    expect(canAssignUserRoles(access("users:3", "roles:5"))).toBe(false);
+    expect(canAssignUserRoles(access("users:5", "roles:1"))).toBe(false);
+    expect(canAssignUserRoles(access("users:5", "roles:4"))).toBe(false);
+    expect(canAssignUserRoles(null)).toBe(false);
   });
 
   test("malformed tokens are rejected", () => {

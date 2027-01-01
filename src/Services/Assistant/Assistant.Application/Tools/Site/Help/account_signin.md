@@ -19,7 +19,7 @@ Forgotten password
 3. The mail contains a link and a 6-digit code. Both are valid for 10 minutes and work once. A new request cancels the earlier one. The code stops working after 5 wrong attempts.
 4. On `/reset-password`, use the link or enter the code, type a new password (at least 8 characters) twice, press "Đổi mật khẩu" (Change password).
 - There is no separate "change password" form in the profile. Use the forgotten-password steps to change it.
-- Changing the password does not sign out devices that are already signed in.
+- Changing the password signs out every device of the account, within about 15 minutes. Sign in again with the new password.
 
 Sign out
 - Open the account menu and choose "Đăng xuất" (Sign Out).

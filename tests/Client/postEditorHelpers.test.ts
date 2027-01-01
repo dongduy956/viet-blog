@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   hasPostEditorUnsavedChanges,
   slugifyTitle,
+  statusAfterSave,
 } from "../../src/Client/services/postFormHelpers";
 
 describe("post editor helpers", () => {
@@ -10,6 +11,14 @@ describe("post editor helpers", () => {
     expect(slugifyTitle("Định hướng & Kiến trúc")).toBe("dinh-huong-kien-truc");
     expect(slugifyTitle("  Bài viết   mới -- 2026  ")).toBe("bai-viet-moi-2026");
     expect(slugifyTitle("")).toBe("");
+  });
+
+  test("saving without the publish permission keeps the status of the post", () => {
+    for (const status of ["draft", "published", "archived"]) {
+      expect(statusAfterSave("keep", status)).toBe(status);
+      expect(statusAfterSave("draft", status)).toBe("draft");
+      expect(statusAfterSave("publish", status)).toBe("published");
+    }
   });
 
   test("hasPostEditorUnsavedChanges detects modifications in title, content, or taxonomy", () => {

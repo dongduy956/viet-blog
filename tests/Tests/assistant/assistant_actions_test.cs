@@ -180,6 +180,99 @@ public class assistant_actions_test(host_assistant host) : IAsyncLifetime
         Assert.Equal((403, message), (result.Result.StatusCode, result.Result.Errors[0].Message));
     }
 
+    [Theory]
+    [InlineData("full_access_required", "vi", "toàn quyền")]
+    [InlineData("full_access_required", "en", "full access")]
+    [InlineData("system_role_read_only", "vi", "vai trò hệ thống")]
+    [InlineData("system_role_read_only", "en", "built-in role")]
+    [InlineData("permission_not_held", "vi", "quyền mà chính bạn đang có")]
+    [InlineData("permission_not_held", "en", "that you have yourself")]
+    [InlineData("stronger_account", "vi", "mọi quyền của tài khoản này")]
+    [InlineData("stronger_account", "en", "every permission of this account")]
+    [InlineData("publish_permission_required", "vi", "quyền Xuất bản")]
+    [InlineData("publish_permission_required", "en", "publish permission")]
+    public async Task a_protected_account_or_role_is_explained(string code, string locale, string expected)
+    {
+        host.Backend.On("DeleteUsers", new Contracts.Protos.Auth.BatchDeletionResult { Result = Failed(403, code) });
+
+        var result = await RunAsync(new AssistantAction { Operation = "DeleteUsers", Arguments = """{"ids":[1]}""" },
+            host_assistant.CreateToken("users:8"), locale);
+
+        Assert.Equal(403, result.Result.StatusCode);
+        Assert.Contains(expected, result.Result.Errors[0].Message);
+    }
+
+    [Theory]
+    [InlineData("admin_users_create", "roles", "users:6")]
+    [InlineData("admin_users_update", "addRoles", "users:4")]
+    [InlineData("admin_users_update", "removeRoles", "users:4")]
+    public async Task giving_or_taking_roles_needs_the_permission_to_update_roles(string tool, string argument, string permission)
+    {
+        var text = await FailAsync(tool, new()
+        {
+            ["name"] = "An", ["email"] = "an@site.example", ["user"] = "Lan", [argument] = new[] { "Editor" }
+        }, permission, "roles:1");
+
+        Assert.Contains("permission on roles", text);
+    }
+
+    [Theory]
+    [InlineData("published", "posts:6", false)]
+    [InlineData("draft", "posts:6", true)]
+    [InlineData("published", "posts:22", true)]
+    public async Task publishing_a_new_post_needs_the_publish_permission(string status, string permission, bool offered)
+    {
+        await using var client = await host.ConnectAsync(host_assistant.CreateToken(permission));
+
+        var result = await client.CallToolAsync("admin_posts_create", new Dictionary<string, object?>
+        {
+            ["title"] = "Docker", ["content"] = "Nội dung", ["status"] = status
+        });
+
+        Assert.Equal(offered, !(result.IsError ?? false));
+    }
+
+    [Theory]
+    [InlineData("published", "draft", "posts:7", false)]
+    [InlineData("draft", "published", "posts:7", false)]
+    [InlineData("published", "published", "posts:7", true)]
+    [InlineData("keep", "published", "posts:7", true)]
+    [InlineData("published", "draft", "posts:23", true)]
+    public async Task changing_the_status_of_a_post_needs_the_publish_permission(
+        string status, string current, string permission, bool offered)
+    {
+        var post = new PostDto { Id = 7, Title = "Docker", Slug = "docker", Status = current };
+        host.Backend.On("ListPosts", new PostCatalog { Posts = { post } });
+        host.Backend.On("GetPost", new PostDetail { Post = post });
+        await using var client = await host.ConnectAsync(host_assistant.CreateToken(permission));
+
+        var result = await client.CallToolAsync("admin_posts_update", new Dictionary<string, object?>
+        {
+            ["posts"] = new[] { "docker" }, ["status"] = status, ["featured"] = true
+        });
+
+        Assert.Equal(offered, !(result.IsError ?? false));
+    }
+
+    [Fact]
+    public async Task a_role_is_only_offered_permissions_that_the_person_has()
+    {
+        host.Backend.On("GetRoles", new RoleCatalog { Roles = { new RoleProfileMessage { Id = 12, Name = "Biên tập viên", Code = "EDITOR" } } });
+        host.Backend.On("GetModulePermissions", new ModulePermissions
+        {
+            Modules = { Module(1, "posts", ("read", 1), ("update", 4), ("delete", 0)), Module(2, "tags", ("delete", 0)) }
+        });
+
+        var text = await FailAsync("admin_roles_update", new()
+        {
+            ["role"] = "EDITOR", ["grant"] = new[] { "posts:update", "posts:delete", "tags:delete" }
+        }, "roles:15", "tags:8");
+
+        Assert.Contains("posts:delete", text);
+        Assert.DoesNotContain("posts:update", text);
+        Assert.DoesNotContain("tags:delete", text);
+    }
+
     [Fact]
     public async Task guests_cannot_run_an_action()
     {
@@ -361,7 +454,6 @@ public class assistant_actions_test(host_assistant host) : IAsyncLifetime
         Assert.Contains("posts:read", await FailAsync("admin_roles_update", new() { ["role"] = "EDITOR", ["grant"] = new[] { "posts:fly" } }, "roles:15"));
     }
 
-    // The role service itself would allow it.
     [Fact]
     public async Task built_in_roles_are_protected_before_and_after_confirming()
     {
@@ -671,7 +763,8 @@ public class assistant_actions_test(host_assistant host) : IAsyncLifetime
     private static ModulePermissionMessage Module(long id, string code, params (string Code, long Mask)[] actions) => new()
     {
         ModuleId = id, ModuleCode = code, ModuleName = code,
-        Actions = { actions.Select(action => new ActionPermissionMessage { ActionCode = action.Code, ActionName = action.Code, PermissionMask = action.Mask }) }
+        Actions = { actions.Select(action => new ActionPermissionMessage { ActionCode = action.Code, ActionName = action.Code, PermissionMask = action.Mask,
+            ActionBitValue = action.Code switch { "read" => 1, "create" => 2, "update" => 4, "delete" => 8, _ => 16 } }) }
     };
 
     private static ResponseResult Failed(int statusCode, string code) => new()

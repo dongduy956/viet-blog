@@ -30,6 +30,10 @@ public class AuthService(
                 ServiceError.Unauthorized("Invalid credentials", "invalid_credentials"));
 
         var identifier = request.Username.Trim();
+        if (identifier.Length == 0 || (mode == "password" && request.Password.Length == 0))
+            return ServiceResult<AuthToken>.Failure(
+                ServiceError.Unauthorized("Invalid credentials", "invalid_credentials"));
+
         var user = mode == "otp"
             ? await uow.Users.GetByEmailAsync(identifier, cancellationToken)
             : await uow.Users.GetByUsernameAsync(identifier, cancellationToken);
@@ -54,10 +58,7 @@ public class AuthService(
         user.LastLoginAt = DateTime.UtcNow;
 
         var permissions = await uow.RolePermissions.GetPermissionMaskByUserIdAsync(user.Id, cancellationToken);
-        var hasGrantAll = await uow.Roles.Query()
-            .Where(r => r.DeletedAt == null)
-            .SelectMany(r => r.UserRoles)
-            .AnyAsync(ur => ur.UserId == user.Id && ur.Role.GrantAllPermissions, cancellationToken);
+        var hasGrantAll = await uow.RolePermissions.HasFullAccessAsync(user.Id, cancellationToken);
         var roleNames = await GetRoleNamesAsync(user.Id, cancellationToken);
         var accessToken = jwtService.GenerateAccessToken(
             user.Id, user.Username, user.Email, permissions, hasGrantAll, user.DisplayName, roleNames);
@@ -131,6 +132,9 @@ public class AuthService(
              string.IsNullOrWhiteSpace(request.AvatarFileName)))
             return ServiceResult<RegisteredUser>.Failure(
                 ServiceError.Validation("Invalid avatar image", "avatar", "invalid_avatar"));
+
+        if (UserService.MissingSignInName(request.Email, request.Username) is { } missing)
+            return ServiceResult<RegisteredUser>.Failure(missing);
 
         if (await uow.Users.IsEmailTakenAsync(request.Email, cancellationToken))
             return ServiceResult<RegisteredUser>.Failure(
@@ -242,6 +246,8 @@ public class AuthService(
                 ServiceError.Unauthorized("Reset token or code is invalid or expired", "invalid_reset_token"));
         user.PasswordHash = PasswordHasher.Hash(request.NewPassword);
         user.UpdatedAt = DateTime.UtcNow;
+        // Whoever knew the old password may still be signed in.
+        await uow.RefreshTokens.RevokeAllAsync(user.Id, cancellationToken);
         await uow.SaveChangesAsync(cancellationToken);
         return ServiceResult<PasswordResetChallenge>.Success(new PasswordResetChallenge { Success = true });
     }
@@ -259,6 +265,12 @@ public class AuthService(
         if (!storedToken.IsActive)
             return ServiceResult<AuthToken>.Failure(
                 ServiceError.Unauthorized("Refresh token is expired or revoked", "inactive_refresh_token"));
+
+        // A session ends with the account; otherwise it could be renewed forever.
+        var user = await uow.Users.GetByIdAsync(storedToken.UserId, cancellationToken);
+        if (user is null || !user.IsActive || user.DeletedAt != null)
+            return ServiceResult<AuthToken>.Failure(
+                ServiceError.Unauthorized("Account is disabled", "account_disabled"));
 
         // Revoke old token
         var newRefreshTokenStr = TokenGenerator.GenerateRefreshToken();
@@ -278,21 +290,11 @@ public class AuthService(
         await uow.RefreshTokens.AddAsync(newToken, cancellationToken);
 
         // Get user permissions for new access token
-        var permissions = await uow.RolePermissions.GetPermissionMaskByUserIdAsync(storedToken.UserId, cancellationToken);
-        var hasGrantAll = await uow.Roles.Query()
-            .Where(r => r.DeletedAt == null)
-            .SelectMany(r => r.UserRoles)
-            .AnyAsync(ur => ur.UserId == storedToken.UserId && ur.Role.GrantAllPermissions, cancellationToken);
-        var user = await uow.Users.GetByIdAsync(storedToken.UserId, cancellationToken);
-        var roleNames = await GetRoleNamesAsync(storedToken.UserId, cancellationToken);
+        var permissions = await uow.RolePermissions.GetPermissionMaskByUserIdAsync(user.Id, cancellationToken);
+        var hasGrantAll = await uow.RolePermissions.HasFullAccessAsync(user.Id, cancellationToken);
+        var roleNames = await GetRoleNamesAsync(user.Id, cancellationToken);
         var accessToken = jwtService.GenerateAccessToken(
-            storedToken.UserId,
-            user?.Username ?? "",
-            user?.Email,
-            permissions,
-            hasGrantAll,
-            user?.DisplayName,
-            roleNames);
+            user.Id, user.Username, user.Email, permissions, hasGrantAll, user.DisplayName, roleNames);
 
         await uow.SaveChangesAsync(cancellationToken);
 

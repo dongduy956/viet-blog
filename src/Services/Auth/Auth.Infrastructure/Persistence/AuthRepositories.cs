@@ -56,6 +56,14 @@ public class RefreshTokenRepository(AuthDbContext context) : Repository<RefreshT
         token.RevokedByIp = ipAddress;
         token.ReplacedByTokenHash = replacedByHash;
     }
+
+    public async Task RevokeAllAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        var now = DateTime.UtcNow;
+        var tokens = await DbSet.Where(token => token.UserId == userId && token.RevokedAt == null && token.ExpiresAt > now)
+            .ToListAsync(cancellationToken);
+        foreach (var token in tokens) token.RevokedAt = now;
+    }
 }
 
 public class SettingRepository : Repository<SettingEntity>, ISettingRepository
@@ -89,18 +97,31 @@ public class RolePermissionRepository(AuthDbContext context) : Repository<RolePe
             .ToDictionaryAsync(rp => rp.ModuleId, rp => rp.PermissionMask, cancellationToken);
     }
 
-
-    public async Task<Dictionary<string, long>> GetPermissionMaskByUserIdAsync(long userId, CancellationToken cancellationToken = default)
-    {
-        var hasGrantAll = await Context.Set<UserEntity>()
+    public Task<bool> HasFullAccessAsync(long userId, CancellationToken cancellationToken = default) =>
+        Context.Set<UserEntity>()
             .AsNoTracking()
             .Where(u => u.Id == userId && u.DeletedAt == null)
             .SelectMany(u => u.UserRoles)
             .Select(ur => ur.Role)
-            .Where(r => r.DeletedAt == null)
+            .Where(r => r.IsActive && r.DeletedAt == null)
             .AnyAsync(r => r.GrantAllPermissions, cancellationToken);
 
-        if (hasGrantAll)
+    public async Task<HashSet<long>> GetRolesBeyondAsync(
+        long userId, IReadOnlyCollection<long> roleIds, CancellationToken cancellationToken = default)
+    {
+        if (roleIds.Count == 0 || await HasFullAccessAsync(userId, cancellationToken)) return [];
+        var own = await GetPermissionMaskByUserIdAsync(userId, cancellationToken);
+        var given = await DbSet.AsNoTracking()
+            .Where(rp => roleIds.Contains(rp.RoleId) && rp.Module.IsActive && rp.Module.DeletedAt == null)
+            .Select(rp => new { rp.RoleId, Module = rp.Module.Code, rp.PermissionMask })
+            .ToListAsync(cancellationToken);
+        return given.Where(permission => (permission.PermissionMask & ~own.GetValueOrDefault(permission.Module)) != 0)
+            .Select(permission => permission.RoleId).ToHashSet();
+    }
+
+    public async Task<Dictionary<string, long>> GetPermissionMaskByUserIdAsync(long userId, CancellationToken cancellationToken = default)
+    {
+        if (await HasFullAccessAsync(userId, cancellationToken))
         {
             var actionEntries = await Context.Set<ModuleActionEntity>()
                 .AsNoTracking()
@@ -123,7 +144,7 @@ public class RolePermissionRepository(AuthDbContext context) : Repository<RolePe
             .Select(ur => ur.Role)
             .Where(r => r.IsActive && r.DeletedAt == null)
             .SelectMany(r => r.RolePermissions)
-            .Where(rp => rp.Module.DeletedAt == null)
+            .Where(rp => rp.Module.IsActive && rp.Module.DeletedAt == null)
             .Select(rp => new { Module = rp.Module.Code, rp.PermissionMask })
             .ToListAsync(cancellationToken);
 

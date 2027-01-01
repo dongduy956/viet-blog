@@ -12,6 +12,11 @@ public interface IPostService
     Task<ServiceResult<PostDetail>> GetPublicAsync(
         PostLookup request,
         CancellationToken cancellationToken = default);
+    /// <summary>Whether saving the post with this status would change its status. A new post counts as a draft.</summary>
+    Task<bool> ChangesStatusAsync(
+        string status,
+        long? postId = null,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<PostDetail>> CreateAsync(
         PostCreation request,
         CancellationToken cancellationToken = default);

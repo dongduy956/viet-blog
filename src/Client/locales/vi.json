@@ -1047,6 +1047,8 @@
     "colStatus": "Trạng thái",
     "colCreatedAt": "Ngày tạo",
     "selfAccountBadge": "Tài khoản hiện tại",
+    "createdWithoutRoles": "Đã tạo tài khoản nhưng chưa gán được vai trò:",
+    "fullAccessRequired": "Chỉ người có toàn quyền mới thay đổi được tài khoản quản trị viên.",
     "cannotDeleteSelf": "Không thể tự xóa tài khoản đang đăng nhập.",
     "deleteConfirmTitle": "Xóa người dùng này?",
     "deleteConfirmDesc": "Tài khoản và quyền truy cập của người dùng sẽ bị thu hồi.",

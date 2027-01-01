@@ -111,6 +111,19 @@ public sealed class ActionRunner(IServiceProvider services, ToolContext context,
         { Code: "username_taken" } => ToolText.Pick("Tên đăng nhập này đã được dùng rồi.", "This username is already in use.", culture),
         { Code: "cannot_delete_current_user" } =>
             ToolText.Pick("Không thể xóa tài khoản đang đăng nhập.", "You cannot delete the account you are signed in with.", culture),
+        { Code: "full_access_required" } => ToolText.Pick(
+            "Chỉ người có toàn quyền mới thay đổi được tài khoản hoặc vai trò có toàn quyền.",
+            "Only a person with full access can change accounts or roles that have full access.", culture),
+        { Code: "system_role_read_only" } =>
+            ToolText.Pick("Đây là vai trò hệ thống nên không sửa hay xóa được.", "This is a built-in role and cannot be changed or deleted.", culture),
+        { Code: "permission_not_held" } => ToolText.Pick(
+            "Bạn chỉ cấp được những quyền mà chính bạn đang có.", "You can only give permissions that you have yourself.", culture),
+        { Code: "stronger_account" } => ToolText.Pick(
+            "Chỉ người có mọi quyền của tài khoản này mới đổi được email của nó.",
+            "Only a person who has every permission of this account can change its e-mail address.", culture),
+        { Code: "publish_permission_required" } => ToolText.Pick(
+            "Bạn cần quyền Xuất bản bài viết để đăng, gỡ hoặc lưu trữ bài.",
+            "You need the publish permission on posts to publish, unpublish or archive a post.", culture),
         { Code: "broadcast_not_finished" } =>
             ToolText.Pick("Chỉ xóa được tin đã gửi xong hoặc gửi lỗi.", "Only completed or failed broadcasts can be deleted.", culture),
         { StatusCode: 401 } => ToolText.Pick("Bạn cần đăng nhập lại.", "You need to sign in again.", culture),

@@ -58,7 +58,9 @@ import {
   resolveSeriesDisplayLabel,
   resolveTagDisplayLabel,
   slugifyTitle,
+  statusAfterSave,
   type PostFormValues,
+  type PostSaveAction,
 } from "@/services/postFormHelpers";
 
 import { ArticleContent, PostPreview } from "./PostPreview";
@@ -101,6 +103,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
       ? hasPermission(access, "posts", ACTION_BITS.create)
       : hasPermission(access, "posts", ACTION_BITS.update);
   const isReadOnly = !canEdit;
+  const canPublish = hasPermission(access, "posts", ACTION_BITS.publish);
 
   const {
     data: postData,
@@ -127,9 +130,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
   );
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(mode === "edit");
   const [mobileTab, setMobileTab] = useState<"content" | "properties">("content");
-  const [submittingMode, setSubmittingMode] = useState<"draft" | "publish" | null>(
-    null,
-  );
+  const [submittingMode, setSubmittingMode] = useState<PostSaveAction | null>(null);
   const hydratedKeyRef = useRef<string | null>(null);
 
   const isEditReady = mode === "create" || Boolean(post);
@@ -240,15 +241,14 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
   }, [hasUnsavedChanges, modal, dict, router]);
 
   const handleSave = useCallback(
-    async (action: "draft" | "publish") => {
+    async (action: PostSaveAction) => {
       if (isReadOnly || submittingMode) return;
       setSubmittingMode(action);
       try {
-        const targetStatus = action === "draft" ? "draft" : "published";
         const validated = await form.validateFields();
         const payloadValues: PostFormValues = {
           ...validated,
-          status: targetStatus,
+          status: statusAfterSave(action, initialSnapshot.status),
         };
 
         if (mode === "edit" && postId) {
@@ -317,6 +317,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
     [
       isReadOnly,
       submittingMode,
+      initialSnapshot.status,
       form,
       mode,
       postId,
@@ -437,23 +438,37 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
               <Button icon={<EyeOutlined />} aria-label={vi ? "Xem trước" : "Preview"} onClick={() => setPreviewOpen(true)}>
                 <span className={styles.previewLabel}>{vi ? "Xem trước" : "Preview"}</span>
               </Button>
-              <Button
-                icon={isCurrentPublished ? <RollbackOutlined /> : <SaveOutlined />}
-                disabled={locked}
-                loading={submittingMode === "draft"}
-                onClick={saveDraft}
-              >
-                {isCurrentPublished ? (vi ? "Về nháp" : "Unpublish") : t.saveDraft}
-              </Button>
-              <Button
-                type="primary"
-                icon={isCurrentPublished ? <SaveOutlined /> : <SendOutlined />}
-                disabled={locked}
-                loading={submittingMode === "publish"}
-                onClick={() => void handleSave("publish")}
-              >
-                {isCurrentPublished ? t.saveChanges : t.publishNow}
-              </Button>
+              {canPublish && (
+                <Button
+                  icon={isCurrentPublished ? <RollbackOutlined /> : <SaveOutlined />}
+                  disabled={locked}
+                  loading={submittingMode === "draft"}
+                  onClick={saveDraft}
+                >
+                  {isCurrentPublished ? (vi ? "Về nháp" : "Unpublish") : t.saveDraft}
+                </Button>
+              )}
+              {canPublish ? (
+                <Button
+                  type="primary"
+                  icon={isCurrentPublished ? <SaveOutlined /> : <SendOutlined />}
+                  disabled={locked}
+                  loading={submittingMode === "publish"}
+                  onClick={() => void handleSave("publish")}
+                >
+                  {isCurrentPublished ? t.saveChanges : t.publishNow}
+                </Button>
+              ) : (
+                <Button
+                  type="primary"
+                  icon={<SaveOutlined />}
+                  disabled={locked}
+                  loading={submittingMode === "keep"}
+                  onClick={() => void handleSave("keep")}
+                >
+                  {initialSnapshot.status === "draft" ? t.saveDraft : t.saveChanges}
+                </Button>
+              )}
             </>
           )}
         </div>

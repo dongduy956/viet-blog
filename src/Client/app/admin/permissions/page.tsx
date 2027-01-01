@@ -14,11 +14,11 @@ import type { ListRolesResponse, ListUsersResponse, RoleProfileMessage, UserProf
 import { useModulePermissions, useUpsertRolePermissions, useUpsertUserRoles, useUserPermissions } from "@/services/permissionService";
 import { ROLES_PATH } from "@/services/roleService";
 import { USERS_PATH } from "@/services/userService";
-import { ACTION_BITS, hasPermission } from "../_layout/permissions";
+import { ACTION_BITS, canAssignUserRoles, hasPermission } from "../_layout/permissions";
 import { SecurityNav } from "../_layout/SecurityNav";
 import { useCurrentAdminAccess } from "../_layout/useAdminAccess";
-import { isAdminRole, userHasAdminRole } from "./adminRole";
-import { actionKey, assignedRoles, changedValues, roleUpdates, savedActions, searchText, type ChangeSet } from "./permissionDraft";
+import { canChangeAccount, isAdminRole, userHasAdminRole } from "./adminRole";
+import { actionKey, assignedRoles, changedValues, grantableKeys, roleUpdates, savedActions, searchText, type ChangeSet } from "./permissionDraft";
 import PermissionMatrix, { actionTitle, moduleTitle } from "./PermissionMatrix";
 import styles from "./permissions.module.css";
 
@@ -47,7 +47,7 @@ export default function PermissionsPage() {
   const [review, setReview] = useState(false);
   const [saving, setSaving] = useState(false);
   const userMode = scope === "user";
-  const canEdit = canUpdate && (!userMode || hasPermission(access, "users", ACTION_BITS.update));
+  const canEdit = userMode ? canAssignUserRoles(access) : canUpdate;
 
   const userFeed = useCursorFeed<ListUsersResponse, UserProfileMessage>(
     USERS_PATH, { limit: 100 }, "users", userMode && canReadUsers, true,
@@ -59,8 +59,8 @@ export default function PermissionsPage() {
   const roles = roleFeed.data?.roles ?? [];
   const directory = userMode ? userFeed : roleFeed;
   const entries: Entry[] = userMode ? users.map(u => ({
-    id: u.id, name: u.displayName || u.username, detail: "@" + u.username, active: u.isActive,
-  })) : roles.map(r => ({ id: r.id, name: r.name, detail: r.code, active: r.isActive }));
+    id: u.id, name: u.displayName || u.username || "#" + u.id, detail: "@" + u.username, active: u.isActive,
+  })) : roles.map(r => ({ id: r.id, name: r.name || "#" + r.id, detail: r.code ?? "", active: r.isActive }));
   const query = searchText(search);
   const matches = query ? entries.filter(entry => searchText(entry.name + " " + entry.detail).includes(query)) : entries;
   const id = selected[scope] ?? entries[0]?.id;
@@ -76,6 +76,7 @@ export default function PermissionsPage() {
   const { trigger: updateRole } = useUpsertRolePermissions();
   const modules = report.data?.modules ?? [];
   const actions = savedActions(modules);
+  const grantable = grantableKeys(modules, access);
   const permissions = userMode ? actions : { ...actions, ...changes };
   const assigned = user?.roles ?? [];
   assigned.forEach(item => roleNames.set(item.id, item.name));
@@ -83,19 +84,21 @@ export default function PermissionsPage() {
   const draftIds = assignedRoles(savedIds, changes);
   const roleOptions = roles.map(item => ({
     value: item.id,
+    disabled: !access?.grantAllPermissions && isAdminRole(item),
     label: item.name + (isAdminRole(item) ? " · " + dict.adminRoles.grantAllBadge :
       !item.isActive ? " · " + dict.adminUsers.statusInactive : ""),
   }));
   for (const assignedRole of assigned) {
     if (!roles.some(item => item.id === assignedRole.id)) {
-      roleOptions.push({ value: assignedRole.id, label: assignedRole.name });
+      roleOptions.push({ value: assignedRole.id, disabled: false, label: assignedRole.name });
     }
   }
 
   const total = Object.keys(actions).length;
   const granted = fullAccess ? total : Object.keys(actions).filter(key => permissions[key]).length;
   const dirty = Object.keys(changes).length > 0;
-  const editable = canEdit && !saving && (userMode || !fullAccess) && Boolean(current) &&
+  const accountLocked = userMode && !canChangeAccount(access, user, roles);
+  const editable = canEdit && !saving && !accountLocked && (userMode || !fullAccess) && Boolean(current) &&
     !directory.error && !roleFeed.error && !report.error && !roleFeed.isLoading && !!report.data;
   const errors = directory.error || roleFeed.error || report.error;
   const pending = directory.isLoading || roleFeed.isLoading || report.isLoading;
@@ -292,6 +295,7 @@ export default function PermissionsPage() {
               {fullAccess && <p className={styles.note}>{userMode
                 ? t("Người dùng đang có toàn quyền hệ thống.", "This user currently has full system access.")
                 : t("Vai trò quản trị có toàn quyền hệ thống. Không thể chỉnh từng quyền riêng lẻ.", "Administrators have full access. Individual permissions cannot be edited.")}</p>}
+              {canEdit && accountLocked && <p className={styles.note}>{dict.adminUsers.fullAccessRequired}</p>}
               {userMode && dirty && <p className={styles.note}>{t("Bảng bên dưới hiển thị quyền đã lưu. Quyền mới sẽ cập nhật sau khi lưu vai trò.", "The table shows saved access. Save role changes to update it.")}</p>}
             </section>
           )}
@@ -299,8 +303,9 @@ export default function PermissionsPage() {
             : current && report.data ? (
               <PermissionMatrix key={scope} modules={modules} roleNames={roleNames}
                 userMode={userMode} fullAccess={fullAccess} editable={!userMode && editable}
-                permissions={permissions} changes={changes}
-                onChange={(keys, grant) => edit(changedValues(changes, actions, keys, grant))} />
+                permissions={permissions} changes={changes} grantable={grantable}
+                onChange={(keys, grant) => edit(changedValues(
+                  changes, actions, grant ? keys.filter(key => grantable.has(key)) : keys, grant))} />
             ) : !errors && <div className={styles.panel}><AdminEmptyState icon={<UserOutlined />} title={prompt} /></div>}
         </div>
       </div>

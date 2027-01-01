@@ -96,12 +96,14 @@ public class PermissionService(IAuthUnitOfWork uow) : IPermissionService
         RolePermissionUpsert request,
         CancellationToken cancellationToken = default)
     {
-        var roleExists = await uow.Roles.Query().AsNoTracking().AnyAsync(
-            role => role.Id == request.RoleId && role.DeletedAt == null,
+        var role = await uow.Roles.Query().AsNoTracking().FirstOrDefaultAsync(
+            item => item.Id == request.RoleId && item.DeletedAt == null,
             cancellationToken);
-        if (!roleExists)
+        if (role == null)
             return ServiceResult<UpsertRolePermissionsResult>.Failure(
                 ServiceError.NotFound("Role not found", "role_not_found"));
+        if (role.IsSystem)
+            return ServiceResult<UpsertRolePermissionsResult>.Failure(RoleService.SystemRoleReadOnly);
 
         var actionsByModule = await uow.ModuleActions.GetActiveGroupedByModuleAsync(cancellationToken);
         var existingRolePermissions = await uow.RolePermissions.Query()
@@ -114,14 +116,7 @@ public class PermissionService(IAuthUnitOfWork uow) : IPermissionService
             if (!actionsByModule.TryGetValue(moduleInput.ModuleId, out var availableActions))
                 continue;
 
-            var actionBitMap = availableActions.ToDictionary(action => action.ActionCode, action => action.ActionBitValue);
-            long newMask = 0;
-            foreach (var actionInput in moduleInput.Actions)
-            {
-                if (actionBitMap.TryGetValue(actionInput.ActionCode, out var bitValue) && actionInput.IsGranted)
-                    newMask |= bitValue;
-            }
-
+            var newMask = MaskOf(moduleInput, availableActions);
             var existing = existingRolePermissions.FirstOrDefault(item => item.ModuleId == moduleInput.ModuleId);
             if (newMask > 0)
             {
@@ -154,6 +149,13 @@ public class PermissionService(IAuthUnitOfWork uow) : IPermissionService
 
         return ServiceResult<UpsertRolePermissionsResult>.Success(
             new UpsertRolePermissionsResult { Success = anyChange });
+    }
+
+    internal static long MaskOf(ModulePermissionInputMessage input, IEnumerable<ModuleActionInfo> available)
+    {
+        var bits = available.ToDictionary(action => action.ActionCode, action => action.ActionBitValue);
+        return input.Actions.Where(action => action.IsGranted)
+            .Aggregate(0L, (mask, action) => mask | bits.GetValueOrDefault(action.ActionCode));
     }
 
     private static ModulePermissionMessage ToMessage(

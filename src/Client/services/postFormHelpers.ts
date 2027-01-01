@@ -161,6 +161,13 @@ export function hasPostEditorUnsavedChanges(
   return false;
 }
 
+export type PostSaveAction = "draft" | "publish" | "keep";
+
+/** People without the publish permission save with "keep", because the server refuses a new status. */
+export function statusAfterSave(action: PostSaveAction, current?: string) {
+  return action === "keep" ? current : action === "draft" ? "draft" : "published";
+}
+
 export function mapPostToFormValues(post: PostDto) {
   return {
     id: post.id,

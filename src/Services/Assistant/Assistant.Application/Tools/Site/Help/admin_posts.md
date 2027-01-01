@@ -8,14 +8,14 @@ Create: press "Viết bài mới" (New Post) or open `/admin/posts/new` (posts c
 - Title (required, up to 255 characters), short summary, Markdown content (required; tables, Mermaid and KaTeX work).
 - "Đường dẫn bài viết" (slug): filled from the title until you edit it, up to 280 characters, must be unique. "Đường dẫn slug này đã tồn tại." means it is used, possibly by a deleted post.
 - One category, several series and tags, and "Bài viết nổi bật" (Featured). The home page shows up to 3 featured posts.
-- "Xem trước" (Preview), "Lưu nháp" (Save draft), "Xuất bản" (Publish). There is no autosave.
+- "Xem trước" (Preview), "Lưu nháp" (Save draft), "Xuất bản" (Publish; needs posts publish). There is no autosave.
 
 Edit and status (posts update)
 - "Lưu thay đổi" (Save changes) updates a published post.
 - "Về nháp" (Unpublish) hides it from readers and clears the publish date.
 - Status "archived" can be set only by import. There is no archive button, and the list shows archived posts as drafts.
 - There is no scheduled publishing: save a draft and publish it by hand.
-- Publishing needs only posts create (new) or update (existing). The separate "Xuất bản" permission has no effect.
+- Publishing, "Về nháp" (Unpublish) and every other change of status also need posts publish. Without it a new post is saved as a draft, and editing a post keeps its status: a published post stays online with the new text.
 
 Not available in the editor
 - Cover image, SEO title, description or keywords, changing the author (possible by import), and older versions of a post.

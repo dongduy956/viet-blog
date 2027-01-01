@@ -327,7 +327,7 @@ INSERT INTO user_roles (user_id, role_id)
 SELECT id, CASE id WHEN 710001 THEN 710001 WHEN 710002 THEN 710003 ELSE 710002 END FROM users WHERE id BETWEEN 710001 AND 710034
 ON CONFLICT DO NOTHING;
 INSERT INTO role_permissions (role_id, module_id, permission_mask)
-SELECT 710002, id, CASE WHEN code IN ('posts', 'categories', 'tags', 'series', 'media', 'comments') THEN 15 ELSE 1 END FROM modules
+SELECT 710002, id, CASE WHEN code = 'posts' THEN 31 WHEN code IN ('categories', 'tags', 'series', 'media', 'comments') THEN 15 ELSE 1 END FROM modules
 ON CONFLICT DO NOTHING;
 INSERT INTO user_follows (follower_id, following_id, created_at)
 SELECT 710002, 710000 + ordinal, now() - (ordinal || ' days')::interval FROM generate_series(3, 18) ordinal

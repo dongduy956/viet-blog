@@ -1,4 +1,5 @@
 using Auth.Application.Interfaces;
+using Auth.Application.Services;
 using Contracts.Common;
 using Contracts.Protos.Auth;
 using Contracts.Results;
@@ -8,7 +9,8 @@ namespace Auth.Grpc.Services;
 
 public class UserGrpcServiceImpl(
     IUserService userService,
-    ICurrentUser currentUser)
+    ICurrentUser currentUser,
+    AccessGuard guard)
     : UserGrpcService.UserGrpcServiceBase
 {
     public override async Task<UserDetail> GetUser(
@@ -120,6 +122,8 @@ public class UserGrpcServiceImpl(
         UserCreation request,
         ServerCallContext context)
     {
+        // The avatar belongs to whoever is signed in, whatever the request says.
+        request.ActorId = currentUser.UserId;
         var result = await userService.CreateAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }
@@ -128,6 +132,12 @@ public class UserGrpcServiceImpl(
         UserUpdate request,
         ServerCallContext context)
     {
+        if (!await guard.MayChangeUsersAsync([request.Id], context.CancellationToken))
+            return ServiceResult<UpdatedUser>.Failure(AccessGuard.FullAccessRequired).ToGrpcResponse(response => response);
+        if (!await guard.MayChangeEmailAsync(request.Id, request.Email, context.CancellationToken))
+            return ServiceResult<UpdatedUser>.Failure(AccessGuard.StrongerAccount).ToGrpcResponse(response => response);
+
+        request.ActorId = currentUser.UserId;
         var result = await userService.UpdateAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }
@@ -136,6 +146,9 @@ public class UserGrpcServiceImpl(
         UserLookup request,
         ServerCallContext context)
     {
+        if (!await guard.MayChangeUsersAsync([request.Id], context.CancellationToken))
+            return ServiceResult<DeleteUserResult>.Failure(AccessGuard.FullAccessRequired).ToGrpcResponse(response => response);
+
         var result = await userService.DeleteAsync(
             request,
             currentUser.UserId,
@@ -155,6 +168,9 @@ public class UserGrpcServiceImpl(
         BatchDeletion request,
         ServerCallContext context)
     {
+        if (!await guard.MayChangeUsersAsync(request.Ids, context.CancellationToken))
+            return ServiceResult<BatchDeletionResult>.Failure(AccessGuard.FullAccessRequired).ToGrpcResponse(response => response);
+
         var result = await userService.DeleteManyAsync(
             request,
             currentUser.UserId,
@@ -166,6 +182,15 @@ public class UserGrpcServiceImpl(
         UserRoleUpsert request,
         ServerCallContext context)
     {
+        // The route asks for update rights on users; handing out rights needs update rights on roles as well.
+        if (!currentUser.HasPermission("roles:4"))
+            return ServiceResult<UpdatedUser>.Failure(ServiceError.Forbidden()).ToGrpcResponse(response => response);
+        if (!await guard.MayChangeUsersAsync([request.UserId], context.CancellationToken) ||
+            !await guard.MayChangeRolesAsync(request.RoleIds, context.CancellationToken))
+            return ServiceResult<UpdatedUser>.Failure(AccessGuard.FullAccessRequired).ToGrpcResponse(response => response);
+        if (!await guard.MayGiveRolesAsync(request.UserId, request.RoleIds, context.CancellationToken))
+            return ServiceResult<UpdatedUser>.Failure(AccessGuard.NotHeld).ToGrpcResponse(response => response);
+
         var result = await userService.UpsertRolesAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }

@@ -1047,6 +1047,8 @@
     "colStatus": "Status",
     "colCreatedAt": "Created",
     "selfAccountBadge": "Current account",
+    "createdWithoutRoles": "The account was created, but its roles could not be assigned:",
+    "fullAccessRequired": "Only a person with full access can change an administrator account.",
     "cannotDeleteSelf": "You cannot delete the currently signed-in account.",
     "deleteConfirmTitle": "Delete this user?",
     "deleteConfirmDesc": "The user account and its access permissions will be removed.",
