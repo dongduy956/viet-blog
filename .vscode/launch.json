@@ -91,12 +91,25 @@
                 "ASPNETCORE_ENVIRONMENT": "Development"
             },
             "envFile": "${workspaceFolder}/.env"
+        },
+        {
+            "name": "Assistant",
+            "type": "coreclr",
+            "request": "launch",
+            "preLaunchTask": "build-all",
+            "program": "${workspaceFolder}/src/Services/Assistant/Assistant.Grpc/bin/Debug/net10.0/Assistant.Grpc.dll",
+            "args": [],
+            "cwd": "${workspaceFolder}/src/Services/Assistant/Assistant.Grpc",
+            "env": {
+                "ASPNETCORE_ENVIRONMENT": "Development"
+            },
+            "envFile": "${workspaceFolder}/.env"
         }
     ],
     "compounds": [
         {
             "name": "All Services",
-            "configurations": ["Gateway", "Auth", "Jobs", "Post", "Media", "Notification", "Reporting"],
+            "configurations": ["Gateway", "Auth", "Jobs", "Post", "Media", "Notification", "Reporting", "Assistant"],
             "preLaunchTask": "build-all"
         }
     ]

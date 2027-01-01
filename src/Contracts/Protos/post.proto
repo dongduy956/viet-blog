@@ -33,6 +33,7 @@ service PostGrpcService {
     rpc ListReadingHistory (UserPostParams) returns (PostCatalog);
     rpc GetContentOverview (ContentOverviewQuery) returns (ContentOverviewSummary);
     rpc GetReaderDashboard (ReaderDashboardQuery) returns (ReaderDashboardSummary);
+    rpc ListMostViewedPosts (MostViewedPostsQuery) returns (MostViewedPosts);
     rpc RecordReadingProgress (ReadingProgressUpdate) returns (PostActionResult);
 }
 
@@ -184,6 +185,27 @@ message PostDto {
     int64 save_count = 20;
     int32 reading_progress = 21;
     string author_name = 22;
+}
+
+message MostViewedPostsQuery {
+    // 24h, 7d or 30d, counted back from now.
+    string period = 1;
+    int32 limit = 2;
+}
+
+message RankedPost {
+    int64 id = 1;
+    string title = 2;
+    string slug = 3;
+    string category_name = 4;
+    string published_at = 5;
+    // Views inside the requested period, not the all-time total.
+    int64 view_count = 6;
+}
+
+message MostViewedPosts {
+    common.ResponseResult result = 2047;
+    repeated RankedPost posts = 1;
 }
 
 message ContentOverviewQuery {

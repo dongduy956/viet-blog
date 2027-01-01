@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -36,6 +36,22 @@ namespace Post.Infrastructure.Migrations
                         column: x => x.parent_id,
                         principalTable: "categories",
                         principalColumn: "id");
+                });
+
+            migrationBuilder.CreateTable(
+                name: "import_batch_receipts",
+                columns: table => new
+                {
+                    job_id = table.Column<long>(type: "bigint", nullable: false),
+                    batch_index = table.Column<int>(type: "integer", nullable: false),
+                    resource_type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    request_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    result_json = table.Column<string>(type: "jsonb", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_import_batch_receipts", x => new { x.job_id, x.batch_index, x.resource_type });
                 });
 
             migrationBuilder.CreateTable(
@@ -242,22 +258,6 @@ namespace Post.Infrastructure.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
-            migrationBuilder.CreateTable(
-                name: "import_batch_receipts",
-                columns: table => new
-                {
-                    job_id = table.Column<long>(type: "bigint", nullable: false),
-                    batch_index = table.Column<int>(type: "integer", nullable: false),
-                    resource_type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    request_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    result_json = table.Column<string>(type: "jsonb", nullable: false),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_import_batch_receipts", x => new { x.job_id, x.batch_index, x.resource_type });
-                });
-
             migrationBuilder.CreateIndex(
                 name: "idx_categories_parent_sort_not_deleted",
                 table: "categories",
@@ -323,6 +323,12 @@ namespace Post.Infrastructure.Migrations
                 columns: new[] { "viewer_id", "viewed_at", "post_id" },
                 descending: new[] { false, true, true },
                 filter: "viewer_id IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "idx_post_views_viewed_at",
+                table: "post_views",
+                column: "viewed_at",
+                descending: new bool[0]);
 
             migrationBuilder.CreateIndex(
                 name: "IX_post_views_post_id",
@@ -411,10 +417,10 @@ namespace Post.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "import_batch_receipts");
+                name: "comments");
 
             migrationBuilder.DropTable(
-                name: "comments");
+                name: "import_batch_receipts");
 
             migrationBuilder.DropTable(
                 name: "post_series");

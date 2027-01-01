@@ -211,6 +211,9 @@ public class PostDbContext : DbContext
                 .IsDescending(false, true, true)
                 .HasFilter("viewer_id IS NOT NULL")
                 .HasDatabaseName("idx_post_views_user_history");
+            entity.HasIndex(e => e.ViewedAt)
+                .IsDescending()
+                .HasDatabaseName("idx_post_views_viewed_at");
         });
 
         modelBuilder.Entity<ImportBatchReceiptEntity>(entity =>

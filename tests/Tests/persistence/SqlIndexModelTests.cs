@@ -47,7 +47,7 @@ public sealed class SqlIndexModelTests
             "idx_comments_public_post", "idx_comments_admin_cursor", "idx_comments_status_cursor",
             "idx_comments_parent_public", "idx_series_admin_cursor",
             "idx_post_series_series_sort", "idx_post_series_post_series",
-            "idx_saved_posts_user_cursor", "idx_post_views_user_history");
+            "idx_saved_posts_user_cursor", "idx_post_views_user_history", "idx_post_views_viewed_at");
         AssertIndex(model.FindEntityType(typeof(Post.Domain.Entities.PostEntity))!,
             "idx_posts_public_cursor", ["PublishedAt", "Id"],
             "status = 'published' AND deleted_at IS NULL", [true, true]);

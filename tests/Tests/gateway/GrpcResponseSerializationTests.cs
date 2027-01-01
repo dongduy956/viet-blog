@@ -107,6 +107,14 @@ public class GrpcResponseSerializationTests
     {
         foreach (var field in message.Descriptor.Fields.InFieldNumberOrder())
         {
+            if (field.IsMap)
+            {
+                ((IDictionary)field.Accessor.GetValue(message)).Add(
+                    SampleValue(field.MessageType.FindFieldByNumber(1)),
+                    SampleValue(field.MessageType.FindFieldByNumber(2)));
+                continue;
+            }
+
             var value = SampleValue(field);
             if (field.IsRepeated)
                 ((IList)field.Accessor.GetValue(message)).Add(value);
@@ -152,7 +160,14 @@ public class GrpcResponseSerializationTests
             }
 
             var value = json.GetProperty(field.JsonName);
-            if (field.IsRepeated)
+            if (field.IsMap)
+            {
+                // JSON object keys are always strings, so only the value keeps its type.
+                var entry = Assert.Single(value.EnumerateObject());
+                Assert.Equal(SampleValue(field.MessageType.FindFieldByNumber(1)).ToString(), entry.Name);
+                AssertValueType(entry.Value, field.MessageType.FindFieldByNumber(2));
+            }
+            else if (field.IsRepeated)
             {
                 Assert.Equal(JsonValueKind.Array, value.ValueKind);
                 Assert.Single(value.EnumerateArray());

@@ -58,6 +58,12 @@
 
     <PackageReference Update="Swashbuckle.AspNetCore" Version="9.0.6" />
 
+    <!-- AI assistant -->
+    <PackageReference Update="Google.GenAI" Version="2.7.0" />
+    <PackageReference Update="Microsoft.Extensions.AI" Version="11.1.0" />
+    <PackageReference Update="Microsoft.Extensions.AI.OpenAI" Version="11.1.0" />
+    <PackageReference Update="ModelContextProtocol.AspNetCore" Version="2.5.0" />
+
     <!-- Observability -->
     <PackageReference Update="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.19.1" />
     <PackageReference Update="OpenTelemetry.Extensions.Hosting" Version="1.19.1" />

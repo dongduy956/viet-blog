@@ -13,6 +13,9 @@ flowchart LR
     G -->|gRPC| N[Notification]
     G -->|gRPC| J[Jobs]
     G -->|gRPC| R[Reporting]
+    G -->|gRPC| S[Assistant]
+    S -->|Tool đọc dữ liệu| P
+    S -->|HTTPS| AI[Nhà cung cấp AI]
     UI -->|Upload import và WebSocket| J
     UI -->|HTTP /uploads| M
     J -->|Stream nguồn hoặc ghi batch| A
@@ -24,7 +27,7 @@ flowchart LR
     K --> E[Elasticsearch qua sink]
 ```
 
-Các service có database PostgreSQL riêng. Service sở hữu dữ liệu chịu trách nhiệm cập nhật nghiệp vụ. Với dữ liệu cần tra cứu, Elasticsearch và các bảng `report_*` là các bản chiếu được cập nhật bất đồng bộ. Xem [luồng dữ liệu](data-flows.md) khi thay đổi một trường đi qua các bản chiếu.
+Các service có database PostgreSQL riêng, trừ Assistant không lưu dữ liệu. Service sở hữu dữ liệu chịu trách nhiệm cập nhật nghiệp vụ. Với dữ liệu cần tra cứu, Elasticsearch và các bảng `report_*` là các bản chiếu được cập nhật bất đồng bộ. Xem [luồng dữ liệu](data-flows.md) khi thay đổi một trường đi qua các bản chiếu.
 
 ## Chủ sở hữu nghiệp vụ
 
@@ -41,6 +44,7 @@ Xem [hướng dẫn báo cáo](reports.md) để chọn màn hình theo vai trò
 | Đăng ký newsletter, liên kết Telegram, webhook/polling, gửi email/Telegram | [Notification](../src/Services/Notification) | `NotificationGrpcServiceImpl`, `NewsletterApplicationService`, `TelegramApplicationService`, `TelegramUpdateProcessor` và `Notification.Infrastructure/Messaging`. Client dùng `notificationService.ts` và các trang quản lý subscription. |
 | Xuất/nhập CSV, XLSX, lịch sử job, broadcast, progress và tải kết quả | [Jobs](../src/Services/Jobs) | `JobGrpcServiceImpl`, `Jobs.Grpc/Services` cho HTTP/WebSocket, `JobService`, `ImportJobService`, `Jobs.Application/Workers` và `Jobs.Infrastructure/Persistence/JobQueue.cs`. Client có `exportJobs.ts`, `importJobs.ts`, `broadcastService.ts`, các tracker và trang broadcast. |
 | Dashboard tổng hợp admin về content, identity, media, notification, broadcast | [Reporting](../src/Services/Reporting) | `ReportingGrpcServiceImpl` → dashboard service trong `Reporting.Application/Services` → `ReportingDbContext` và repository. Dữ liệu từ `Reporting.Infrastructure/Projections`. Client dùng `dashboardService.ts` và `app/admin/page.tsx`. Dashboard cá nhân của độc giả đi qua `PostGrpcServiceImpl.GetReaderDashboard`. |
+| Trợ lý AI: trả lời câu hỏi bằng tool đọc dữ liệu của các service khác | [Assistant](../src/Services/Assistant) | `AssistantGrpcServiceImpl` → `AssistantChatService` → MCP server `/mcp` → `Assistant.Application/Tools`. Client dùng `assistantService.ts`, `libs/assistantChat.ts` và `components/public/assistant`. Để thêm tool, xem [hướng dẫn](feature-workflows.md#thêm-tool-cho-trợ-lý-ai). |
 
 ## Vai trò các tầng
 

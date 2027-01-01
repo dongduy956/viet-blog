@@ -3,7 +3,7 @@
 Pipeline behavior:
 
 - A merge request targeting the default branch, or a push/merge commit on that branch, runs backend and frontend unit tests.
-- A Git tag builds seven production images, pushes them to the GitLab Container Registry, and deploys that tag to the production VPS.
+- A Git tag builds nine production images, pushes them to the GitLab Container Registry, and deploys that tag to the production VPS.
 - Production deployments are serialized with the GitLab `production` resource group.
 
 ## GitLab CI/CD variables
@@ -45,6 +45,44 @@ Set `IMPORT_ALLOWED_ORIGIN` to the public HTTPS site origin. Compose defaults `B
 Check a test broadcast at `/admin/broadcasts/{id}/tracking` with the notifications read permission. Check an email image load, a link redirect preserving the original query, a submitted rating and a direct Telegram reply. Provider acceptance does not confirm inbox delivery. Client privacy settings and automated requests affect measured opens and clicks.
 
 Notification stores destinations, Telegram identifiers and feedback separately from Jobs. Removing Jobs history removes the in-app report entry but keeps the redirect targets and tracking records. Apply the site's retention policy to these tables. Deleting a delivery also deletes its interactions and invalidates its tracked links.
+
+## AI assistant
+
+The chat is off in production until you enable it. While it is off or has no key, `GET /api/assistant/status` reports `available: false` and the site shows no chat button.
+
+1. Read the [Gemini API terms](https://ai.google.dev/gemini-api/terms) for the tier you use. On the free tier Google may use questions and answers to improve its products, and human reviewers may read them. The chat tells visitors that questions go to an AI provider and asks them not to enter personal information.
+2. Set `AI_API_KEY` and `ASSISTANT_ENABLED=true` in the VPS `.env`, then deploy a tag. To apply it to the release that is already running, use the values of that release:
+
+   ```sh
+   APP_IMAGE_PREFIX=<registry image prefix> APP_VERSION=<deployed tag> \
+     docker compose -f docker-compose.yml -f docker-compose.production.yml up -d --no-build assistant-service
+   ```
+
+3. Ask a question on the public site and check that the answer links to a post.
+
+To use another provider, set `AI_PROVIDER=openai-compatible`, `AI_MODEL` and `AI_BASE_URL`. The model must support tool calling.
+
+Limits are 10 questions per minute per IP address and 200 questions per UTC day for the whole site. The daily count is kept in memory and restarts with the service. Change it with `ASSISTANT_DAILY_QUESTION_LIMIT` to match the quota of your AI account.
+
+The Gateway sees the reverse proxy or the Next.js container as the client address, so by default all visitors share the per-minute limit. To count visitors separately, set `GATEWAY_TRUSTED_PROXY_NETWORK` to the subnet of the Compose network, which `docker network inspect app_default` prints. This applies to every rate limit of the Gateway. Set it only when all of these are true, otherwise a visitor can forge the address and bypass the limits:
+
+- The reverse proxy overwrites `X-Forwarded-For` with the visitor's address and does not append to it.
+- Visitors can reach neither the Next.js port nor the Gateway port directly. Keep `CLIENT_BIND_ADDRESS=127.0.0.1`.
+- If the proxy is behind a CDN, it restores the visitor's address from the CDN first.
+
+Keep port 5009 of the assistant service internal.
+
+Time-range rankings read `post_views` through the `idx_post_views_viewed_at` index. New databases get it from `_init_db.sh`. A deployment does not run Post migrations, so check an existing database yourself:
+
+```sh
+docker compose exec -T postgres psql -U postgres -d post -c "SELECT indexdef FROM pg_indexes WHERE indexname = 'idx_post_views_viewed_at'"
+```
+
+If this prints nothing, create the index. Rankings are correct without it, only slower:
+
+```sql
+CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_post_views_viewed_at ON post_views (viewed_at);
+```
 
 ## Release
 

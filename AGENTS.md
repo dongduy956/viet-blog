@@ -1,6 +1,6 @@
 # Làm việc trong repo VietBlog
 
-VietBlog gồm Client Next.js, Gateway HTTP và sáu service .NET/gRPC `Auth`, `Post`, `Media`, `Notification`, `Jobs`, `Reporting`. [Bản đồ dự án](docs/project-map.md) chỉ service sở hữu từng nghiệp vụ, điểm vào trong code và test đi kèm.
+VietBlog gồm Client Next.js, Gateway HTTP và bảy service .NET/gRPC `Auth`, `Post`, `Media`, `Notification`, `Jobs`, `Reporting`, `Assistant`. [Bản đồ dự án](docs/project-map.md) chỉ service sở hữu từng nghiệp vụ, điểm vào trong code và test đi kèm.
 
 ## Từ yêu cầu đến thay đổi
 
@@ -13,4 +13,5 @@ VietBlog gồm Client Next.js, Gateway HTTP và sáu service .NET/gRPC `Auth`, `
 
 - **API, UI, quyền hoặc tích hợp liên service.** Đọc [luồng triển khai tính năng](docs/feature-workflows.md) để lần theo Gateway, gRPC, Client, Jobs và các endpoint trực tiếp.
 - **Schema DB, search, CDC, Kafka hoặc dashboard.** Đọc [luồng dữ liệu](docs/data-flows.md) để xác định migrations, bootstrap, producer, index và projection cần đổi.
+- **Tool cho trợ lý AI.** Đọc [cách thêm tool](docs/feature-workflows.md#thêm-tool-cho-trợ-lý-ai) để chọn RPC, viết mô tả và khai báo quyền.
 - **Local, kiểm thử hoặc triển khai.** Đọc [hướng dẫn phát triển](docs/development.md) để chọn chế độ chạy, đối chiếu CI và tìm tài liệu vận hành.

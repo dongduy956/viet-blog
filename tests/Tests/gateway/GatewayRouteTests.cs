@@ -23,7 +23,7 @@ public class GatewayRouteTests
     public async Task Curl_equivalent_request_matches_route_and_protobuf_contract(GatewayRouteConfig configuredRoute)
     {
         var expectedService = ExpectedService(configuredRoute);
-        var requestType = GetRequestType(expectedService, configuredRoute.GrpcMethod!, configuredRoute.StreamFile);
+        var requestType = GetRequestType(expectedService, configuredRoute.GrpcMethod!, configuredRoute.StreamFile || configuredRoute.StreamJson);
         var context = CreateHttpContext(configuredRoute, requestType);
         var matchedRoute = (GatewayRouteConfig?)MatchRouteMethod.Invoke(null, [LoadRoutes(), context.Request.Method, context.Request.Path.Value!]);
 
@@ -75,8 +75,8 @@ public class GatewayRouteTests
             Assert.True(serviceMap.Contains(expectedService), $"No gRPC client is registered for '{expectedService}'.");
             var serviceInfo = serviceMap[expectedService]!;
             var clientType = (Type)serviceInfo.GetType().GetProperty("ClientType")!.GetValue(serviceInfo)!;
-            var requestType = GetRequestType(expectedService, route.GrpcMethod!, route.StreamFile);
-            var methodName = route.StreamFile ? Normalize(route.GrpcMethod!) : $"{Normalize(route.GrpcMethod!)}Async";
+            var requestType = GetRequestType(expectedService, route.GrpcMethod!, route.StreamFile || route.StreamJson);
+            var methodName = route.StreamFile || route.StreamJson ? Normalize(route.GrpcMethod!) : $"{Normalize(route.GrpcMethod!)}Async";
             Assert.NotNull(clientType.GetMethod(methodName, [requestType, typeof(Grpc.Core.CallOptions)]));
         }
     }
@@ -473,6 +473,7 @@ public class GatewayRouteTests
             "notification" => "Contracts.Protos.Notification",
             "job" => "Contracts.Protos.Jobs",
             "reporting" => "Contracts.Protos.Reporting",
+            "assistant" => "Contracts.Protos.Assistant",
             _ => throw new InvalidOperationException($"Unexpected service {serviceName}")
         };
         var clientName = char.ToUpperInvariant(serviceName[0]) + serviceName[1..];

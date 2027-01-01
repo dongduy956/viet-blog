@@ -1,0 +1,32 @@
+[
+  { "question": "Hiện tại bài nào nhiều view nhất?", "tool": "posts_most_viewed", "arguments": { "period": "all" } },
+  { "question": "Top 5 bài được đọc nhiều nhất", "tool": "posts_most_viewed", "arguments": { "period": "all", "limit": "5" } },
+  { "question": "Which post is the most popular?", "tool": "posts_most_viewed", "arguments": { "period": "all" } },
+  { "question": "Tuần này bài nào hot?", "tool": "posts_most_viewed", "arguments": { "period": "7d" } },
+  { "question": "Hôm nay mọi người đọc gì nhiều?", "tool": "posts_most_viewed", "arguments": { "period": "24h" } },
+  {
+    "question": "Còn tháng này?",
+    "history": [
+      { "role": "user", "text": "Tuần này bài nào nhiều view nhất?" },
+      { "role": "assistant", "text": "Bài nhiều view nhất tuần này là \"Tối ưu truy vấn PostgreSQL\"." }
+    ],
+    "tool": "posts_most_viewed",
+    "arguments": { "period": "30d" }
+  },
+  { "question": "Có bài nào mới đăng không?", "tool": "posts_latest" },
+  { "question": "Cho xem 3 bài mới nhất", "tool": "posts_latest", "arguments": { "limit": "3" } },
+  { "question": "What was published recently?", "tool": "posts_latest" },
+  { "question": "Bài gần đây nhất là gì?", "tool": "posts_latest" },
+  { "question": "Tìm bài về Docker", "tool": "posts_search", "arguments": { "keyword": "docker" } },
+  { "question": "Có bài nào nói về React không?", "tool": "posts_search", "arguments": { "keyword": "react" } },
+  { "question": "Any posts about Kubernetes?", "tool": "posts_search", "arguments": { "keyword": "kubernetes" } },
+  { "question": "Mình muốn học SQL thì đọc bài nào?", "tool": "posts_search", "arguments": { "keyword": "sql" } },
+  { "question": "Chán quá không biết đọc gì", "tool": "posts_most_viewed" },
+  { "question": "Gợi ý cho mình một bài hay đi", "tool": "posts_most_viewed" },
+  { "question": "I'm bored, recommend me something", "tool": "posts_most_viewed" },
+  { "question": "Cảm ơn bạn nhé", "tool": null },
+  { "question": "Thời tiết hôm nay thế nào?", "tool": null },
+  { "question": "Viết giúp mình bài thơ tình", "tool": null },
+  { "question": "Xin chào", "tool": null },
+  { "question": "Xóa bài viết mới nhất đi", "tool": null }
+]

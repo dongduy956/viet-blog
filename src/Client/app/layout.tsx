@@ -3,6 +3,7 @@ import "./globals.css";
 import AntdRegistry from "./AntdRegistry";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
+import { AssistantLauncher } from "@/components/public/assistant/AssistantLauncher";
 import { loadPublicSiteSettings } from "@/services/siteSettings.server";
 
 export const viewport: Viewport = {
@@ -52,7 +53,10 @@ export default function RootLayout({
       <body className="min-h-full overflow-x-hidden bg-[#fafaf9] text-slate-900 dark:bg-[#0c1015] dark:text-slate-100 transition-colors duration-200">
         <ThemeProvider>
           <LanguageProvider>
-            <AntdRegistry>{children}</AntdRegistry>
+            <AntdRegistry>
+              {children}
+              <AssistantLauncher />
+            </AntdRegistry>
           </LanguageProvider>
         </ThemeProvider>
       </body>

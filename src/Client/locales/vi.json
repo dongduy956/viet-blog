@@ -1151,5 +1151,24 @@
     "error404Desc": "Đường dẫn bạn truy cập không tồn tại hoặc đã được di chuyển.",
     "backToDashboard": "Về trang Tổng quan",
     "goHome": "Về trang chủ"
+  },
+  "assistant": {
+    "title": "Trợ lý AI VietBlog",
+    "open": "Mở trợ lý AI",
+    "close": "Đóng trợ lý AI",
+    "greeting": "Chào bạn! Hôm nay bạn muốn đọc gì, để mình tìm giúp nhé.",
+    "suggestPopular": "Bài nào đang nhiều view nhất?",
+    "suggestWeek": "Tuần này bài nào hot?",
+    "suggestLatest": "Có bài nào mới đăng?",
+    "inputLabel": "Câu hỏi của bạn",
+    "placeholder": "Hỏi mình về bài viết...",
+    "send": "Gửi",
+    "thinking": "Để mình xem nhé…",
+    "readPost": "Đọc bài",
+    "retry": "Thử lại",
+    "errorRate": "Bạn hỏi nhanh quá, mình chưa theo kịp. Chờ một phút rồi thử lại nhé.",
+    "errorQuota": "Mình tạm hết lượt trả lời rồi. Bạn quay lại sau nhé.",
+    "errorUnavailable": "Mình đang gặp chút trục trặc. Bạn thử lại sau nhé.",
+    "privacy": "AI có thể trả lời sai. Câu hỏi được gửi tới nhà cung cấp AI, đừng nhập thông tin cá nhân."
   }
 }

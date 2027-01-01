@@ -23,6 +23,13 @@ services:
         image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/reporting:${APP_VERSION:?Set APP_VERSION}"
         restart: unless-stopped
 
+    assistant-service:
+        image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/assistant:${APP_VERSION:?Set APP_VERSION}"
+        restart: unless-stopped
+        environment:
+            # Off until the operator accepts the AI provider terms described in DEPLOYMENT.md.
+            Assistant__Enabled: "${ASSISTANT_ENABLED:-false}"
+
     gateway:
         image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/gateway:${APP_VERSION:?Set APP_VERSION}"
         restart: unless-stopped

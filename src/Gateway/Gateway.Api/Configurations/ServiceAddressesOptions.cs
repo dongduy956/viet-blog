@@ -9,4 +9,5 @@ public class ServiceAddressesOptions
     public string Notification { get; set; } = string.Empty;
     public string Jobs { get; set; } = "http://localhost:5005";
     public string Reporting { get; set; } = "http://localhost:5007";
+    public string Assistant { get; set; } = "http://localhost:5008";
 }

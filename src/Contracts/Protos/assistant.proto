@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+import "Protos/common.proto";
+
+package assistant;
+
+option csharp_namespace = "Contracts.Protos.Assistant";
+
+service AssistantGrpcService {
+    rpc Ask (AssistantQuestion) returns (stream AssistantAnswerPart);
+    rpc GetStatus (AssistantStatusQuery) returns (AssistantStatus);
+}
+
+message AssistantTurn {
+    // user or assistant
+    string role = 1;
+    string text = 2;
+}
+
+message AssistantQuestion {
+    string message = 1;
+    // vi or en, the language of the interface.
+    string locale = 2;
+    repeated AssistantTurn history = 3;
+}
+
+message AssistantReference {
+    string title = 1;
+    string url = 2;
+    string detail = 3;
+}
+
+// An answer is a series of text parts followed by one part with done set.
+message AssistantAnswerPart {
+    // Set on the last part when the answer failed. Text sent earlier is then incomplete.
+    common.ResponseResult result = 2047;
+    // Text to append to what was already sent.
+    string text = 1;
+    // Discard the text sent so far: it was written before a tool was called and is not the answer.
+    bool restart = 2;
+    // Sent together with done.
+    repeated AssistantReference references = 3;
+    bool done = 4;
+}
+
+message AssistantStatusQuery {
+}
+
+message AssistantStatus {
+    common.ResponseResult result = 2047;
+    bool available = 1;
+}

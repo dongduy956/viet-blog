@@ -33,6 +33,7 @@ public class GrpcDispatcher
         Register("notification", "Contracts.Protos.Notification", assembly);
         Register("job", "Contracts.Protos.Jobs", assembly);
         Register("reporting", "Contracts.Protos.Reporting", assembly);
+        Register("assistant", "Contracts.Protos.Assistant", assembly);
     }
 
     public async Task<GrpcDispatchResult> DispatchAsync(
@@ -77,6 +78,36 @@ public class GrpcDispatcher
         var client = Activator.CreateInstance(service.ClientType, channel)!;
         return (AsyncServerStreamingCall<ExportFileChunk>)method.Invoke(client,
             [request, CreateCallOptions(bearerToken, cancellationToken, timeout)])!;
+    }
+
+    /// <summary>Calls an RPC that streams messages of any type.</summary>
+    public IAsyncEnumerable<IMessage> DispatchStream(
+        GrpcChannel channel,
+        string serviceName,
+        string grpcMethod,
+        Dictionary<string, object?> args,
+        string? bearerToken = null,
+        CancellationToken cancellationToken = default,
+        TimeSpan? timeout = null)
+    {
+        var service = GetService(serviceName);
+        var methodName = NormalizeMethodName(grpcMethod);
+        var requestType = GetRequestType(service, methodName, serverStreaming: true);
+        var method = GetClientMethod(service.ClientType, methodName, requestType, serverStreaming: true);
+        var client = Activator.CreateInstance(service.ClientType, channel)!;
+        var call = method.Invoke(client,
+            [CreateRequest(requestType, args), CreateCallOptions(bearerToken, cancellationToken, timeout)])!;
+        return (IAsyncEnumerable<IMessage>)typeof(GrpcDispatcher)
+            .GetMethod(nameof(ReadMessagesAsync), BindingFlags.NonPublic | BindingFlags.Static)!
+            .MakeGenericMethod(method.ReturnType.GetGenericArguments()[0])
+            .Invoke(null, [call])!;
+    }
+
+    private static async IAsyncEnumerable<IMessage> ReadMessagesAsync<T>(AsyncServerStreamingCall<T> call) where T : IMessage
+    {
+        using (call)
+            while (await call.ResponseStream.MoveNext(CancellationToken.None))
+                yield return call.ResponseStream.Current;
     }
 
     private ServiceInfo GetService(string serviceName) =>

@@ -6,6 +6,12 @@ public class GatewaySecurityOptions
 
     public CorsOptions Cors { get; set; } = new();
     public RateLimitOptions RateLimit { get; set; } = new();
+
+    /// <summary>
+    /// CIDR ranges of the proxies in front of the Gateway. While empty, X-Forwarded-For is ignored and
+    /// everyone behind the same proxy shares one rate limit.
+    /// </summary>
+    public string[] TrustedProxyNetworks { get; set; } = [];
 }
 
 public class CorsOptions

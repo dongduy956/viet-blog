@@ -406,6 +406,34 @@ services:
             schema-registry:
                 condition: service_started
 
+    assistant-service:
+        build:
+            context: .
+            dockerfile: src/Services/Assistant/Assistant.Grpc/Dockerfile
+        environment:
+            - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
+            - ServiceAddresses__Post=http://post-service:5002
+            - Assistant__Enabled=${ASSISTANT_ENABLED:-true}
+            - Assistant__DailyQuestionLimit=${ASSISTANT_DAILY_QUESTION_LIMIT:-200}
+            - Assistant__McpEndpoint=http://localhost:5009/mcp
+            - Ai__Provider=${AI_PROVIDER:-gemini}
+            - Ai__Model=${AI_MODEL:-gemini-3.8-flash}
+            - "Ai__ApiKey=${AI_API_KEY:-}"
+            - "Ai__BaseUrl=${AI_BASE_URL:-}"
+            - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5008
+            - Kestrel__Endpoints__Http__Url=http://0.0.0.0:5009
+            - OTEL_SERVICE_NAME=assistant
+            - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+            - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+            - OTEL_METRIC_EXPORT_INTERVAL=10000
+            - OTEL_BSP_SCHEDULE_DELAY=5000
+            - OTEL_BLRP_SCHEDULE_DELAY=5000
+            - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
+            - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        depends_on:
+            post-service:
+                condition: service_started
+
     gateway:
         build:
             context: .
@@ -421,6 +449,8 @@ services:
             - ServiceAddresses__Notification=http://notification-service:5004
             - ServiceAddresses__Jobs=http://jobs-service:5005
             - ServiceAddresses__Reporting=http://reporting-service:5007
+            - ServiceAddresses__Assistant=http://assistant-service:5008
+            - "Gateway__TrustedProxyNetworks__0=${GATEWAY_TRUSTED_PROXY_NETWORK:-}"
             - ASPNETCORE_URLS=http://+:5000
             - OTEL_SERVICE_NAME=gateway
             - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317

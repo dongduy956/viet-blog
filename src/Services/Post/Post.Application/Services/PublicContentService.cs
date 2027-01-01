@@ -206,6 +206,56 @@ public class PublicContentService(IPostUnitOfWork uow) : IPublicContentService
         return ServiceResult<ContentOverviewSummary>.Success(response);
     }
 
+    public async Task<ServiceResult<MostViewedPosts>> GetMostViewedAsync(
+        MostViewedPostsQuery request,
+        CancellationToken cancellationToken = default)
+    {
+        TimeSpan? period = request.Period switch
+        {
+            "24h" => TimeSpan.FromHours(24),
+            "7d" => TimeSpan.FromDays(7),
+            "30d" => TimeSpan.FromDays(30),
+            _ => null
+        };
+        if (period == null)
+            return ServiceResult<MostViewedPosts>.Failure(
+                ServiceError.Validation("Period must be 24h, 7d or 30d.", "period", "invalid_period"));
+
+        var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 5, 1, 100);
+        var now = DateTime.UtcNow;
+        var since = now - period.Value;
+        var viewCounts = uow.PostViews.Query().AsNoTracking()
+            .Where(view => view.ViewedAt >= since && view.ViewedAt <= now)
+            .GroupBy(view => view.PostId)
+            .Select(group => new { PostId = group.Key, Count = group.LongCount() });
+        var posts = await (
+            from post in uow.Posts.Query().AsNoTracking()
+            join views in viewCounts on post.Id equals views.PostId
+            where post.Status == "published" && post.PublishedAt != null && post.PublishedAt <= now
+            orderby views.Count descending, post.Id
+            select new
+            {
+                post.Id,
+                post.Title,
+                post.Slug,
+                CategoryName = post.Category == null ? "" : post.Category.Name,
+                post.PublishedAt,
+                views.Count
+            }).Take(limit).ToListAsync(cancellationToken);
+
+        var response = new MostViewedPosts();
+        response.Posts.AddRange(posts.Select(post => new RankedPost
+        {
+            Id = post.Id,
+            Title = post.Title,
+            Slug = post.Slug,
+            CategoryName = post.CategoryName,
+            PublishedAt = post.PublishedAt!.Value.ToString("O"),
+            ViewCount = post.Count
+        }));
+        return ServiceResult<MostViewedPosts>.Success(response);
+    }
+
     public async Task<ServiceResult<ReaderDashboardSummary>> GetDashboardAsync(
         ReaderDashboardQuery request,
         long userId,

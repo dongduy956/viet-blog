@@ -11,7 +11,7 @@ compose() {
         "$@"
 }
 
-app_services="auth-service post-service media-service notification-service jobs-service reporting-service gateway client"
+app_services="auth-service post-service media-service notification-service jobs-service reporting-service assistant-service gateway client"
 
 compose config --quiet
 compose pull ${app_services}

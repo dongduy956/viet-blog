@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <Protobuf Include="gateway/Protos/*.proto" GrpcServices="None" />
+    <None Update="assistant/tool_selection_cases.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,6 +34,8 @@
     <ProjectReference Include="..\..\src\Services\Auth\Auth.Grpc\Auth.Grpc.csproj" Aliases="AuthGrpc" />
     <ProjectReference Include="..\..\src\Services\Auth\Auth.Application\Auth.Application.csproj" />
     <ProjectReference Include="..\..\src\Services\Auth\Auth.Infrastructure\Auth.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Services\Assistant\Assistant.Grpc\Assistant.Grpc.csproj" Aliases="AssistantGrpc" />
+    <ProjectReference Include="..\..\src\Services\Assistant\Assistant.Application\Assistant.Application.csproj" />
     <ProjectReference Include="..\..\src\Services\Post\Post.Grpc\Post.Grpc.csproj" Aliases="PostGrpc" />
     <ProjectReference Include="..\..\src\Services\Post\Post.Application\Post.Application.csproj" />
     <ProjectReference Include="..\..\src\Gateway\Gateway.Api\Gateway.Api.csproj" Aliases="GatewayApi,global" />

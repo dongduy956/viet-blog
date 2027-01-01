@@ -1151,5 +1151,24 @@
     "error404Desc": "The requested page does not exist or may have been moved.",
     "backToDashboard": "Back to Dashboard",
     "goHome": "Go to Homepage"
+  },
+  "assistant": {
+    "title": "VietBlog AI assistant",
+    "open": "Open AI assistant",
+    "close": "Close AI assistant",
+    "greeting": "Hi there! Tell me what you're in the mood to read and I'll look for it.",
+    "suggestPopular": "Which post has the most views?",
+    "suggestWeek": "What's popular this week?",
+    "suggestLatest": "What was published recently?",
+    "inputLabel": "Your question",
+    "placeholder": "Ask me about posts...",
+    "send": "Send",
+    "thinking": "Let me take a look…",
+    "readPost": "Read post",
+    "retry": "Try again",
+    "errorRate": "You're a bit too fast for me. Give me a minute and try again.",
+    "errorQuota": "I've run out of answers for now. Please come back later.",
+    "errorUnavailable": "Something went wrong on my side. Please try again later.",
+    "privacy": "AI can make mistakes. Questions are sent to an AI provider, so don't enter personal information."
   }
 }

@@ -7,6 +7,7 @@ using Contracts.Configurations;
 using Contracts.Protos.Jobs;
 using Contracts.Results;
 using Gateway.Api.Configurations;
+using Google.Protobuf;
 using Grpc.Core;
 using Grpc.Net.Client;
 using Microsoft.Extensions.Options;
@@ -137,6 +138,12 @@ internal static class GatewayHandler
                 await WriteFileAsync(context, call);
                 return;
             }
+            if (route.StreamJson)
+            {
+                await WriteJsonLinesAsync(context, dispatcher.DispatchStream(channel, route.ServiceName,
+                    route.GrpcMethod ?? "", args, bearerToken, context.RequestAborted, timeout));
+                return;
+            }
             context.Response.ContentType = "application/json";
             var dispatchResult = await dispatcher.DispatchAsync(channel, route.ServiceName, route.GrpcMethod ?? "", args,
                 bearerToken, context.RequestAborted, timeout);
@@ -195,7 +202,8 @@ internal static class GatewayHandler
             ["media"] = addresses.Media,
             ["notification"] = addresses.Notification,
             ["job"] = addresses.Jobs,
-            ["reporting"] = addresses.Reporting
+            ["reporting"] = addresses.Reporting,
+            ["assistant"] = addresses.Assistant
         };
 
     private static async Task WriteFileAsync(HttpContext context, AsyncServerStreamingCall<ExportFileChunk> call)
@@ -223,6 +231,33 @@ internal static class GatewayHandler
         context.Response.Headers.CacheControl = "no-store";
         while (await call.ResponseStream.MoveNext(context.RequestAborted))
             await context.Response.Body.WriteAsync(call.ResponseStream.Current.Data.Memory, context.RequestAborted);
+    }
+
+    private static async Task WriteJsonLinesAsync(HttpContext context, IAsyncEnumerable<IMessage> messages)
+    {
+        await foreach (var message in messages)
+        {
+            var failure = message.GetResponseResult() is { Success: false } result ? result : null;
+            var errors = failure?.Errors.Select(error => error.Message);
+            var statusCode = failure == null ? StatusCodes.Status200OK : NormalizeErrorStatusCode(failure.StatusCode);
+            if (failure != null && !context.Response.HasStarted)
+            {
+                await WriteFailureAsync(context, statusCode, errors!);
+                return;
+            }
+            if (!context.Response.HasStarted)
+            {
+                context.Response.ContentType = "application/x-ndjson";
+                // no-transform keeps Next.js from compressing, and the other header keeps nginx from buffering the lines.
+                context.Response.Headers.CacheControl = "no-store, no-transform";
+                context.Response.Headers["X-Accel-Buffering"] = "no";
+            }
+            var line = failure == null
+                ? GrpcResponseJsonFormatter.Format(message)
+                : JsonSerializer.Serialize(new { hasError = true, statusCode, errors });
+            await context.Response.WriteAsync(line + "\n", context.RequestAborted);
+            await context.Response.Body.FlushAsync(context.RequestAborted);
+        }
     }
 
     private static Task WriteFailureAsync(HttpContext context, int statusCode, string message)

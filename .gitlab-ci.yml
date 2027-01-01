@@ -141,6 +141,8 @@ build-production-images:
               DOCKERFILE: "src/Services/Jobs/Jobs.Grpc/Dockerfile"
             - IMAGE_NAME: "reporting"
               DOCKERFILE: "src/Services/Reporting/Reporting.Grpc/Dockerfile"
+            - IMAGE_NAME: "assistant"
+              DOCKERFILE: "src/Services/Assistant/Assistant.Grpc/Dockerfile"
             - IMAGE_NAME: "gateway"
               DOCKERFILE: "src/Gateway/Gateway.Api/Dockerfile"
             - IMAGE_NAME: "client"

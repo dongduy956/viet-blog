@@ -236,6 +236,14 @@ public class PostGrpcServiceImpl(
         return result.ToGrpcResponse(response => response);
     }
 
+    public override async Task<MostViewedPosts> ListMostViewedPosts(
+        MostViewedPostsQuery request,
+        ServerCallContext context)
+    {
+        var result = await publicContentService.GetMostViewedAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
     public override async Task<ReaderDashboardSummary> GetReaderDashboard(
         ReaderDashboardQuery request,
         ServerCallContext context)

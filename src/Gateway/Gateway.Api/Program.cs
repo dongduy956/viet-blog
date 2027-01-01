@@ -8,6 +8,7 @@ using Gateway.Api.Configurations;
 using Gateway.Api.Middleware;
 using Gateway.Api.Services;
 using Observability;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -59,19 +60,20 @@ builder.Services.AddRateLimiter(rateLimiterOptions =>
     rateLimiterOptions.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
     rateLimiterOptions.AddPolicy("Fixed", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: GatewayRateLimitPartitioner.CreatePartitionKey(
-                httpContext,
-                httpContext.RequestServices
-                    .GetRequiredService<IOptions<List<GatewayRouteConfig>>>()
-                    .Value),
+    {
+        var routes = httpContext.RequestServices.GetRequiredService<IOptions<List<GatewayRouteConfig>>>().Value;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: GatewayRateLimitPartitioner.CreatePartitionKey(httpContext, routes),
             factory: _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = rateLimitConfig.PermitLimit,
+                PermitLimit = GatewayHandler.MatchRoute(
+                    routes, httpContext.Request.Method, httpContext.Request.Path.Value ?? "/")?.RateLimitPermits
+                    ?? rateLimitConfig.PermitLimit,
                 Window = TimeSpan.FromMinutes(rateLimitConfig.WindowMinutes),
                 QueueProcessingOrder = (QueueProcessingOrder)rateLimitConfig.QueueProcessingOrder,
                 QueueLimit = rateLimitConfig.QueueLimit,
-            }));
+            });
+    });
 
     rateLimiterOptions.OnRejected = async (context, cancellationToken) =>
     {
@@ -119,6 +121,22 @@ var app = builder.Build();
 app.MapAppObservability();
 
 // Middleware pipeline
+var trustedProxyNetworks = app.Services.GetRequiredService<IOptions<GatewaySecurityOptions>>().Value.TrustedProxyNetworks
+    .Where(network => !string.IsNullOrWhiteSpace(network)).ToArray();
+if (trustedProxyNetworks.Length > 0)
+{
+    // One hop only: the address the nearest trusted proxy appended, not whatever the browser sent.
+    var forwardedHeaders = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor,
+        ForwardLimit = 1
+    };
+    forwardedHeaders.KnownProxies.Clear();
+    forwardedHeaders.KnownIPNetworks.Clear();
+    foreach (var network in trustedProxyNetworks)
+        forwardedHeaders.KnownIPNetworks.Add(System.Net.IPNetwork.Parse(network));
+    app.UseForwardedHeaders(forwardedHeaders);
+}
 app.UseCors();
 app.UseRateLimiter();
 app.UseMiddleware<XssProtectionMiddleware>();
