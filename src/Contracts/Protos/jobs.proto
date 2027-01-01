@@ -35,6 +35,7 @@ service JobGrpcService {
     rpc DeleteBroadcasts (BroadcastBatchDeletion) returns (BroadcastBatchDeletionResult);
     rpc GetJob (JobLookup) returns (JobRecord);
     rpc ListTransferJobs (TransferJobQuery) returns (TransferJobCatalog);
+    rpc GetTransferSummary (TransferSummaryQuery) returns (TransferSummary);
     rpc DownloadJob (JobLookup) returns (stream ExportFileChunk);
 }
 
@@ -275,6 +276,29 @@ message BroadcastBatchDeletionResult {
 message JobLookup { string id = 1; }
 
 message TransferJobQuery { int32 limit = 1; }
+
+message TransferSummaryQuery { int32 problem_limit = 1; }
+
+message TransferProblem {
+    string id = 1;
+    string job_type = 2;
+    string resource_type = 3;
+    string error = 4;
+    string created_at = 5;
+}
+
+// Imports and exports of every person. Finished jobs are deleted after retention_hours, 0 means they are kept.
+message TransferSummary {
+    common.ResponseResult result = 2047;
+    int64 waiting = 1;
+    int64 running = 2;
+    int64 completed = 3;
+    int64 failed = 4;
+    // Imports that finished but refused some rows. They are also counted in completed.
+    int64 with_row_errors = 5;
+    int32 retention_hours = 6;
+    repeated TransferProblem problems = 7;
+}
 
 message TransferJobCatalog {
     common.ResponseResult result = 2047;

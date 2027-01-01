@@ -16,7 +16,8 @@ public sealed class ReportingGrpcServiceImpl(
     MediaDashboardService mediaDashboard,
     AdminNotificationDashboardService notificationDashboard,
     AdminBroadcastDashboardService broadcastDashboard,
-    MetricReportService metricReport)
+    MetricReportService metricReport,
+    SystemHealthService systemHealth)
     : ReportingGrpcService.ReportingGrpcServiceBase
 {
     public override async Task<AdminIdentityDashboard> GetAdminIdentityDashboard(
@@ -53,5 +54,11 @@ public sealed class ReportingGrpcServiceImpl(
         MetricReportQuery request,
         ServerCallContext context) =>
         (await metricReport.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<SystemHealth> GetSystemHealth(
+        SystemHealthQuery request,
+        ServerCallContext context) =>
+        (await systemHealth.GetAsync(context.CancellationToken))
         .ToGrpcResponse(response => response);
 }

@@ -390,6 +390,13 @@ services:
             - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
             - Kafka__BootstrapServers=kafka:29092
             - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - ServiceAddresses__Auth=http://auth-service:5001
+            - ServiceAddresses__Post=http://post-service:5002
+            - ServiceAddresses__Media=http://media-service:5003
+            - ServiceAddresses__Notification=http://notification-service:5004
+            - ServiceAddresses__Jobs=http://jobs-service:5005
+            - ServiceAddresses__Reporting=http://reporting-service:5007
+            - ServiceAddresses__Assistant=http://assistant-service:5008
             - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5007
             - OTEL_SERVICE_NAME=reporting
             - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317

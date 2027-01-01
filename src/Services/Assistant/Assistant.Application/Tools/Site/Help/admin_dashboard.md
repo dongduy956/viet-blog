@@ -1,31 +1,31 @@
 ---
-title_vi: Số liệu trên trang tổng quan
-title_en: Dashboard figures
+title_vi: Tổng quan và các trang báo cáo
+title_en: Overview and reports
 url: /admin
 access: admin
 ---
-`/admin`: choose 7, 14, 30 (default) or 90 days. Days follow UTC and include today. Views: "Toàn cảnh" (Overview), "Nội dung & Độc giả" (Content & Audience), "Vận hành" (Operations). You see only modules you can read. The daily table can be saved as CSV.
+"Tổng quan" (Overview) `/admin` lists what needs attention, four figures and one sentence per report. "Báo cáo" (Reports) in the menu opens one page per subject. You see only reports for modules you can read.
 
-Current totals, not limited to the period
-- "Tổng bài viết" (Posts): all posts, with published and draft counts.
-- "Tổng lượt xem" (Total views): sum of all post view counters. Every opening counts, so these are not unique visitors.
-- "Chờ duyệt" (Pending): comments with status pending. New comments are approved at once, so this is normally low.
-- "Thành viên" (Members): all accounts and the share that is active, plus new ones in the period.
-- Top performing posts use all-time views. Top categories, tags and series are ranked by number of posts.
+Reports, page and read permission
+- "Bài viết" (Posts) `/admin/reports/posts`, posts: views, new posts, drafts, and the most viewed posts, authors (also needs users read) and categories (also needs categories read).
+- "Bình luận" (Comments) `/admin/reports/comments`, comments: waiting for review, waiting over 24 hours, new ones, and the count per status.
+- "Thành viên" (Members) `/admin/reports/members`, users: new, active and locked accounts. With roles read, also how many people have each role.
+- "Gửi tin" (Broadcasts) `/admin/reports/broadcasts`, notifications: active, new and stopped subscriptions, and recent broadcasts.
+- "Thư viện tệp" (File library) `/admin/reports/media`, media: space used, uploads, images without a description, file types.
+- "Hệ thống" (System) `/admin/reports/system`, settings: which services run, and everyone's imports and exports with the latest failures.
 
-Within the period
-- Activity chart: views by day, posts by publish date, comments by creation date, each compared with the previous period of equal length.
-- Ranking by views in the period: posts, authors (also needs users read) and categories.
-- New posts are counted by creation date.
-- Member growth: new accounts per day.
+Using a report
+- Choose 7, 14, 30 (default) or 90 days at the top; the choice stays while you move between reports. Days follow Vietnam time and include today. System shows the present moment and has no period.
+- The coloured sentence is the conclusion: "Ổn" (Good), "Chưa có gì mới" (Nothing new), "Cần xem" (Take a look) or "Có lỗi" (Problem).
+- "Xem số liệu từng ngày" (Show daily figures) under a chart opens the same figures as a table. "Tải CSV" (Download CSV) saves them. System has no CSV.
 
 Easy to misread
-- "Đăng nhập lần cuối" (Last login) groups users by their latest sign-in only. It is not the number of sign-ins per day.
-- "Đã xác thực" (Verified) stays at 0 for normal accounts, because the site has no e-mail verification.
-- Subscriptions and stops use the latest date stored for each contact, so subscribing again overwrites older dates.
+- Changes compare with the period of equal length just before. Today is not over yet, so a small fall is normal.
+- Views count every opening, so they are not unique visitors.
 - Active subscriptions add e-mail and Telegram together; one person can be counted twice.
-- "Tỷ lệ tiếp nhận" (Queue success) is messages accepted for sending divided by accepted plus failed. It does not prove delivery.
-- Campaign counts cover only campaigns still stored; finished ones are removed by the nightly clean-up.
-- The import/export summary covers your own jobs.
+- Subscribing again overwrites the older dates of that contact.
+- "Tiếp nhận" (Accepted) means a message was queued for sending. It does not prove delivery.
+- Finished broadcasts, imports and exports are deleted by the nightly clean-up once they are 24 hours old, so those figures cover recent ones only.
+- "Đang chạy" (Running) means the service answers. Databases and queues are not checked separately.
 
 Figures can lag by a short time, because reports use synchronised copies of the data.

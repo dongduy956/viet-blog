@@ -90,6 +90,7 @@ message AdminNotificationDashboard {
     int64 telegram_subscribers_in_period = 23;
     int64 active_audience = 30;
     repeated NotificationActivityDay activity = 31;
+    NotificationActivityDay previous_totals = 32;
 }
 
 service NotificationExportGrpcService {

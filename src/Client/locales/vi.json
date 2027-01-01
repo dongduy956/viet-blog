@@ -841,10 +841,7 @@
     "refresh": "Làm mới",
     "recordsCount": "{count} bản ghi",
     "allRightsNav": "Điều hướng quản trị",
-    "readOnlyNotice": "Bạn chỉ có quyền xem nội dung này và không thể lưu thay đổi.",
-    "dashboardViewOverview": "Toàn cảnh",
-    "dashboardViewContent": "Nội dung & Độc giả",
-    "dashboardViewOperations": "Vận hành"
+    "readOnlyNotice": "Bạn chỉ có quyền xem nội dung này và không thể lưu thay đổi."
   },
   "adminPosts": {
     "title": "Quản lý bài viết",

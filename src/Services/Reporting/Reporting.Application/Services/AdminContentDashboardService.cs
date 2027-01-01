@@ -30,21 +30,21 @@ public sealed class AdminContentDashboardService(
         var canReadCategories = currentUser.HasPermission("categories:1");
         var canReadTags = currentUser.HasPermission("tags:1");
         var canReadSeries = currentUser.HasPermission("series:1");
-        var now = DateTime.UtcNow;
-        var days = Math.Clamp(request.Days > 0 ? request.Days : 30, 7, 90);
+        var period = new ReportPeriod(request.Days);
         var topLimit = Math.Clamp(request.TopLimit > 0 ? request.TopLimit : 5, 3, 10);
-        var periodStart = now.Date.AddDays(-(days - 1));
-        var previousStart = periodStart.AddDays(-days);
         var response = new AdminContentDashboard
         {
-            GeneratedAt = now.ToString("O"),
-            Days = days,
+            GeneratedAt = period.Now.ToString("O"),
+            Days = period.Days,
             CanReadPosts = canReadPosts,
             CanReadComments = canReadComments,
             CanReadCategories = canReadCategories,
             CanReadTags = canReadTags,
             CanReadSeries = canReadSeries,
-            PreviousTotals = new DashboardActivityDay { Date = previousStart.ToString("yyyy-MM-dd") }
+            PreviousTotals = new DashboardActivityDay
+            {
+                Date = period.PreviousStart.AddHours(ReportPeriod.OffsetHours).ToString("yyyy-MM-dd")
+            }
         };
 
         Dictionary<DateTime, long> postActivity = [];
@@ -53,16 +53,16 @@ public sealed class AdminContentDashboardService(
 
         if (canReadPosts)
         {
-            await PopulatePostMetricsAsync(response, periodStart, now, topLimit, cancellationToken);
-            await PopulateViewRankingsAsync(response, periodStart, now, topLimit, cancellationToken);
+            await PopulatePostMetricsAsync(response, period, topLimit, cancellationToken);
+            await PopulateViewRankingsAsync(response, period, topLimit, cancellationToken);
             postActivity = await Posts
-                .Where(post => post.PublishedAt >= previousStart && post.PublishedAt <= now)
-                .GroupBy(post => post.PublishedAt!.Value.Date)
+                .Where(post => post.PublishedAt >= period.PreviousStart && post.PublishedAt <= period.Now)
+                .GroupBy(post => post.PublishedAt!.Value.AddHours(ReportPeriod.OffsetHours).Date)
                 .Select(group => new { Date = group.Key, Count = group.LongCount() })
                 .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
             viewActivity = await PostViews
-                .Where(view => view.ViewedAt >= previousStart && view.ViewedAt <= now)
-                .GroupBy(view => view.ViewedAt.Date)
+                .Where(view => view.ViewedAt >= period.PreviousStart && view.ViewedAt <= period.Now)
+                .GroupBy(view => view.ViewedAt.AddHours(ReportPeriod.OffsetHours).Date)
                 .Select(group => new { Date = group.Key, Count = group.LongCount() })
                 .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
         }
@@ -76,15 +76,15 @@ public sealed class AdminContentDashboardService(
 
             response.TotalComments = statusCounts.Values.Sum();
             response.PendingComments = statusCounts.GetValueOrDefault("pending");
-            var cutoff = now.AddHours(-24);
+            var cutoff = period.Now.AddHours(-24);
             response.PendingOver24Hours = await Comments.LongCountAsync(
                 comment => comment.Status == "pending" && comment.CreatedAt < cutoff, cancellationToken);
             response.ApprovedComments = statusCounts.GetValueOrDefault("approved");
             response.SpamComments = statusCounts.GetValueOrDefault("spam");
             response.RejectedComments = statusCounts.GetValueOrDefault("rejected");
             commentActivity = await Comments
-                .Where(comment => comment.CreatedAt >= previousStart && comment.CreatedAt <= now)
-                .GroupBy(comment => comment.CreatedAt.Date)
+                .Where(comment => comment.CreatedAt >= period.PreviousStart && comment.CreatedAt <= period.Now)
+                .GroupBy(comment => comment.CreatedAt.AddHours(ReportPeriod.OffsetHours).Date)
                 .Select(group => new { Date = group.Key, Count = group.LongCount() })
                 .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
         }
@@ -101,10 +101,11 @@ public sealed class AdminContentDashboardService(
                 cancellationToken);
         }
 
-        response.PreviousTotals.PostCount = postActivity.Where(day => day.Key < periodStart).Sum(day => day.Value);
-        response.PreviousTotals.ViewCount = viewActivity.Where(day => day.Key < periodStart).Sum(day => day.Value);
-        response.PreviousTotals.CommentCount = commentActivity.Where(day => day.Key < periodStart).Sum(day => day.Value);
-        for (var date = periodStart; date <= now.Date; date = date.AddDays(1))
+        var firstDate = period.Dates.First();
+        response.PreviousTotals.PostCount = postActivity.Where(day => day.Key < firstDate).Sum(day => day.Value);
+        response.PreviousTotals.ViewCount = viewActivity.Where(day => day.Key < firstDate).Sum(day => day.Value);
+        response.PreviousTotals.CommentCount = commentActivity.Where(day => day.Key < firstDate).Sum(day => day.Value);
+        foreach (var date in period.Dates)
         {
             response.Activity.Add(new DashboardActivityDay
             {
@@ -119,9 +120,9 @@ public sealed class AdminContentDashboardService(
     }
 
     private async Task PopulateViewRankingsAsync(
-        AdminContentDashboard response, DateTime start, DateTime now, int limit, CancellationToken cancellationToken)
+        AdminContentDashboard response, ReportPeriod period, int limit, CancellationToken cancellationToken)
     {
-        var views = PostViews.Where(view => view.ViewedAt >= start && view.ViewedAt <= now)
+        var views = PostViews.Where(view => view.ViewedAt >= period.Start && view.ViewedAt <= period.Now)
             .GroupBy(view => view.PostId)
             .Select(group => new { PostId = group.Key, Count = group.LongCount() });
         var posts = from view in views
@@ -165,8 +166,7 @@ public sealed class AdminContentDashboardService(
 
     private async Task PopulatePostMetricsAsync(
         AdminContentDashboard response,
-        DateTime periodStart,
-        DateTime now,
+        ReportPeriod period,
         int topLimit,
         CancellationToken cancellationToken)
     {
@@ -183,7 +183,7 @@ public sealed class AdminContentDashboardService(
         response.ArchivedPosts = statusCounts.GetValueOrDefault("archived");
         response.FeaturedPosts = await Posts.LongCountAsync(post => post.IsFeatured, cancellationToken);
         response.PostsInPeriod = await Posts.LongCountAsync(
-            post => post.CreatedAt >= periodStart && post.CreatedAt <= now,
+            post => post.CreatedAt >= period.Start && post.CreatedAt <= period.Now,
             cancellationToken);
         response.TotalViews = await Posts.SumAsync(
             post => (long?)post.ViewCount,

@@ -18,7 +18,7 @@ public sealed class broadcast_dashboard_query_test(host_reporting host) : IAsync
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.BroadcastJobs.AddRange(
             Broadcast(1, "pending", "email", 100, 0, 0, today.AddDays(-1).AddHours(9), today.AddDays(2).AddHours(9)),
@@ -53,7 +53,7 @@ public sealed class broadcast_dashboard_query_test(host_reporting host) : IAsync
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
         var emailDay = today.AddDays(-1).AddHours(9);
         var telegramDay = today.AddDays(-3).AddHours(10);
 
@@ -73,15 +73,15 @@ public sealed class broadcast_dashboard_query_test(host_reporting host) : IAsync
 
         Assert.Equal(7, dashboard.Activity.Count);
         var activity = dashboard.Activity.ToDictionary(day => day.Date, StringComparer.Ordinal);
-        Assert.Equal(2, activity[emailDay.ToString("yyyy-MM-dd")].BroadcastCount);
-        Assert.Equal(150, activity[emailDay.ToString("yyyy-MM-dd")].RecipientCount);
-        Assert.Equal(2, activity[telegramDay.ToString("yyyy-MM-dd")].BroadcastCount);
-        Assert.Equal(100, activity[telegramDay.ToString("yyyy-MM-dd")].RecipientCount);
+        Assert.Equal(2, activity[VietnamDay.Label(emailDay)].BroadcastCount);
+        Assert.Equal(150, activity[VietnamDay.Label(emailDay)].RecipientCount);
+        Assert.Equal(2, activity[VietnamDay.Label(telegramDay)].BroadcastCount);
+        Assert.Equal(100, activity[VietnamDay.Label(telegramDay)].RecipientCount);
 
         var populatedDates = new HashSet<string>(StringComparer.Ordinal)
         {
-            emailDay.ToString("yyyy-MM-dd"),
-            telegramDay.ToString("yyyy-MM-dd")
+            VietnamDay.Label(emailDay),
+            VietnamDay.Label(telegramDay)
         };
         Assert.All(
             dashboard.Activity.Where(day => !populatedDates.Contains(day.Date)),
@@ -97,7 +97,7 @@ public sealed class broadcast_dashboard_query_test(host_reporting host) : IAsync
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.BroadcastJobs.AddRange(
             Broadcast(1, "pending", "email", 10, 0, 0, today.AddDays(-5).AddHours(9)),
@@ -134,7 +134,7 @@ public sealed class broadcast_dashboard_query_test(host_reporting host) : IAsync
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.BroadcastJobs.AddRange(Enumerable.Range(1, 12).Select(index =>
             Broadcast(

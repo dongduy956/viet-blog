@@ -23,16 +23,16 @@ VietBlog is a complete blog platform. Readers read and save articles, editors wr
 
 ### Editors and administrators
 
-- See figures for posts, views, members and comments.
+- See what needs attention on the overview, then open a report on posts, comments, members, broadcasts, files or the system.
 - Write posts in Markdown, save drafts and publish.
 - Moderate comments and manage categories, tags, series and the media library.
 - Send messages by email or Telegram, now or on a schedule, then see how they performed.
 - Manage users and control access by role.
 - Import and export data as Excel or CSV.
 
-| Dashboard | Posts |
+| Overview | Posts |
 | --- | --- |
-| ![Dashboard](docs/images/en/dashboard.webp) | ![Post list](docs/images/en/posts.webp) |
+| ![Overview page](docs/images/en/dashboard.webp) | ![Post list](docs/images/en/posts.webp) |
 | **Editor** | **Permissions** |
 | ![Post editor](docs/images/en/editor.webp) | ![Permissions page](docs/images/en/permissions.webp) |
 
@@ -127,6 +127,9 @@ Open **http://localhost:3000**. Sample articles, authors and comments are alread
 | Find an article | Open `/tim-kiem` or press `Ctrl+K` |
 | See saved articles and reading history | Open `/bai-viet-cua-toi` |
 | Edit your profile, connect Telegram | Open `/ca-nhan` |
+| See what needs attention | Open `/admin` |
+| See detailed figures | Open **Reports** in the admin menu and pick a subject. **Download CSV** saves the daily figures |
+| Check whether a service is down | Open `/admin/reports/system` |
 | Write a post | Open `/admin/posts/new`, enter a title and content, press **Publish** |
 | Moderate comments | Open `/admin/comments` |
 | Message subscribers | Open `/admin/newsletter-subscriptions/broadcast` |
@@ -154,7 +157,7 @@ flowchart LR
 | Media | Images and uploaded files |
 | Notification | Sending email and Telegram messages |
 | Jobs | File import and export, bulk messages |
-| Reporting | Dashboard figures |
+| Reporting | Overview and report figures, service status |
 | Assistant | AI assistant |
 
 ## Troubleshooting
@@ -175,5 +178,6 @@ These documents are mostly in Vietnamese.
 
 - [Running, debugging and testing](docs/development.md)
 - [Project map](docs/project-map.md)
+- [Admin reports and how figures are counted](docs/reports.md)
 - [Deployment](DEPLOYMENT.md)
 - [Monitoring](observability/README.md)

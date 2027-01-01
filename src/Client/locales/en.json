@@ -841,10 +841,7 @@
     "refresh": "Refresh",
     "recordsCount": "{count} records",
     "allRightsNav": "Admin navigation",
-    "readOnlyNotice": "You have read-only access and cannot save changes.",
-    "dashboardViewOverview": "Overview",
-    "dashboardViewContent": "Content & Audience",
-    "dashboardViewOperations": "Operations"
+    "readOnlyNotice": "You have read-only access and cannot save changes."
   },
   "adminPosts": {
     "title": "Posts Management",

@@ -1,5 +1,3 @@
-import type { SystemNotificationItem } from "@/services/systemNotifications";
-
 export type DailyColumn = {
   label: string;
   values: Map<string, number>;
@@ -22,23 +20,6 @@ export function dailyColumns<T extends { date: string }>(
   return columns;
 }
 
-export function transferSummary(
-  jobs: Pick<SystemNotificationItem, "kind" | "createdAt" | "status">[],
-  days: number,
-  now = new Date(),
-) {
-  const start = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1 - days);
-  const counts = {
-    import: { pending: 0, processing: 0, success: 0, warning: 0, error: 0 },
-    export: { pending: 0, processing: 0, success: 0, warning: 0, error: 0 },
-  };
-  for (const job of jobs) {
-    const time = Date.parse(job.createdAt);
-    if (time >= start && time <= now.getTime()) counts[job.kind][job.status]++;
-  }
-  return counts;
-}
-
 export function dailyRows(columns: DailyColumn[]) {
   const dates = new Set(columns.flatMap(column => [...column.values.keys()]));
   return [...dates].sort().map(date => ({
@@ -52,6 +33,16 @@ export function dailyCsv(dateLabel: string, columns: DailyColumn[]) {
     .map(label => '"' + label.replaceAll('"', '""') + '"').join(",");
   const rows = dailyRows(columns).map(row => [row.date, ...row.values].join(","));
   return "\uFEFF" + [header, ...rows].join("\r\n");
+}
+
+export function downloadDailyCsv(dateLabel: string, columns: DailyColumn[], filename: string) {
+  const rows = dailyRows(columns);
+  const file = new Blob([dailyCsv(dateLabel, columns)], { type: "text/csv;charset=utf-8" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(file);
+  link.download = `${filename}-${rows[0].date}-${rows[rows.length - 1].date}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 export function periodChange(current: number, previous: number) {

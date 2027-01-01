@@ -18,16 +18,14 @@ public sealed class AdminNotificationDashboardService(
         if (!currentUser.HasPermission("notifications:1"))
             return ServiceResult<AdminNotificationDashboard>.Failure(ServiceError.Forbidden());
 
-        var now = DateTime.UtcNow;
-        var days = Math.Clamp(request.Days > 0 ? request.Days : 30, 7, 90);
-        var periodStart = now.Date.AddDays(-(days - 1));
+        var period = new ReportPeriod(request.Days);
         var newsletter = unitOfWork.NewsletterSubscriptions.Query().AsNoTracking();
         var telegram = unitOfWork.TelegramSubscriptions.Query().AsNoTracking();
 
         var response = new AdminNotificationDashboard
         {
-            GeneratedAt = now.ToString("O"),
-            Days = days,
+            GeneratedAt = period.Now.ToString("O"),
+            Days = period.Days,
             TotalNewsletterSubscribers = await newsletter.LongCountAsync(cancellationToken),
             ActiveNewsletterSubscribers = await newsletter.LongCountAsync(
                 subscription => subscription.IsActive,
@@ -43,41 +41,40 @@ public sealed class AdminNotificationDashboardService(
         response.ActiveAudience = response.ActiveNewsletterSubscribers +
             response.ActiveTelegramSubscribers;
 
-        var newsletterActivity = await newsletter
-            .Where(subscription =>
-                subscription.SubscribedAt >= periodStart &&
-                subscription.SubscribedAt <= now)
-            .GroupBy(subscription => subscription.SubscribedAt.Date)
-            .Select(group => new { Date = group.Key, Count = group.LongCount() })
-            .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
-        var telegramActivity = await telegram
-            .Where(subscription =>
-                subscription.SubscribedAt >= periodStart &&
-                subscription.SubscribedAt <= now)
-            .GroupBy(subscription => subscription.SubscribedAt.Date)
+        var newsletterStarts = await CountByDayAsync(newsletter.Select(item => item.SubscribedAt));
+        var telegramStarts = await CountByDayAsync(telegram.Select(item => item.SubscribedAt));
+        var newsletterStops = await CountByDayAsync(newsletter
+            .Where(item => !item.IsActive && item.UnsubscribedAt != null).Select(item => item.UnsubscribedAt!.Value));
+        var telegramStops = await CountByDayAsync(telegram
+            .Where(item => !item.IsActive && item.UnsubscribedAt != null).Select(item => item.UnsubscribedAt!.Value));
+
+        // Both periods are read together, so each dictionary also holds the days before the first date.
+        Task<Dictionary<DateTime, long>> CountByDayAsync(IQueryable<DateTime> moments) => moments
+            .Where(moment => moment >= period.PreviousStart && moment <= period.Now)
+            .GroupBy(moment => moment.AddHours(ReportPeriod.OffsetHours).Date)
             .Select(group => new { Date = group.Key, Count = group.LongCount() })
             .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
 
-        response.NewsletterSubscribersInPeriod = newsletterActivity.Values.Sum();
-        response.TelegramSubscribersInPeriod = telegramActivity.Values.Sum();
-        var newsletterStops = await newsletter
-            .Where(item => !item.IsActive && item.UnsubscribedAt >= periodStart && item.UnsubscribedAt <= now)
-            .GroupBy(item => item.UnsubscribedAt!.Value.Date)
-            .Select(group => new { Date = group.Key, Count = group.LongCount() })
-            .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
-        var telegramStops = await telegram
-            .Where(item => !item.IsActive && item.UnsubscribedAt >= periodStart && item.UnsubscribedAt <= now)
-            .GroupBy(item => item.UnsubscribedAt!.Value.Date)
-            .Select(group => new { Date = group.Key, Count = group.LongCount() })
-            .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
+        var firstDate = period.Dates.First();
+        long Previous(Dictionary<DateTime, long> counts) => counts.Where(day => day.Key < firstDate).Sum(day => day.Value);
 
-        for (var date = periodStart; date <= now.Date; date = date.AddDays(1))
+        response.NewsletterSubscribersInPeriod = newsletterStarts.Values.Sum() - Previous(newsletterStarts);
+        response.TelegramSubscribersInPeriod = telegramStarts.Values.Sum() - Previous(telegramStarts);
+        response.PreviousTotals = new NotificationActivityDay
+        {
+            NewsletterSubscriptions = Previous(newsletterStarts),
+            TelegramSubscriptions = Previous(telegramStarts),
+            NewsletterUnsubscriptions = Previous(newsletterStops),
+            TelegramUnsubscriptions = Previous(telegramStops)
+        };
+
+        foreach (var date in period.Dates)
         {
             response.Activity.Add(new NotificationActivityDay
             {
                 Date = date.ToString("yyyy-MM-dd"),
-                NewsletterSubscriptions = newsletterActivity.GetValueOrDefault(date),
-                TelegramSubscriptions = telegramActivity.GetValueOrDefault(date),
+                NewsletterSubscriptions = newsletterStarts.GetValueOrDefault(date),
+                TelegramSubscriptions = telegramStarts.GetValueOrDefault(date),
                 NewsletterUnsubscriptions = newsletterStops.GetValueOrDefault(date),
                 TelegramUnsubscriptions = telegramStops.GetValueOrDefault(date)
             });

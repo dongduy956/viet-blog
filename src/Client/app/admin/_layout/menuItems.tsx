@@ -1,4 +1,5 @@
 import {
+  BarChartOutlined,
   DashboardOutlined,
   FileTextOutlined,
   PictureOutlined,
@@ -14,6 +15,7 @@ import { Locale } from "@/locales/dictionary";
 import { isTaxonomyPath, taxonomyLabel, taxonomySections } from "./taxonomy";
 import { isSecurityPath, securityLabel, securitySections } from "./security";
 import { audienceLabel, audiencePaths, isAudiencePath } from "./audience";
+import { reportSections, reportsLabel } from "./reports";
 
 type MenuItem = Required<MenuProps>["items"][number];
 
@@ -52,6 +54,18 @@ const firstPermittedPath = (
   }
   return null;
 };
+
+function reportsItem(access: AdminAccess | null, locale: Locale, collapsed = false): MenuItem {
+  const label = reportsLabel(locale);
+  const children = reportSections(access, locale).map(section => ({ key: section.href, label: section.label }));
+  return children.length ? {
+    key: "reports",
+    icon: <BarChartOutlined />,
+    label,
+    // The narrow menu shows only an icon, so its pop-up needs the name as a heading.
+    children: collapsed ? [{ key: "reports-heading", type: "group", label, children }] : children,
+  } : null;
+}
 
 function securityItem(access: AdminAccess | null, locale: Locale): MenuItem {
   const target = securitySections(access, locale)[0];
@@ -103,13 +117,14 @@ export function getMenuItems(access: AdminAccess | null, locale: Locale = "vi"):
     audienceItem(access, locale),
   ]);
 
-  const items: MenuItem[] = [
+  const items = compact([
     {
       key: "/admin",
       icon: <DashboardOutlined />,
       label: isVi ? "Tổng quan" : "Dashboard",
     },
-  ];
+    reportsItem(access, locale),
+  ]);
 
   if (contentItems.length > 0) {
     items.push({
@@ -154,6 +169,7 @@ export function getRailMenuItems(access: AdminAccess | null, locale: Locale = "v
       icon: <DashboardOutlined />,
       label: isVi ? "Tổng quan" : "Dashboard",
     },
+    reportsItem(access, locale, true),
     routeItem(access, {
       key: "/admin/posts",
       icon: <FileTextOutlined />,
@@ -212,6 +228,13 @@ export function getAdminCommandItems(
       href: "/admin",
       keywords: "dashboard tong quan overview home analytics",
     },
+    ...reportSections(access, locale).map(({ key, href, label }) => ({
+      key: `report-${key}`,
+      label: `${reportsLabel(locale)}: ${label}`,
+      group: pagesGroup,
+      href,
+      keywords: `reports bao cao thong ke analytics ${key}`,
+    })),
     {
       key: "page-posts",
       label: isVi ? "Bài viết" : "Posts",

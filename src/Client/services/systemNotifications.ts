@@ -40,7 +40,7 @@ interface TransferJobCatalog {
   jobs: TransferJobRecord[];
 }
 
-function resourceLabel(resourceType: string, locale: "vi" | "en" = "vi") {
+export function resourceLabel(resourceType: string, locale: "vi" | "en" = "vi") {
   const labelsVi: Record<string, string> = {
     roles: "vai trò",
     users: "người dùng",

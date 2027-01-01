@@ -18,16 +18,14 @@ public sealed class AdminBroadcastDashboardService(
         if (!currentUser.HasPermission("notifications:1"))
             return ServiceResult<AdminBroadcastDashboard>.Failure(ServiceError.Forbidden());
 
-        var now = DateTime.UtcNow;
-        var days = Math.Clamp(request.Days > 0 ? request.Days : 30, 7, 90);
+        var period = new ReportPeriod(request.Days);
         var recentLimit = Math.Clamp(request.RecentLimit > 0 ? request.RecentLimit : 5, 3, 10);
-        var periodStart = now.Date.AddDays(-(days - 1));
         var broadcasts = unitOfWork.BroadcastJobs.Query().AsNoTracking();
 
         var response = new AdminBroadcastDashboard
         {
-            GeneratedAt = now.ToString("O"),
-            Days = days,
+            GeneratedAt = period.Now.ToString("O"),
+            Days = period.Days,
             TotalBroadcasts = await broadcasts.LongCountAsync(cancellationToken),
             PendingBroadcasts = await broadcasts.LongCountAsync(
                 item => item.Status == "pending",
@@ -42,7 +40,7 @@ public sealed class AdminBroadcastDashboardService(
                 item => item.Status == "failed",
                 cancellationToken),
             ScheduledBroadcasts = await broadcasts.LongCountAsync(
-                item => item.Status == "pending" && item.ScheduledAt > now,
+                item => item.Status == "pending" && item.ScheduledAt > period.Now,
                 cancellationToken),
             TotalRecipients = await broadcasts.SumAsync(
                 item => (long)item.RecipientCount,
@@ -55,9 +53,9 @@ public sealed class AdminBroadcastDashboardService(
                 cancellationToken)
         };
 
-        var inPeriod = broadcasts.Where(item => item.CreatedAt >= periodStart && item.CreatedAt <= now);
+        var inPeriod = broadcasts.Where(item => item.CreatedAt >= period.Start && item.CreatedAt <= period.Now);
         var activity = await inPeriod
-            .GroupBy(item => item.CreatedAt.Date)
+            .GroupBy(item => item.CreatedAt.AddHours(ReportPeriod.OffsetHours).Date)
             .Select(group => new
             {
                 Date = group.Key,
@@ -65,7 +63,7 @@ public sealed class AdminBroadcastDashboardService(
                 RecipientCount = group.Sum(item => (long)item.RecipientCount)
             })
             .ToDictionaryAsync(item => item.Date, cancellationToken);
-        for (var date = periodStart; date <= now.Date; date = date.AddDays(1))
+        foreach (var date in period.Dates)
         {
             activity.TryGetValue(date, out var item);
             response.Activity.Add(new BroadcastActivityDay

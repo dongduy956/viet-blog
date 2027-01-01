@@ -28,5 +28,5 @@ Good to know
 - A Telegram contact stops automatically when the person sends /stop, disconnects the account at `/ca-nhan`, or blocks the bot and a message fails.
 - A newsletter address is not connected with a site account, even if the same e-mail is used. One person can be in both lists.
 - The newsletter sign-up does not verify the address, so wrong or foreign addresses are possible.
-- Totals in the page header count the current page only (50 rows). The dashboard has the overall figures.
+- Totals in the page header count the current page only (50 rows). The report `/admin/reports/broadcasts` has the overall figures.
 - A deactivated address typed by hand on the compose page still receives the message. Check lists you paste.

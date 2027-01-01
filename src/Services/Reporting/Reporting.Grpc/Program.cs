@@ -22,7 +22,7 @@ using Reporting.Infrastructure.Projections.Post;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddAppObservability("app-reporting", enableGrpcHealthChecks: true);
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddApplicationServices();
+builder.Services.AddApplicationServices(builder.Configuration);
 builder.Services.AddGrpc(options => options.Interceptors.Add<JwtValidationInterceptor>());
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();

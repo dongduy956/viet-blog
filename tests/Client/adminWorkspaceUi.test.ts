@@ -49,6 +49,13 @@ describe("admin workspace UI helpers", () => {
     expect(buildAdminBreadcrumbs("/admin/posts/new", "vi", false).at(-1)?.label).toBe("Viết bài mới");
   });
 
+  test("report breadcrumbs use the report names, not the names of the managed pages", () => {
+    expect(buildAdminBreadcrumbs("/admin/reports/media", "vi")).toEqual([
+      { label: "Admin", href: "/admin" }, { label: "Báo cáo" }, { label: "Thư viện tệp" },
+    ]);
+    expect(buildAdminBreadcrumbs("/admin/reports/members", "en").map(item => item.label)).toEqual(["Admin", "Reports", "Members"]);
+  });
+
   test("buildAdminBreadcrumbs produces accurate hierarchy for nested post editor and broadcast tracking", () => {
     expect(buildAdminBreadcrumbs("/admin/posts/new", "vi").map((b) => b.label)).toEqual([
       "Admin",

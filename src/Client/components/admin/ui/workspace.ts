@@ -7,6 +7,7 @@ import type { Locale } from "@/locales/dictionary";
 import { isTaxonomyPath, taxonomyLabel } from "@/app/admin/_layout/taxonomy";
 import { audienceLabel, isAudiencePath } from "@/app/admin/_layout/audience";
 import { isSecurityPath, securityLabel } from "@/app/admin/_layout/security";
+import { reportLabel, reportsLabel } from "@/app/admin/_layout/reports";
 
 export interface WorkspaceTabItem {
   key: string;
@@ -93,6 +94,12 @@ export function buildAdminBreadcrumbs(
 
   if (isTaxonomyPath(cleanPath)) {
     items.push({ label: taxonomyLabel(locale) }, { label: labelForSegment(section, locale) });
+    return items;
+  }
+
+  if (section === "reports") {
+    items.push({ label: reportsLabel(locale) });
+    if (second) items.push({ label: reportLabel(second, locale) ?? labelForSegment(second, locale) });
     return items;
   }
 

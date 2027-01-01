@@ -13,7 +13,7 @@ Statuses
 - "Chờ duyệt" (Pending): hidden. Comments are not placed here automatically, and the page cannot move a comment back to it.
 - "Spam": hidden.
 - "Từ chối" (Rejected): hidden.
-- The public difference between spam and rejected is none; they only help you sort. The dashboard counts both as flagged.
+- The public difference between spam and rejected is none; they only help you sort. The comments report `/admin/reports/comments` adds them together.
 
 Actions
 - "Duyệt" (Approve), "Từ chối" (Reject), "Đánh dấu Spam" (Mark Spam): comments update permission. A status can be changed again later.
@@ -30,4 +30,4 @@ Not available
 Repeated abuse by one account
 - A person with users update can switch off "Kích hoạt tài khoản" (Account active) in `/admin/users`. The user can then no longer sign in. Comments already posted stay visible until they are moderated.
 
-Comments older than 24 hours that are still pending are counted separately on the dashboard.
+Comments older than 24 hours that are still pending are counted separately on `/admin` and in `/admin/reports/comments`.

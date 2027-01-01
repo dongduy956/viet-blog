@@ -7,7 +7,7 @@ access: admin
 Parts
 - Website: the Next.js client, for readers and for the admin area.
 - Gateway: the single entrance for the website. It checks sign-in and permissions and limits traffic.
-- Services: Auth (users, roles, settings, follows), Post (posts, taxonomy, comments, reading activity), Media (files), Notification (newsletter, Telegram), Jobs (import, export, broadcasts), Reporting (dashboard) and Assistant (this AI chat).
+- Services: Auth (users, roles, settings, follows), Post (posts, taxonomy, comments, reading activity), Media (files), Notification (newsletter, Telegram), Jobs (import, export, broadcasts), Reporting (overview and reports) and Assistant (this AI chat).
 - Each service except Assistant has its own PostgreSQL database. Assistant stores no data of its own; it asks the other services.
 
 How data travels
@@ -32,4 +32,4 @@ Permissions
 - They are stored in the sign-in token, which lasts 15 minutes and is renewed automatically. That is why role changes are not always immediate.
 
 Time
-- Dashboard days follow UTC. Broadcast tracking days follow Vietnam time.
+- Days in the reports and in broadcast tracking follow Vietnam time.

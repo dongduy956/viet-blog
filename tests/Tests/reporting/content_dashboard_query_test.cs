@@ -117,7 +117,7 @@ public sealed class content_dashboard_query_test(host_reporting host) : IAsyncLi
             Post(1, "published", now.AddDays(-7), now.AddDays(-7), views: 900, categoryId: 5),
             Post(2, "published", now.AddDays(-1), now.AddDays(-1), views: 2, categoryId: 5));
         db.PostViews.AddRange(
-            new ReportPostViewEntity { Id = 1, PostId = 1, ViewedAt = now.Date.AddDays(-6) },
+            new ReportPostViewEntity { Id = 1, PostId = 1, ViewedAt = VietnamDay.Today.AddDays(-6) },
             new ReportPostViewEntity { Id = 2, PostId = 2, ViewedAt = now },
             new ReportPostViewEntity { Id = 3, PostId = 2, ViewedAt = now },
             new ReportPostViewEntity { Id = 4, PostId = 1, ViewedAt = now.AddDays(-7) },

@@ -18,7 +18,7 @@ public sealed class notification_dashboard_query_test(host_reporting host) : IAs
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.AddRange(
             Newsletter(1, isActive: true, today.AddDays(-2).AddHours(9)),
@@ -51,7 +51,7 @@ public sealed class notification_dashboard_query_test(host_reporting host) : IAs
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
         var newsletterDate = today.AddDays(-4).AddHours(9);
         var telegramDate = today.AddDays(-2).AddHours(10);
 
@@ -80,17 +80,17 @@ public sealed class notification_dashboard_query_test(host_reporting host) : IAs
         var activity = dashboard.Activity.ToDictionary(day => day.Date, StringComparer.Ordinal);
         Assert.Equal(1, dashboard.Activity.Sum(day => day.NewsletterUnsubscriptions));
         Assert.Equal(1, dashboard.Activity.Sum(day => day.TelegramUnsubscriptions));
-        Assert.Equal(1, activity[telegramDate.ToString("yyyy-MM-dd")].NewsletterUnsubscriptions);
-        Assert.Equal(1, activity[newsletterDate.ToString("yyyy-MM-dd")].TelegramUnsubscriptions);
-        Assert.Equal(1, activity[newsletterDate.ToString("yyyy-MM-dd")].NewsletterSubscriptions);
-        Assert.Equal(0, activity[newsletterDate.ToString("yyyy-MM-dd")].TelegramSubscriptions);
-        Assert.Equal(0, activity[telegramDate.ToString("yyyy-MM-dd")].NewsletterSubscriptions);
-        Assert.Equal(1, activity[telegramDate.ToString("yyyy-MM-dd")].TelegramSubscriptions);
+        Assert.Equal(1, activity[VietnamDay.Label(telegramDate)].NewsletterUnsubscriptions);
+        Assert.Equal(1, activity[VietnamDay.Label(newsletterDate)].TelegramUnsubscriptions);
+        Assert.Equal(1, activity[VietnamDay.Label(newsletterDate)].NewsletterSubscriptions);
+        Assert.Equal(0, activity[VietnamDay.Label(newsletterDate)].TelegramSubscriptions);
+        Assert.Equal(0, activity[VietnamDay.Label(telegramDate)].NewsletterSubscriptions);
+        Assert.Equal(1, activity[VietnamDay.Label(telegramDate)].TelegramSubscriptions);
 
         var eventDates = new HashSet<string>(StringComparer.Ordinal)
         {
-            newsletterDate.ToString("yyyy-MM-dd"),
-            telegramDate.ToString("yyyy-MM-dd")
+            VietnamDay.Label(newsletterDate),
+            VietnamDay.Label(telegramDate)
         };
         var zeroFilledDay = Assert.Single(
             dashboard.Activity.Where(day =>

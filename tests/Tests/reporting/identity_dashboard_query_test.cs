@@ -18,7 +18,7 @@ public sealed class identity_dashboard_query_test(host_reporting host) : IAsyncL
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.Users.AddRange(
             User(1, today, isActive: true, isEmailConfirmed: true, lastLoginAt: today),
@@ -53,13 +53,13 @@ public sealed class identity_dashboard_query_test(host_reporting host) : IAsyncL
         Assert.Equal(7, dashboard.Activity.Count);
         var emptyDay = Assert.Single(
             dashboard.Activity,
-            item => item.Date == today.AddDays(-1).ToString("yyyy-MM-dd"));
+            item => item.Date == VietnamDay.Label(today.AddDays(-1)));
         Assert.Equal(0, emptyDay.NewUsers);
         Assert.Equal(0, emptyDay.Logins);
 
         var createdAndLoginDay = Assert.Single(
             dashboard.Activity,
-            item => item.Date == today.AddDays(-2).ToString("yyyy-MM-dd"));
+            item => item.Date == VietnamDay.Label(today.AddDays(-2)));
         Assert.Equal(1, createdAndLoginDay.NewUsers);
         Assert.Equal(1, createdAndLoginDay.Logins);
     }
@@ -69,7 +69,7 @@ public sealed class identity_dashboard_query_test(host_reporting host) : IAsyncL
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.Roles.AddRange(
             Role(1, "admin", "Admin"),
@@ -117,7 +117,7 @@ public sealed class identity_dashboard_query_test(host_reporting host) : IAsyncL
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.Users.Add(User(1, today, lastLoginAt: today, roleIdsJson: "[1]"));
         db.Roles.Add(Role(1, "admin", "Admin"));

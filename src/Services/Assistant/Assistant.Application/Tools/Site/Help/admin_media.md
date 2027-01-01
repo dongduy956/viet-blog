@@ -17,7 +17,7 @@ Use a file in a post
 Find files (media read)
 - Search by file name, alt text or caption. Filter by format. Grid or list, 24 per page. "Xem trước" (Preview) opens the file.
 - The switch between images and other files only filters the page you are looking at. The format filter searches the whole library.
-- "Thiếu Alt text" (Missing Alt text) marks images without a description. The dashboard shows how many there are.
+- "Thiếu Alt text" (Missing Alt text) marks images without a description. The report `/admin/reports/media` shows how many there are.
 
 Delete (media delete)
 - One file at a time. The file itself is removed for good.

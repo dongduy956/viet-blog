@@ -54,6 +54,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddScoped<IJobService, JobService>();
+        services.AddScoped<TransferSummaryService>();
         services.AddScoped<IImportUploadService, ImportUploadService>();
         services.AddScoped<IImportJobService, ImportJobService>();
         services.AddSingleton<BroadcastTemplateEngine>();

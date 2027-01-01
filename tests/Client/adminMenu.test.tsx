@@ -8,6 +8,7 @@ import {
 } from "../../src/Client/app/admin/_layout/menuItems";
 import { taxonomySections } from "../../src/Client/app/admin/_layout/taxonomy";
 import { isSecurityPath, securitySections } from "../../src/Client/app/admin/_layout/security";
+import { reportSections } from "../../src/Client/app/admin/_layout/reports";
 import type { AdminAccess } from "../../src/Client/app/admin/_layout/permissions";
 
 function collectKeys(items: ReturnType<typeof getMenuItems>): string[] {
@@ -109,6 +110,30 @@ describe("admin menu permission filtering", () => {
     expect(resolveSelectedRailKey("/admin/series", rail)).toBe("/admin/tags");
     expect(getAdminCommandItems(access).some(item => item.href === "/admin/series")).toBe(true);
     expect(taxonomySections(null, "vi")).toEqual([]);
+  });
+
+  test("each report is offered only to people who can read its data", () => {
+    const all = ["posts", "comments", "members", "broadcasts", "media", "system"].map(key => "/admin/reports/" + key);
+    for (const [masks, hrefs] of [
+      [{ posts: 1, comments: 2 }, ["/admin/reports/posts"]],
+      [{ users: 1, settings: 1 }, ["/admin/reports/members", "/admin/reports/system"]],
+      [{ posts: 1, comments: 1, users: 1, notifications: 1, media: 1, settings: 1 }, all],
+      [{ tags: 1 }, []],
+    ] as const) {
+      const access: AdminAccess = { grantAllPermissions: false, permissionMasks: masks, username: "reader", roles: [] };
+      const rail = getRailMenuItems(access);
+      for (const menu of [getMenuItems(access), rail]) {
+        const keys = collectKeys(menu);
+        expect(keys.filter(key => key.startsWith("/admin/reports"))).toEqual([...hrefs]);
+        expect(keys.includes("reports")).toBe(hrefs.length > 0);
+      }
+      expect(reportSections(access, "vi").map(item => item.href)).toEqual([...hrefs]);
+      expect(getAdminCommandItems(access).map(item => item.href).filter(href => href.startsWith("/admin/reports"))).toEqual([...hrefs]);
+      for (const href of hrefs) {
+        expect(resolveSelectedMenuKey(href, access)).toBe(href);
+        expect(resolveSelectedRailKey(href + "/", rail)).toBe(href);
+      }
+    }
   });
 
   test("audience and broadcasts have one selected entry and retain direct commands", () => {

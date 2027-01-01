@@ -322,10 +322,11 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                   className="py-2 overflow-y-auto flex-1"
                 >
                   <Menu
+                    key={collapsed ? "rail" : "full"}
                     theme={isDark ? "dark" : "light"}
                     mode="inline"
                     selectedKeys={[collapsed ? selectedRailKey : selectedMenuKey]}
-                    defaultOpenKeys={collapsed ? [] : ["settings"]}
+                    defaultOpenKeys={collapsed ? [] : ["reports", "settings"]}
                     items={collapsed ? railMenuItems : menuItems}
                     onClick={onMenuClick}
                     className="!bg-transparent border-r-0 font-medium text-[13px]"
@@ -424,7 +425,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                 theme={isDark ? "dark" : "light"}
                 mode="inline"
                 selectedKeys={[selectedMenuKey]}
-                defaultOpenKeys={["settings"]}
+                defaultOpenKeys={["reports", "settings"]}
                 items={menuItems}
                 onClick={onMenuClick}
                 className="!bg-transparent border-r-0 font-medium text-[13px]"

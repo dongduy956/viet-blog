@@ -19,6 +19,22 @@ service ReportingGrpcService {
     rpc GetAdminNotificationDashboard (notification.AdminNotificationDashboardQuery) returns (notification.AdminNotificationDashboard);
     rpc GetAdminBroadcastDashboard (jobs.AdminBroadcastDashboardQuery) returns (jobs.AdminBroadcastDashboard);
     rpc GetMetricReport (MetricReportQuery) returns (MetricReport);
+    rpc GetSystemHealth (SystemHealthQuery) returns (SystemHealth);
+}
+
+message SystemHealthQuery {}
+
+message ServiceHealth {
+    string service = 1;
+    // healthy, unhealthy or unreachable
+    string status = 2;
+    int64 milliseconds = 3;
+}
+
+message SystemHealth {
+    common.ResponseResult result = 2047;
+    string checked_at = 1;
+    repeated ServiceHealth services = 2;
 }
 
 message MetricReportQuery {

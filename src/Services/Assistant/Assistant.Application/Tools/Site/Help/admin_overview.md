@@ -7,7 +7,8 @@ access: admin
 Open `/admin`. Not signed in leads to `/admin/login`; a missing permission leads to `/admin/403`. Menu items you may not open are hidden. Ctrl+K or Cmd+K opens "Nhảy nhanh" (Quick jump).
 
 Menu, page and permission needed to open it
-- "Tổng quan" (Dashboard) `/admin`: any one read permission. Shows only blocks for modules you can read.
+- "Tổng quan" (Dashboard) `/admin`: any one read permission. Shows only what you can read.
+- "Báo cáo" (Reports): `/admin/reports/posts`, `/admin/reports/comments`, `/admin/reports/media`: read on the same module. `/admin/reports/members`: users read. `/admin/reports/broadcasts`: notifications read. `/admin/reports/system`: settings read.
 - "Bài viết" (Posts) `/admin/posts`: posts read. `/admin/posts/new`: posts create.
 - "Bình luận" (Comments) `/admin/comments`: comments read.
 - "Phân loại" (Taxonomy): `/admin/categories`, `/admin/tags`, `/admin/series`: read on categories, tags or series.

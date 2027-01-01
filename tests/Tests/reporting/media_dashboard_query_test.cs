@@ -18,7 +18,7 @@ public sealed class media_dashboard_query_test(host_reporting host) : IAsyncLife
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.MediaFiles.AddRange(
             File(1, "image/jpeg", 100, today, null),
@@ -53,7 +53,7 @@ public sealed class media_dashboard_query_test(host_reporting host) : IAsyncLife
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.MediaFiles.AddRange(
             File(1, "image/jpeg", 500, today),
@@ -93,13 +93,13 @@ public sealed class media_dashboard_query_test(host_reporting host) : IAsyncLife
         Assert.Equal(7, dashboard.Activity.Count);
         var emptyDay = Assert.Single(
             dashboard.Activity,
-            item => item.Date == today.AddDays(-3).ToString("yyyy-MM-dd"));
+            item => item.Date == VietnamDay.Label(today.AddDays(-3)));
         Assert.Equal(0, emptyDay.FileCount);
         Assert.Equal(0, emptyDay.ByteCount);
 
         var videoDay = Assert.Single(
             dashboard.Activity,
-            item => item.Date == today.AddDays(-2).ToString("yyyy-MM-dd"));
+            item => item.Date == VietnamDay.Label(today.AddDays(-2)));
         Assert.Equal(1, videoDay.FileCount);
         Assert.Equal(900, videoDay.ByteCount);
     }
@@ -116,7 +116,7 @@ public sealed class media_dashboard_query_test(host_reporting host) : IAsyncLife
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
-        var today = DateTime.UtcNow.Date;
+        var today = VietnamDay.Today;
 
         db.MediaFiles.AddRange(Enumerable.Range(1, 12).Select(index =>
             File(index, $"application/x-reporting-{index}", index, today)));

@@ -47,6 +47,7 @@ message AdminMediaDashboard {
     int64 images_missing_alt_text = 18;
     repeated MediaActivityDay activity = 20;
     repeated MimeTypeSummary top_mime_types = 21;
+    MediaActivityDay previous_totals = 22;
 }
 
 message FileUpload {

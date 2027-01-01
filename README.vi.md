@@ -23,7 +23,7 @@ VietBlog là một trang blog hoàn chỉnh. Độc giả đọc và lưu bài, 
 
 ### Biên tập viên và quản trị viên
 
-- Xem số liệu về bài viết, lượt xem, thành viên và bình luận.
+- Xem việc cần xử lý ở trang tổng quan, rồi mở báo cáo về bài viết, bình luận, thành viên, gửi tin, thư viện tệp hoặc hệ thống.
 - Viết bài bằng Markdown, lưu nháp, xuất bản.
 - Kiểm duyệt bình luận, quản lý danh mục, thẻ, chuỗi bài và thư viện ảnh.
 - Gửi tin qua email hoặc Telegram, gửi ngay hoặc hẹn giờ, rồi xem hiệu quả.
@@ -127,6 +127,9 @@ Mở **http://localhost:3000**. Trang có sẵn bài viết, tác giả và bìn
 | Tìm bài | Mở `/tim-kiem` hoặc nhấn `Ctrl+K` |
 | Xem bài đã lưu, lịch sử đọc | Mở `/bai-viet-cua-toi` |
 | Sửa hồ sơ, kết nối Telegram | Mở `/ca-nhan` |
+| Xem việc cần xử lý | Mở `/admin` |
+| Xem số liệu chi tiết | Mở **Báo cáo** trong menu quản trị rồi chọn chủ đề. Bấm **Tải CSV** để lưu số liệu từng ngày |
+| Kiểm tra dịch vụ nào đang lỗi | Mở `/admin/reports/system` |
 | Viết bài | Mở `/admin/posts/new`, nhập tiêu đề và nội dung, bấm **Xuất bản** |
 | Kiểm duyệt bình luận | Mở `/admin/comments` |
 | Gửi tin cho người đăng ký | Mở `/admin/newsletter-subscriptions/broadcast` |
@@ -154,7 +157,7 @@ flowchart LR
 | Media | Ảnh và file tải lên |
 | Notification | Gửi email và Telegram |
 | Jobs | Nhập/xuất file, gửi tin hàng loạt |
-| Reporting | Số liệu trang tổng quan |
+| Reporting | Số liệu tổng quan và báo cáo, tình trạng các service |
 | Assistant | Trợ lý AI |
 
 ## Khi gặp lỗi
@@ -173,5 +176,6 @@ Lỗi khác: chạy `docker compose ps -a` để tìm service không ở trạng
 
 - [Chạy, gỡ lỗi và kiểm thử](docs/development.md)
 - [Bản đồ dự án](docs/project-map.md)
+- [Báo cáo quản trị và cách tính số liệu](docs/reports.md)
 - [Triển khai lên máy chủ](DEPLOYMENT.md)
 - [Giám sát hệ thống](observability/README.md)

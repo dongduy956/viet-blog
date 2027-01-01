@@ -93,6 +93,7 @@ export interface AdminIdentityDashboard {
   inactiveUsers: number;
   confirmedUsers: number;
   newUsersInPeriod: number;
+  previousNewUsers?: number;
   loggedInUsersInPeriod: number;
   totalRoles: number;
   activeRoles: number;
@@ -127,6 +128,7 @@ export interface AdminMediaDashboard {
   bytesInPeriod: number;
   imagesMissingAltText: number;
   activity: MediaActivityDay[];
+  previousTotals?: MediaActivityDay;
   topMimeTypes: MimeTypeSummary[];
 }
 
@@ -150,6 +152,7 @@ export interface AdminNotificationDashboard {
   telegramSubscribersInPeriod: number;
   activeAudience: number;
   activity: NotificationActivityDay[];
+  previousTotals?: NotificationActivityDay;
 }
 
 export interface BroadcastActivityDay {
@@ -197,6 +200,30 @@ export interface AdminBroadcastDashboard {
   recentBroadcasts: DashboardBroadcastSummary[];
 }
 
+export interface SystemHealth {
+  checkedAt: string;
+  services?: { service: string; status: "healthy" | "unhealthy" | "unreachable"; milliseconds?: number }[];
+}
+
+export interface TransferProblem {
+  id: string;
+  jobType: "Import" | "Export";
+  resourceType?: string;
+  error?: string;
+  createdAt: string;
+}
+
+/** Imports and exports of every person. Finished ones disappear after `retentionHours`. */
+export interface TransferSummary {
+  waiting?: number;
+  running?: number;
+  completed?: number;
+  failed?: number;
+  withRowErrors?: number;
+  retentionHours?: number;
+  problems?: TransferProblem[];
+}
+
 function dashboardKey(path: string, days: number, limitName: string, limit: number) {
   const query = new URLSearchParams({
     days: String(days),
@@ -211,7 +238,7 @@ const dashboardConfig = {
   shouldRetryOnError: false,
 } as const;
 
-export function useAdminContentDashboard(enabled: boolean, days = 30, topLimit = 5) {
+export function useAdminContentDashboard(enabled: boolean, days = 30, topLimit = 10) {
   return usePrivateApi<AdminContentDashboard>(
     enabled
       ? dashboardKey("/api/admin/dashboard/content", days, "topLimit", topLimit)
@@ -220,7 +247,7 @@ export function useAdminContentDashboard(enabled: boolean, days = 30, topLimit =
   );
 }
 
-export function useAdminIdentityDashboard(enabled: boolean, days = 30, topLimit = 5) {
+export function useAdminIdentityDashboard(enabled: boolean, days = 30, topLimit = 10) {
   return usePrivateApi<AdminIdentityDashboard>(
     enabled
       ? dashboardKey("/api/admin/dashboard/identity", days, "topLimit", topLimit)
@@ -229,7 +256,7 @@ export function useAdminIdentityDashboard(enabled: boolean, days = 30, topLimit 
   );
 }
 
-export function useAdminMediaDashboard(enabled: boolean, days = 30, topLimit = 5) {
+export function useAdminMediaDashboard(enabled: boolean, days = 30, topLimit = 10) {
   return usePrivateApi<AdminMediaDashboard>(
     enabled
       ? dashboardKey("/api/admin/dashboard/media", days, "topLimit", topLimit)
@@ -246,7 +273,7 @@ export function useAdminNotificationDashboard(enabled: boolean, days = 30) {
   );
 }
 
-export function useAdminBroadcastDashboard(enabled: boolean, days = 30, recentLimit = 5) {
+export function useAdminBroadcastDashboard(enabled: boolean, days = 30, recentLimit = 10) {
   return usePrivateApi<AdminBroadcastDashboard>(
     enabled
       ? dashboardKey(
@@ -258,4 +285,12 @@ export function useAdminBroadcastDashboard(enabled: boolean, days = 30, recentLi
       : null,
     dashboardConfig,
   );
+}
+
+export function useAdminSystemHealth(enabled: boolean) {
+  return usePrivateApi<SystemHealth>(enabled ? "/api/admin/dashboard/system" : null, dashboardConfig);
+}
+
+export function useAdminTransferSummary(enabled: boolean) {
+  return usePrivateApi<TransferSummary>(enabled ? "/api/admin/dashboard/transfers" : null, dashboardConfig);
 }

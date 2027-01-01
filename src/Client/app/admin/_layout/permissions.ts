@@ -47,6 +47,12 @@ const ADMIN_ROUTE_PERMISSIONS = [
     actionBit: ACTION_BITS.read,
   },
   { path: "/admin/settings/general", module: "settings", actionBit: ACTION_BITS.read },
+  { path: "/admin/reports/posts", module: "posts", actionBit: ACTION_BITS.read },
+  { path: "/admin/reports/comments", module: "comments", actionBit: ACTION_BITS.read },
+  { path: "/admin/reports/members", module: "users", actionBit: ACTION_BITS.read },
+  { path: "/admin/reports/broadcasts", module: "notifications", actionBit: ACTION_BITS.read },
+  { path: "/admin/reports/media", module: "media", actionBit: ACTION_BITS.read },
+  { path: "/admin/reports/system", module: "settings", actionBit: ACTION_BITS.read },
 ] as const;
 
 function permissionClaims(payload: JwtPayload): string[] {

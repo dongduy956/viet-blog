@@ -18,14 +18,12 @@ public sealed class IdentityDashboardService(
     {
         var canReadUsers = currentUser.HasPermission("users:1");
         var canReadRoles = currentUser.HasPermission("roles:1");
-        var now = DateTime.UtcNow;
-        var days = Math.Clamp(request.Days > 0 ? request.Days : 30, 7, 90);
+        var period = new ReportPeriod(request.Days);
         var topLimit = Math.Clamp(request.TopLimit > 0 ? request.TopLimit : 5, 3, 10);
-        var periodStart = now.Date.AddDays(-(days - 1));
         var response = new AdminIdentityDashboard
         {
-            GeneratedAt = now.ToString("O"),
-            Days = days,
+            GeneratedAt = period.Now.ToString("O"),
+            Days = period.Days,
             CanReadUsers = canReadUsers,
             CanReadRoles = canReadRoles
         };
@@ -43,20 +41,23 @@ public sealed class IdentityDashboardService(
                 user => user.IsEmailConfirmed,
                 cancellationToken);
             response.NewUsersInPeriod = await users.LongCountAsync(
-                user => user.CreatedAt >= periodStart,
+                user => user.CreatedAt >= period.Start,
+                cancellationToken);
+            response.PreviousNewUsers = await users.LongCountAsync(
+                user => user.CreatedAt >= period.PreviousStart && user.CreatedAt < period.Start,
                 cancellationToken);
             response.LoggedInUsersInPeriod = await users.LongCountAsync(
-                user => user.LastLoginAt >= periodStart,
+                user => user.LastLoginAt >= period.Start,
                 cancellationToken);
 
             newUsers = await users
-                .Where(user => user.CreatedAt >= periodStart && user.CreatedAt <= now)
-                .GroupBy(user => user.CreatedAt.Date)
+                .Where(user => user.CreatedAt >= period.Start && user.CreatedAt <= period.Now)
+                .GroupBy(user => user.CreatedAt.AddHours(ReportPeriod.OffsetHours).Date)
                 .Select(group => new { Date = group.Key, Count = group.LongCount() })
                 .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
             loggedInUsers = await users
-                .Where(user => user.LastLoginAt >= periodStart && user.LastLoginAt <= now)
-                .GroupBy(user => user.LastLoginAt!.Value.Date)
+                .Where(user => user.LastLoginAt >= period.Start && user.LastLoginAt <= period.Now)
+                .GroupBy(user => user.LastLoginAt!.Value.AddHours(ReportPeriod.OffsetHours).Date)
                 .Select(group => new { Date = group.Key, Count = group.LongCount() })
                 .ToDictionaryAsync(item => item.Date, item => item.Count, cancellationToken);
         }
@@ -93,7 +94,7 @@ public sealed class IdentityDashboardService(
                 .Take(topLimit));
         }
 
-        for (var date = periodStart; date <= now.Date; date = date.AddDays(1))
+        foreach (var date in period.Dates)
         {
             response.Activity.Add(new IdentityActivityDay
             {

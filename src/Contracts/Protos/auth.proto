@@ -242,6 +242,7 @@ message AdminIdentityDashboard {
     int64 confirmed_users = 13;
     int64 new_users_in_period = 14;
     int64 logged_in_users_in_period = 15;
+    int64 previous_new_users = 16;
     int64 total_roles = 20;
     int64 active_roles = 21;
     int64 system_roles = 22;

@@ -15,7 +15,6 @@ namespace Reporting.Application.Services;
 public sealed class MetricReportService(IReportingUnitOfWork unitOfWork, ICurrentUser currentUser)
 {
     private const int MaxDays = 366;
-    private const int VietnamOffsetHours = 7;
     private static readonly string[] TimeGroups = ["none", "day", "month", "year"];
     private static readonly string[] PostGroups = ["post", "author", "category", "tag"];
 
@@ -173,7 +172,7 @@ public sealed class MetricReportService(IReportingUnitOfWork unitOfWork, ICurren
         {
             case "day" or "month" or "year":
                 var format = groupBy switch { "day" => "yyyy-MM-dd", "month" => "yyyy-MM", _ => "yyyy" };
-                var days = await CountAsync(facts, fact => fact.At.AddHours(VietnamOffsetHours).Date, cancellationToken);
+                var days = await CountAsync(facts, fact => fact.At.AddHours(ReportPeriod.OffsetHours).Date, cancellationToken);
                 return Merge(days.Select(day => (day.Key.ToString(format, CultureInfo.InvariantCulture), day.Value)));
             case "status":
                 return Merge((await CountAsync(facts, fact => fact.Status, cancellationToken)).Select(row => (row.Key, row.Value)));

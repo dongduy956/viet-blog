@@ -2,12 +2,13 @@ using Contracts.Protos.Jobs;
 using Contracts.Results;
 using Jobs.Application.Exports;
 using Jobs.Application.Interfaces;
+using Jobs.Application.Services;
 using Google.Protobuf;
 using Grpc.Core;
 
 namespace Jobs.Grpc.Services;
 
-public sealed class JobGrpcServiceImpl(IJobService jobs) : JobGrpcService.JobGrpcServiceBase
+public sealed class JobGrpcServiceImpl(IJobService jobs, TransferSummaryService transferSummary) : JobGrpcService.JobGrpcServiceBase
 {
     public const string ExportPolicy = "ExportJob";
 
@@ -296,6 +297,13 @@ public sealed class JobGrpcServiceImpl(IJobService jobs) : JobGrpcService.JobGrp
         var result = await jobs.ListTransfersAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }
+
+    public override async Task<TransferSummary> GetTransferSummary(
+        TransferSummaryQuery request,
+        ServerCallContext context) =>
+        (await transferSummary.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
     public override async Task DownloadJob(
         JobLookup request,
         IServerStreamWriter<ExportFileChunk> responseStream,

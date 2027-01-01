@@ -1,19 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { dailyColumns, dailyCsv, dailyRows, periodChange, transferSummary } from "../../src/Client/libs/dailyReport";
+import { dailyColumns, dailyCsv, dailyRows, periodChange } from "../../src/Client/libs/dailyReport";
 
 describe("daily reports", () => {
-  test("counts incomplete imports and failed exports by UTC creation date", () => {
-    const counts = transferSummary([
-      { kind: "import", status: "warning", createdAt: "2026-12-01T00:00:00Z" },
-      { kind: "import", status: "success", createdAt: "2026-11-30T23:59:59Z" },
-      { kind: "export", status: "error", createdAt: "2026-12-07T10:00:00Z" },
-      { kind: "export", status: "pending", createdAt: "2026-12-07T19:00:00Z" },
-    ], 7, new Date("2026-12-07T12:00:00Z"));
-    expect(counts.import.warning).toBe(1);
-    expect(counts.import.success).toBe(0);
-    expect(counts.export.error).toBe(1);
-    expect(counts.export.pending).toBe(0);
-  });
   test("joins by date and distinguishes omitted protobuf zeroes from missing source days", () => {
     const columns = [
       ...dailyColumns([{ date: "2026-12-02", views: 2 }, { date: "2026-12-01" }], { views: "Views" }),
