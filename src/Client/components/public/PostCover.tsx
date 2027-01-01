@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { useMediaFile } from "@/services/mediaService";
 import { getFallbackCover } from "@/libs/publicContent";
 
@@ -14,10 +15,12 @@ interface PostCoverProps {
 export function PostCover({ postId, mediaId, alt, className = "" }: PostCoverProps) {
     const { data } = useMediaFile(mediaId);
     return (
-        <img
+        <Image
+            fill
+            unoptimized
             src={data?.url || getFallbackCover(postId)}
             alt={alt}
-            className={`h-full w-full object-cover ${className}`}
+            className={`object-cover ${className}`}
         />
     );
 }

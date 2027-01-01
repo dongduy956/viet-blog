@@ -15,6 +15,8 @@
     <PackageReference Include="Grpc.Core.Api" />
     <PackageReference Include="Grpc.Net.Client" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <!-- JwtBearer still resolves 10.0.2, which is affected by GHSA-jhxf-6qff-p2jg. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="protobuf-net" />
 
     <PackageReference Include="Grpc.Tools">

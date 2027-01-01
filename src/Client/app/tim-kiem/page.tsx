@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AppstoreOutlined, CloseOutlined, SearchOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import { App } from "antd";
 import { usePublicPostViews } from "@/hooks/usePublicPostViews";
@@ -30,6 +30,7 @@ function SearchContent() {
   const tags = [...new Set(params.getAll("tag").map(tag => tag.replace(/^#/, "")).filter(Boolean))];
   const time = params.getAll("time").find(value => ["24h", "7d", "30d", "1y"].includes(value)) ?? "all";
   const durations = ["<5", "5-10", ">10"].filter(value => params.getAll("duration").includes(value));
+  const router = useRouter();
   const { isAuthenticated } = useAuthSession();
   const { data: saved, mutate: refreshSaved } = useSavedPostIds(isAuthenticated);
   const { trigger: save } = useSavePost();
@@ -105,7 +106,7 @@ function SearchContent() {
 
   async function toggleSave(id: number) {
     if (!isAuthenticated) {
-      window.location.assign("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
+      router.push("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
       return;
     }
     try {

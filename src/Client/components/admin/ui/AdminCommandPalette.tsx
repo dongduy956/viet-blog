@@ -65,12 +65,17 @@ export function AdminCommandPalette({
   const inputRef = useRef<HTMLInputElement>(null);
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
-  useEffect(() => {
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
     if (!open) {
       setQuery("");
       setActiveIndex(0);
-      return;
     }
+  }
+
+  useEffect(() => {
+    if (!open) return;
 
     const timer = window.setTimeout(() => {
       inputRef.current?.focus();
@@ -154,9 +159,11 @@ export function AdminCommandPalette({
     return { groupedEntries: grouped, orderedEntries: ordered };
   }, [filteredEntries]);
 
-  useEffect(() => {
+  const [indexedResults, setIndexedResults] = useState({ query, count: orderedEntries.length });
+  if (indexedResults.query !== query || indexedResults.count !== orderedEntries.length) {
+    setIndexedResults({ query, count: orderedEntries.length });
     setActiveIndex(0);
-  }, [query, orderedEntries.length]);
+  }
 
   useEffect(() => {
     if (!open || orderedEntries.length === 0) return;

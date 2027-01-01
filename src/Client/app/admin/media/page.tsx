@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import {
   App,
   Button,
@@ -360,13 +361,15 @@ export default function AdminMediaPage() {
               type="button"
               onClick={() => setPreviewItem(item)}
               aria-label={`${dict.adminMedia.preview}: ${displayName}`}
-              className="h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
+              className="relative h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
             >
               {isImage ? (
-                <img
+                <Image
+                  fill
+                  unoptimized
                   src={item.url}
                   alt={item.altText || displayName}
-                  className="h-full w-full object-cover"
+                  className="object-cover"
                 />
               ) : (
                 <FilePdfOutlined className="text-lg text-rose-500" />
@@ -609,13 +612,15 @@ export default function AdminMediaPage() {
                     type="button"
                     onClick={() => setPreviewItem(item)}
                     aria-label={`${dict.adminMedia.preview}: ${displayName}`}
-                    className="h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
+                    className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
                   >
                     {isImage ? (
-                      <img
+                      <Image
+                        fill
+                        unoptimized
                         src={item.url}
                         alt={item.altText || displayName}
-                        className="h-full w-full object-cover"
+                        className="object-cover"
                       />
                     ) : (
                       <FilePdfOutlined className="text-2xl text-rose-500" />
@@ -725,13 +730,15 @@ export default function AdminMediaPage() {
                     type="button"
                     onClick={() => setPreviewItem(item)}
                     aria-label={`${dict.adminMedia.preview}: ${displayName}`}
-                    className="aspect-[16/10] w-full flex items-center justify-center bg-[var(--surface-muted)] border-b border-[var(--border-subtle)] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
+                    className="relative aspect-[16/10] w-full flex items-center justify-center bg-[var(--surface-muted)] border-b border-[var(--border-subtle)] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
                   >
                     {isImage ? (
-                      <img
+                      <Image
+                        fill
+                        unoptimized
                         src={item.url}
                         alt={item.altText || displayName}
-                        className="h-full w-full object-cover"
+                        className="object-cover"
                       />
                     ) : (
                       <FilePdfOutlined className="text-4xl text-rose-500" />
@@ -878,11 +885,13 @@ export default function AdminMediaPage() {
           {file && (
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-hidden">
               {previewUrl ? (
-                <div className="aspect-[16/10] w-full bg-[var(--surface-muted)] overflow-hidden border-b border-[var(--border-subtle)]">
-                  <img
+                <div className="relative aspect-[16/10] w-full bg-[var(--surface-muted)] overflow-hidden border-b border-[var(--border-subtle)]">
+                  <Image
+                    fill
+                    unoptimized
                     src={previewUrl}
                     alt={altText || file.name}
-                    className="h-full w-full object-contain"
+                    className="object-contain"
                   />
                 </div>
               ) : (
@@ -972,14 +981,17 @@ export default function AdminMediaPage() {
           <div className="space-y-4">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] overflow-hidden flex items-center justify-center min-h-[220px] max-h-[420px]">
               {previewItem.mimeType.startsWith("image/") ? (
-                <img
+                <Image
+                  unoptimized
+                  width={680}
+                  height={420}
                   src={previewItem.url}
                   alt={
                     previewItem.altText ||
                     previewItem.originalFileName ||
                     previewItem.fileName
                   }
-                  className="max-h-[400px] w-auto max-w-full object-contain"
+                  className="h-auto max-h-[400px] w-auto max-w-full object-contain"
                 />
               ) : (
                 <div className="py-10 text-center space-y-2">

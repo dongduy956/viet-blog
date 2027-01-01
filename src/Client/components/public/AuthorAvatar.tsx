@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { getInitials } from "@/libs/publicContent";
 
 interface AuthorAvatarProps {
@@ -13,7 +14,8 @@ interface AuthorAvatarProps {
 export function AuthorAvatar({ name, src, size = 40, className = "" }: AuthorAvatarProps) {
     if (src) {
         return (
-            <img
+            <Image
+                unoptimized
                 src={src}
                 alt={name}
                 width={size}

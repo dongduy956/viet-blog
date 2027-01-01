@@ -7,7 +7,9 @@ import React, {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
 } from "react";
+import { useHydrated } from "@/hooks/useHydrated";
 
 export type ThemeMode = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
@@ -21,33 +23,44 @@ interface ThemeContextType {
 }
 
 const THEME_STORAGE_KEY = "devpulse_theme";
+const DARK_SCHEME_QUERY = "(prefers-color-scheme: dark)";
+
+function subscribeToSystemTheme(onChange: () => void) {
+  const media = window.matchMedia(DARK_SCHEME_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function readSystemTheme(): ResolvedTheme {
+  return window.matchMedia(DARK_SCHEME_QUERY).matches ? "dark" : "light";
+}
+
+function readStoredTheme(): ThemeMode {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    return saved === "light" || saved === "dark" ? saved : "system";
+  } catch {
+    return "system";
+  }
+}
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [theme, setThemeState] = useState<ThemeMode>("system");
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>("light");
-  const [mounted, setMounted] = useState(false);
-
-  // Detect system preference on mount & listen for OS theme changes
-  useEffect(() => {
-    setMounted(true);
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    setSystemTheme(media.matches ? "dark" : "light");
-
-    const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeMode | null;
-    if (saved === "light" || saved === "dark" || saved === "system") {
-      setThemeState(saved);
-    }
-
-    const listener = (e: MediaQueryListEvent) => {
-      setSystemTheme(e.matches ? "dark" : "light");
-    };
-    media.addEventListener("change", listener);
-    return () => media.removeEventListener("change", listener);
-  }, []);
+  const hydrated = useHydrated();
+  const systemTheme = useSyncExternalStore<ResolvedTheme>(
+    subscribeToSystemTheme,
+    readSystemTheme,
+    () => "light"
+  );
+  const storedTheme = useMemo<ThemeMode>(
+    () => (hydrated ? readStoredTheme() : "system"),
+    [hydrated]
+  );
+  const [selectedTheme, setSelectedTheme] = useState<ThemeMode | null>(null);
+  const theme = selectedTheme ?? storedTheme;
 
   const resolvedTheme: ResolvedTheme = useMemo(() => {
     if (theme === "system") return systemTheme;
@@ -58,7 +71,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
 
   // Keep DOM class & localStorage synchronized
   useEffect(() => {
-    if (!mounted) return;
+    if (!hydrated) return;
     const root = document.documentElement;
     if (isDark) {
       root.classList.add("dark");
@@ -67,10 +80,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({
       root.classList.remove("dark");
       root.style.colorScheme = "light";
     }
-  }, [isDark, mounted]);
+  }, [isDark, hydrated]);
 
   const setTheme = useCallback((newTheme: ThemeMode) => {
-    setThemeState(newTheme);
+    setSelectedTheme(newTheme);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, newTheme);
     } catch {

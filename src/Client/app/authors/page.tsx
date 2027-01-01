@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Suspense, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { App } from "antd";
 import { CloseOutlined, SearchOutlined, TeamOutlined } from "@ant-design/icons";
 import { FilterSelect } from "@/components/public/FilterSelect";
@@ -38,6 +38,7 @@ function Directory() {
   const [visible, setVisible] = useState(12);
   const input = useRef<HTMLInputElement>(null);
   const { message } = App.useApp();
+  const router = useRouter();
   const { user, isAuthenticated, isSessionLoading } = useAuthSession();
   const following = useFollowingUserIds(isAuthenticated);
   const followingIds = new Set(following.data?.userIds ?? []);
@@ -73,7 +74,7 @@ function Directory() {
 
   async function toggleFollow(id: number) {
     if (!isAuthenticated) {
-      window.location.assign("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
+      router.push("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
       return;
     }
     const remove = followingIds.has(id);

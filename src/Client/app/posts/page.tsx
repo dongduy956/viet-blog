@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { App } from "antd";
 import { AppstoreOutlined, ReadOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import { FilterSelect } from "@/components/public/FilterSelect";
@@ -33,6 +33,7 @@ function Archive() {
   const category = params.get("category") || "";
   const sortBy = params.get("sort") === "popular" ? "popular" : "newest";
   const list = params.get("view") === "list";
+  const router = useRouter();
   const { isAuthenticated } = useAuthSession();
   const { data: saved, mutate: refreshSaved } = useSavedPostIds(isAuthenticated);
   const { trigger: save } = useSavePost();
@@ -50,7 +51,7 @@ function Archive() {
 
   async function toggleSave(id: number) {
     if (!isAuthenticated) {
-      window.location.assign("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
+      router.push("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
       return;
     }
     try {

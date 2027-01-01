@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { App } from "antd";
 import { AppstoreOutlined, MoreOutlined } from "@ant-design/icons";
 import { topicStyle } from "@/components/public/topicStyle";
@@ -22,6 +23,7 @@ export default function HomePage() {
   const { dict } = useLanguage();
   const { message } = App.useApp();
   const [topic, setTopic] = useState("");
+  const router = useRouter();
   const { isAuthenticated } = useAuthSession();
   const { data: saved, mutate: refreshSaved } = useSavedPostIds(isAuthenticated);
   const { trigger: save } = useSavePost();
@@ -56,7 +58,7 @@ export default function HomePage() {
 
   async function toggleSave(id: number) {
     if (!isAuthenticated) {
-      window.location.assign("/login?returnUrl=" + encodeURIComponent(window.location.pathname));
+      router.push("/login?returnUrl=" + encodeURIComponent(window.location.pathname));
       return;
     }
     try {

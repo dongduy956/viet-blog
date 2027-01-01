@@ -9,6 +9,7 @@ import React, {
   useState,
 } from "react";
 import { I18nextProvider } from "react-i18next";
+import { useHydrated } from "@/hooks/useHydrated";
 import i18n from "@/locales/i18n";
 import {
   Locale,
@@ -26,6 +27,14 @@ interface LanguageContextType {
 
 const LANGUAGE_STORAGE_KEY = "devpulse_lang";
 
+function readStoredLocale(): Locale {
+  try {
+    return localStorage.getItem(LANGUAGE_STORAGE_KEY) === "en" ? "en" : "vi";
+  } catch {
+    return "vi";
+  }
+}
+
 const LanguageContext = createContext<LanguageContextType | undefined>(
   undefined
 );
@@ -33,23 +42,21 @@ const LanguageContext = createContext<LanguageContextType | undefined>(
 export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => {
-  const [locale, setLocaleState] = useState<Locale>("vi");
+  const hydrated = useHydrated();
+  const storedLocale = useMemo<Locale>(
+    () => (hydrated ? readStoredLocale() : "vi"),
+    [hydrated]
+  );
+  const [selectedLocale, setSelectedLocale] = useState<Locale | null>(null);
+  const locale = selectedLocale ?? storedLocale;
+
   useEffect(() => {
-    const saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) as Locale | null;
-    if (saved === "vi" || saved === "en") {
-      setLocaleState(saved);
-      document.documentElement.lang = saved;
-      i18n.changeLanguage(saved);
-    } else {
-      document.documentElement.lang = "vi";
-      i18n.changeLanguage("vi");
-    }
-  }, []);
+    document.documentElement.lang = locale;
+    i18n.changeLanguage(locale);
+  }, [locale]);
 
   const setLocale = useCallback((newLocale: Locale) => {
-    setLocaleState(newLocale);
-    document.documentElement.lang = newLocale;
-    i18n.changeLanguage(newLocale);
+    setSelectedLocale(newLocale);
     try {
       localStorage.setItem(LANGUAGE_STORAGE_KEY, newLocale);
     } catch {
@@ -66,12 +73,12 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({
     return translations[locale];
   }, [locale]);
 
-  const t = useCallback(
-    (key: string, options?: Record<string, unknown>) => {
-      return i18n.t(key, options);
-    },
-    []
-  );
+  // Bound to the locale being rendered: i18n itself only switches after the commit.
+  const t = useMemo(() => {
+    const translate = i18n.getFixedT(locale);
+    return (key: string, options?: Record<string, unknown>) =>
+      translate(key, options);
+  }, [locale]);
 
   const value = useMemo(
     () => ({

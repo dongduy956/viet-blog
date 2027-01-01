@@ -3,7 +3,7 @@
 import { FilterSelect } from "@/components/public/FilterSelect";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { App } from "antd";
 import { ReadOutlined } from "@ant-design/icons";
 import { ArticleCard } from "@/components/public/HomeStories";
@@ -51,6 +51,7 @@ export function CategoryFeed(props: FeedProps) {
   const sort = params.get("sort") === "popular" ? "popular" : "";
   const durationParam = params.get("duration") || "";
   const duration = readingTimeRanges(durationParam).length ? durationParam : "";
+  const router = useRouter();
   const { isAuthenticated } = useAuthSession();
   const { data: saved, mutate: refreshSaved } = useSavedPostIds(isAuthenticated);
   const { trigger: save } = useSavePost();
@@ -64,7 +65,7 @@ export function CategoryFeed(props: FeedProps) {
 
   async function toggleSave(id: number) {
     if (!isAuthenticated) {
-      window.location.assign("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
+      router.push("/login?returnUrl=" + encodeURIComponent(window.location.pathname + window.location.search));
       return;
     }
     try {

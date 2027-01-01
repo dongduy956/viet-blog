@@ -84,12 +84,16 @@ export default function RolesPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  useEffect(() => {
+  // Restart paging during render so a new filter is never requested with the old cursor.
+  const filterValues = [debouncedSearch, isSystem, isActive, dateRange];
+  const [pagedFilterValues, setPagedFilterValues] = useState(filterValues);
+  if (filterValues.some((value, index) => value !== pagedFilterValues[index])) {
+    setPagedFilterValues(filterValues);
     setBefore(undefined);
     setAfter(undefined);
     setPageHistory([]);
     setSelectedRowKeys([]);
-  }, [debouncedSearch, isSystem, isActive, dateRange]);
+  }
 
   const createdAtFrom = dateRange?.[0]
     ? dateRange[0].startOf("day").toISOString()

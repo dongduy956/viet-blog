@@ -112,7 +112,7 @@ export default function UsersPage() {
     [dayjs.Dayjs | null, dayjs.Dayjs | null] | null
   >(null);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
+  const [currentUserId] = useState(getCurrentUserIdFromAccessToken);
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
   const limit = 50;
 
@@ -123,12 +123,16 @@ export default function UsersPage() {
     return () => clearTimeout(timer);
   }, [search]);
 
-  useEffect(() => {
+  // Restart paging during render so a new filter is never requested with the old cursor.
+  const filterValues = [debouncedSearch, isActive, selectedRoleIds, dateRange];
+  const [pagedFilterValues, setPagedFilterValues] = useState(filterValues);
+  if (filterValues.some((value, index) => value !== pagedFilterValues[index])) {
+    setPagedFilterValues(filterValues);
     setBefore(undefined);
     setAfter(undefined);
     setPageHistory([]);
     setSelectedRowKeys([]);
-  }, [debouncedSearch, isActive, selectedRoleIds, dateRange]);
+  }
 
   const createdAtFrom = dateRange?.[0]
     ? dateRange[0].startOf("day").toISOString()
@@ -168,17 +172,6 @@ export default function UsersPage() {
   const items = useMemo(() => data?.users ?? [], [data?.users]);
   const roles = useMemo(() => rolesData?.roles ?? [], [rolesData?.roles]);
   const afterCursor = data?.after ?? undefined;
-
-  useEffect(() => {
-    setCurrentUserId(getCurrentUserIdFromAccessToken());
-  }, []);
-
-  useEffect(() => {
-    if (currentUserId == null) return;
-    setSelectedRowKeys((previous) =>
-      previous.filter((id) => id !== currentUserId),
-    );
-  }, [currentUserId]);
 
   const resetFilters = () => {
     setSearch("");
@@ -265,13 +258,10 @@ export default function UsersPage() {
         isActive: editing.isActive ?? true,
         roleIds: editing.roles?.map((role) => role.id) ?? [],
       });
-      setAvatarPreview(editing.avatarUrl || null);
     } else {
       form.resetFields();
       form.setFieldsValue({ isActive: true });
-      setAvatarPreview(null);
     }
-    setAvatarFile(null);
   }, [drawerOpen, editing, form]);
 
   const openCreateDrawer = () => {

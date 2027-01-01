@@ -33,7 +33,7 @@ public class ElasticsearchTests
             ["lowercase", "ascii_folding", "reverse", "edge_ngram_2_20", "reverse"],
             settings.GetProperty("analysis").GetProperty("analyzer").GetProperty(ElasticsearchAnalysis.SuffixShortAnalyzer).GetProperty("filter")
                 .EnumerateArray()
-                .Select(value => value.GetString())
+                .Select(value => value.GetString()!)
                 .ToArray());
         Assert.False(root.GetProperty("mappings").GetProperty("dynamic").GetBoolean());
         Assert.Equal(
