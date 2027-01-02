@@ -598,7 +598,15 @@ namespace Auth.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notified_at");
+
                     b.HasKey("FollowerId", "FollowingId");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("idx_user_follows_to_notify")
+                        .HasFilter("notified_at IS NULL");
 
                     b.HasIndex("FollowerId", "CreatedAt", "FollowingId")
                         .IsDescending(false, true, true)

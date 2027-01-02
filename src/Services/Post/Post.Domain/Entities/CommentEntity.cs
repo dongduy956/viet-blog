@@ -5,6 +5,8 @@ public class CommentEntity
     public long Id { get; set; }
     public long PostId { get; set; }
     public long? ParentId { get; set; }
+    // The direct target when a reply is displayed under the thread root.
+    public long? ReplyToId { get; set; }
     public long? UserId { get; set; }
     public string? AuthorName { get; set; }
     public string? AuthorEmail { get; set; }

@@ -36,6 +36,8 @@ builder.Services.AddOptions<ExportSourceOptions>()
 
 if (builder.Configuration.GetValue<bool>("Worker"))
 {
+    builder.Services.AddScoped<IReaderNotificationSource, Auth.Application.Services.FollowerNotificationService>();
+    builder.Services.AddHostedService<ReaderNotificationWorker>();
     builder.Services.AddDbSinkServices<RoleKafka>();
     builder.Services.AddKafkaSinkServices<
         RoleElsSink,

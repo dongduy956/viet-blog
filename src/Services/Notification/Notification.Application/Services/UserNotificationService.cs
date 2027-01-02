@@ -14,6 +14,7 @@ public sealed class UserNotificationService(NotificationDbContext db)
         var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 10, 1, 50);
         var rows = await db.UserNotifications.AsNoTracking()
             .Where(row => row.RecipientId == userId && (request.BeforeId <= 0 || row.Id < request.BeforeId))
+            .Where(row => !request.UnreadOnly || row.ReadAt == null)
             .OrderByDescending(row => row.Id).Take(limit + 1).ToListAsync(cancellationToken);
         var response = new MyNotificationCatalog
         {

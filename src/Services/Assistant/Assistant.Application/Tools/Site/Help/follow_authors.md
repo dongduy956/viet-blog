@@ -14,6 +14,7 @@ Where to see them
 - Your own follower count is on `/ca-nhan`.
 
 What following does
+- The author receives a bell notification with your display name and a link to your public profile. Repeatedly following the same author while the notification is stored does not create duplicates.
 - When the author publishes an article, you get a notification under the bell at the top of the page. It can take a minute or two.
 - It keeps a list of authors so their pages are easy to reach.
 - It does not send e-mail or Telegram messages.

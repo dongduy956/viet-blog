@@ -116,7 +116,7 @@ export function PublicHeader() {
               <span className="size-9 rounded-full bg-(--surface-muted)" />
             ) : isAuthenticated ? (
               <>
-                <NotificationBell className={iconButton} />
+                {user && <NotificationBell key={user.id} userId={user.id} className={iconButton} />}
                 <Dropdown menu={{ items: accountMenu }} trigger={["click"]} placement="bottomRight">
                   <button type="button" aria-label={`${dict.nav.profile} · ${name}`} aria-haspopup="menu"
                     className="flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full p-1 text-foreground hover:bg-(--surface-muted) sm:pr-3">

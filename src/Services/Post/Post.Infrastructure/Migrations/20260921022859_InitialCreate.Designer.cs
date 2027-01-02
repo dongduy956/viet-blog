@@ -182,6 +182,10 @@ namespace Post.Infrastructure.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("post_id");
 
+                    b.Property<long?>("ReplyToId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("reply_to_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -241,7 +245,15 @@ namespace Post.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notified_at");
+
                     b.HasKey("CommentId", "UserId");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("idx_comment_likes_to_notify")
+                        .HasFilter("notified_at IS NULL");
 
                     b.HasIndex("UserId")
                         .HasDatabaseName("idx_comment_likes_user");

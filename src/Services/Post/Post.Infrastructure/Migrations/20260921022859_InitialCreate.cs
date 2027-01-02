@@ -198,6 +198,7 @@ namespace Post.Infrastructure.Migrations
                         .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
                     post_id = table.Column<long>(type: "bigint", nullable: false),
                     parent_id = table.Column<long>(type: "bigint", nullable: true),
+                    reply_to_id = table.Column<long>(type: "bigint", nullable: true),
                     user_id = table.Column<long>(type: "bigint", nullable: true),
                     author_name = table.Column<string>(type: "character varying(150)", maxLength: 150, nullable: true),
                     author_email = table.Column<string>(type: "character varying(254)", maxLength: 254, nullable: true),
@@ -376,7 +377,8 @@ namespace Post.Infrastructure.Migrations
                 {
                     comment_id = table.Column<long>(type: "bigint", nullable: false),
                     user_id = table.Column<long>(type: "bigint", nullable: false),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    notified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -426,6 +428,12 @@ namespace Post.Infrastructure.Migrations
                 table: "categories",
                 column: "slug",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "idx_comment_likes_to_notify",
+                table: "comment_likes",
+                column: "created_at",
+                filter: "notified_at IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "idx_comment_likes_user",

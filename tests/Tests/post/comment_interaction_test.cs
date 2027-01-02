@@ -175,6 +175,44 @@ public sealed class comment_interaction_test(host_post host)
     }
 
     [Fact]
+    public async Task replies_to_replies_and_likes_notify_only_the_direct_recipient()
+    {
+        var post = await AddPostAsync();
+        var first = await CommentAsync(post.Id, "First", Reader);
+        var reply = await CommentAsync(post.Id, "Reply", Other, first);
+        var answer = await CommentAsync(post.Id, "Answer", Reader, reply);
+        await Client.LikeCommentAsync(new CommentLookup { Id = reply }, As(Other));
+        await Client.LikeCommentAsync(new CommentLookup { Id = reply }, As(Reader));
+        await Client.LikeCommentAsync(new CommentLookup { Id = first }, As(Other));
+        await Client.UnlikeCommentAsync(new CommentLookup { Id = first }, As(Other));
+
+        var news = new News();
+        await SendAsync(news, 9);
+        await SendAsync(news, 9);
+
+        var direct = Assert.Single(news.Sent, item => item.EventId == $"comment-{answer}-reply");
+        Assert.Equal(Other, Assert.Single(direct.RecipientIds));
+        var like = Assert.Single(news.Sent, item => item.Kind == UserNotificationKinds.CommentLike &&
+            item.Url.StartsWith($"/posts/{post.Slug}#"));
+        Assert.Equal(Other, Assert.Single(like.RecipientIds));
+        Assert.Equal($"/posts/{post.Slug}#comment-{reply}", like.Url);
+    }
+
+    [Fact]
+    public async Task hidden_posts_do_not_generate_comment_or_like_notifications()
+    {
+        var post = await AddPostAsync();
+        var comment = await CommentAsync(post.Id, "First", Reader);
+        await Client.LikeCommentAsync(new CommentLookup { Id = comment }, As(Other));
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<PostDbContext>();
+        await db.Posts.Where(row => row.Id == post.Id).ExecuteUpdateAsync(update => update.SetProperty(row => row.Status, "draft"));
+        var news = new News();
+        await SendAsync(news, 9);
+        Assert.DoesNotContain(news.Sent, item => item.Url.StartsWith($"/posts/{post.Slug}"));
+    }
+
+    [Fact]
     public async Task news_is_sent_later_when_sending_fails()
     {
         var post = await AddPostAsync();

@@ -42,10 +42,11 @@ message MyNotificationQuery {
     // Only notifications older than this one.
     int64 before_id = 1;
     int32 limit = 2;
+    bool unread_only = 3;
 }
 message MyNotification {
     int64 id = 1;
-    // comment_reply, post_comment or followed_post
+    // comment_reply, post_comment, followed_post, comment_like or new_follower
     string kind = 2;
     string actor_name = 3;
     string title = 4;

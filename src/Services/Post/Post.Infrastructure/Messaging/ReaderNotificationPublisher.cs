@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Contracts.Events;
 using KafkaFlow.Producers;
-using Post.Domain.Interfaces;
 
 namespace Post.Infrastructure.Messaging;
 

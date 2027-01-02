@@ -1,6 +1,13 @@
-using Post.Application.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
 
-namespace Post.Grpc.Services;
+namespace Contracts.Common;
+
+public interface IReaderNotificationSource
+{
+    Task SendDueAsync(CancellationToken cancellationToken = default);
+}
 
 public sealed class ReaderNotificationWorker(
     IServiceScopeFactory scopes,
@@ -18,7 +25,7 @@ public sealed class ReaderNotificationWorker(
                 try
                 {
                     await using var scope = scopes.CreateAsyncScope();
-                    await scope.ServiceProvider.GetRequiredService<ReaderNotificationService>().SendDueAsync(stoppingToken);
+                    await scope.ServiceProvider.GetRequiredService<IReaderNotificationSource>().SendDueAsync(stoppingToken);
                 }
                 catch (Exception exception) when (!stoppingToken.IsCancellationRequested)
                 {

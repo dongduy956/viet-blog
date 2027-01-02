@@ -81,6 +81,7 @@ CREATE TABLE user_follows (
     follower_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     following_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    notified_at TIMESTAMPTZ NULL,
     PRIMARY KEY (follower_id, following_id),
     CONSTRAINT ck_user_follows_not_self CHECK (follower_id <> following_id)
 );
@@ -92,6 +93,9 @@ ON user_follows(following_id, created_at DESC, follower_id DESC);
 
 CREATE INDEX idx_user_follows_following
 ON user_follows(follower_id, created_at DESC, following_id DESC);
+
+CREATE INDEX idx_user_follows_to_notify
+ON user_follows(created_at) WHERE notified_at IS NULL;
 
 ALTER TABLE user_roles REPLICA IDENTITY FULL;
 
@@ -807,6 +811,7 @@ CREATE TABLE comments (
     post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
 
     parent_id BIGINT NULL REFERENCES comments(id),
+    reply_to_id BIGINT NULL,
 
     user_id BIGINT NULL REFERENCES users(id) ON DELETE SET NULL,
 
@@ -866,12 +871,16 @@ CREATE TABLE comment_likes (
     user_id BIGINT NOT NULL,
 
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    notified_at TIMESTAMPTZ NULL,
 
     PRIMARY KEY (comment_id, user_id)
 );
 
 CREATE INDEX idx_comment_likes_user
 ON comment_likes(user_id);
+
+CREATE INDEX idx_comment_likes_to_notify
+ON comment_likes(created_at) WHERE notified_at IS NULL;
 
 CREATE TABLE comment_reports (
     comment_id BIGINT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
@@ -1197,11 +1206,11 @@ INSERT INTO role_permissions (role_id, module_id, permission_mask)
 SELECT 710002, id, CASE WHEN code = 'posts' THEN 31 WHEN code IN ('categories', 'tags', 'series', 'media', 'comments', 'short_links') THEN 15 ELSE 1 END FROM modules
 WHERE code <> 'audit_logs'
 ON CONFLICT DO NOTHING;
-INSERT INTO user_follows (follower_id, following_id, created_at)
-SELECT 710002, 710000 + ordinal, now() - (ordinal || ' days')::interval FROM generate_series(3, 18) ordinal
+INSERT INTO user_follows (follower_id, following_id, created_at, notified_at)
+SELECT 710002, 710000 + ordinal, now() - (ordinal || ' days')::interval, now() FROM generate_series(3, 18) ordinal
 ON CONFLICT DO NOTHING;
-INSERT INTO user_follows (follower_id, following_id, created_at)
-SELECT 710000 + follower, 710003 + ((follower + step) % 32), now() - (step || ' days')::interval
+INSERT INTO user_follows (follower_id, following_id, created_at, notified_at)
+SELECT 710000 + follower, 710003 + ((follower + step) % 32), now() - (step || ' days')::interval, now()
 FROM generate_series(3, 34) follower CROSS JOIN generate_series(1, 5) step
 WHERE 710000 + follower <> 710003 + ((follower + step) % 32)
 ON CONFLICT DO NOTHING;

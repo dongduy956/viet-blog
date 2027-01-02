@@ -213,6 +213,9 @@ public class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbContext(
         modelBuilder.Entity<UserFollowEntity>(entity =>
         {
             entity.ToTable("user_follows");
+            entity.Property(e => e.NotifiedAt).HasColumnName("notified_at");
+            entity.HasIndex(e => e.CreatedAt).HasFilter("notified_at IS NULL")
+                .HasDatabaseName("idx_user_follows_to_notify");
             entity.HasKey(e => new { e.FollowerId, e.FollowingId });
             entity.Property(e => e.FollowerId).HasColumnName("follower_id");
             entity.Property(e => e.FollowingId).HasColumnName("following_id");

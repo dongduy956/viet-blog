@@ -35,7 +35,7 @@ builder.Services.AddOptions<ExportSourceOptions>()
 
 if (builder.Configuration.GetValue<bool>("Worker"))
 {
-    builder.Services.AddScoped<ReaderNotificationService>();
+    builder.Services.AddScoped<IReaderNotificationSource, ReaderNotificationService>();
     builder.Services.AddHostedService<ReaderNotificationWorker>();
     builder.Services.AddDbSinkServices<PostKafka>();
     builder.Services.AddDbSinkServices<CommentKafka>();

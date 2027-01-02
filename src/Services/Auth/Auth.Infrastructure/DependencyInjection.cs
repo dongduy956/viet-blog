@@ -4,6 +4,7 @@ using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Services;
 using Auth.Infrastructure.Sinks;
 using Contracts.Common;
+using Contracts.Events;
 using Contracts.Configurations;
 using Contracts.Interfaces;
 using Elasticsearch;
@@ -83,9 +84,13 @@ public static class DependencyInjection
             services.AddKafkaFlowHostedService(kafka => kafka
                 .AddCluster(cluster => cluster
                     .WithBrokers(brokers)
+                    .CreateTopicIfNotExists(UserNotificationTopics.Notification)
+                    .AddProducer(ReaderNotificationPublisher.ProducerName, producer => producer
+                        .DefaultTopic(UserNotificationTopics.Notification))
                     .AddProducer(MailEventPublisher.ProducerName, producer => producer
                         .DefaultTopic(MailEventPublisher.TopicName))));
             services.AddSingleton<IMailEventPublisher, MailEventPublisher>();
+            services.AddSingleton<IReaderNotificationPublisher, ReaderNotificationPublisher>();
         }
         else
         {

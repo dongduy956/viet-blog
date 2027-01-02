@@ -24,7 +24,7 @@ public sealed class SqlIndexModelTests
             "idx_users_admin_cursor", "idx_roles_admin_cursor",
             "idx_refresh_tokens_expires_at", "idx_refresh_tokens_session_cursor",
             "idx_modules_sort_not_deleted", "idx_actions_sort_not_deleted",
-            "idx_user_follows_followers", "idx_user_follows_following", "idx_external_logins_user",
+            "idx_user_follows_to_notify", "idx_user_follows_followers", "idx_user_follows_following", "idx_external_logins_user",
             "idx_audit_logs_admin_cursor", "idx_audit_logs_actor_cursor", "idx_audit_logs_entity_cursor");
         AssertIndex(model.FindEntityType(typeof(RoleEntity))!, "idx_roles_admin_cursor",
             [nameof(RoleEntity.CreatedAt), nameof(RoleEntity.Id)], "deleted_at IS NULL", [true, true]);
@@ -51,7 +51,7 @@ public sealed class SqlIndexModelTests
             "idx_saved_posts_user_cursor", "idx_post_views_user_history", "idx_post_views_viewed_at",
             "idx_short_links_admin_cursor", "idx_short_links_clicks_cursor",
             "idx_posts_to_notify", "idx_posts_deleted", "idx_comments_to_notify",
-            "idx_comment_likes_user", "idx_comment_reports_user");
+            "idx_comment_likes_to_notify", "idx_comment_likes_user", "idx_comment_reports_user");
         AssertIndex(model.FindEntityType(typeof(Post.Domain.Entities.PostEntity))!,
             "idx_posts_public_cursor", ["PublishedAt", "Id"],
             "status = 'published' AND deleted_at IS NULL", [true, true]);

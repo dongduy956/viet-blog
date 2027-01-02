@@ -1,13 +1,14 @@
-import type { Locale } from "@/locales/dictionary";
-import { privateApi, usePrivateApi } from "@/libs/api";
+import useSWRInfinite from "swr/infinite";
+import { translations, type Locale } from "@/locales/dictionary";
+import { privateApi } from "@/libs/api";
 
 export const READER_NOTIFICATIONS_PATH = "/api/notifications/me";
 
 export interface ReaderNotification {
     id: number;
-    kind: "comment_reply" | "post_comment" | "followed_post" | (string & {});
+    kind: "comment_reply" | "post_comment" | "followed_post" | "comment_like" | "new_follower" | (string & {});
     actorName?: string;
-    title: string;
+    title?: string;
     url: string;
     createdAt: string;
     isRead?: boolean;
@@ -19,29 +20,60 @@ export interface ReaderNotificationCatalog {
     hasMore?: boolean;
 }
 
-/** New notifications appear within a minute while the page is open. */
-export function useReaderNotifications(enabled: boolean) {
-    return usePrivateApi<ReaderNotificationCatalog>(enabled ? `${READER_NOTIFICATIONS_PATH}?limit=10` : null, {
-        refreshInterval: 60_000,
-        revalidateOnFocus: true,
-        shouldRetryOnError: false,
-    });
+export type ReadTarget = { ids: number[] } | { upToId: number };
+
+export function notificationPageUrl(unreadOnly: boolean, previous?: ReaderNotificationCatalog | null) {
+    const cursor = previous?.notifications?.at(-1)?.id;
+    if (previous && (!previous.hasMore || !cursor)) return null;
+    const params = new URLSearchParams({ limit: "10" });
+    if (unreadOnly) params.set("unreadOnly", "true");
+    if (cursor) params.set("beforeId", String(cursor));
+    return `${READER_NOTIFICATIONS_PATH}?${params}`;
 }
 
-export async function loadReaderNotifications(beforeId: number) {
-    const response = await privateApi.get<ReaderNotificationCatalog>(
-        `${READER_NOTIFICATIONS_PATH}?limit=10&beforeId=${beforeId}`);
-    return response.data;
+export function useReaderNotifications(userId: number, unreadOnly: boolean) {
+    // Identity partitions the SWR cache. The server always takes the recipient from the session.
+    return useSWRInfinite(
+        (_, previous: ReaderNotificationCatalog | null) => {
+            const path = notificationPageUrl(unreadOnly, previous);
+            return path ? [path, userId] as const : null;
+        },
+        async ([path]: readonly [string, number]) =>
+            (await privateApi.get<ReaderNotificationCatalog>(path)).data,
+        {
+            refreshInterval: 60_000,
+            revalidateOnFocus: true,
+            shouldRetryOnError: false,
+            // Rebuild cursors when the first page shifts, including reads in another tab.
+            revalidateAll: true,
+        });
 }
 
-export async function markReaderNotificationsRead(target: { ids: number[] } | { upToId: number }) {
-    await privateApi.post(`${READER_NOTIFICATIONS_PATH}/read`, target);
+export async function markReaderNotificationsRead(target: ReadTarget) {
+    const response = await privateApi.post<{ unreadCount?: number }>(`${READER_NOTIFICATIONS_PATH}/read`, target);
+    return response.data?.unreadCount ?? 0;
+}
+
+export function applyRead(pages: ReaderNotificationCatalog[], target: ReadTarget, unreadCount: number) {
+    return pages.map(page => ({
+        ...page,
+        unreadCount,
+        notifications: page.notifications?.map(item => {
+            const read = "ids" in target ? target.ids.includes(item.id) : item.id <= target.upToId;
+            return read ? { ...item, isRead: true } : item;
+        }),
+    }));
 }
 
 export function notificationText(item: Pick<ReaderNotification, "kind" | "actorName">, locale: Locale) {
-    const vi = locale === "vi";
-    const name = item.actorName?.trim() || (vi ? "Một độc giả" : "A reader");
-    if (item.kind === "comment_reply") return vi ? `${name} đã trả lời bình luận của bạn` : `${name} replied to your comment`;
-    if (item.kind === "post_comment") return vi ? `${name} đã bình luận về bài viết của bạn` : `${name} commented on your post`;
-    return vi ? `${name} vừa đăng bài mới` : `${name} published a new post`;
+    const labels = translations[locale].readerNotifications;
+    const name = item.actorName?.trim() || labels.reader;
+    switch (item.kind) {
+        case "comment_reply": return `${name} ${labels.reply}`;
+        case "post_comment": return `${name} ${labels.comment}`;
+        case "followed_post": return `${name} ${labels.post}`;
+        case "comment_like": return `${name} ${labels.like}`;
+        case "new_follower": return `${name} ${labels.follow}`;
+        default: return labels.other;
+    }
 }

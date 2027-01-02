@@ -58,6 +58,7 @@ public class CommentService(
         {
             PostId = request.PostId,
             ParentId = parentId,
+            ReplyToId = parentId.HasValue && request.ParentId != parentId ? request.ParentId : null,
             UserId = userId,
             AuthorName = currentUser is { IsAuthenticated: true } && currentUser.UserId == userId
                 ? currentUser.DisplayName : null,

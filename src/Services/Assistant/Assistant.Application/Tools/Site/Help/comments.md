@@ -25,7 +25,11 @@ Your own comments
 - "Xóa" (Delete) removes it for good. If somebody had replied, the place shows "Bình luận này đã bị gỡ." and the replies stay.
 
 Notifications
-- The bell at the top of the page tells you when somebody replies to you, or comments on an article you wrote.
+- Sign in and open the bell in the site header. It shows replies to you, comments on articles you wrote, likes on your comments, new followers and articles from authors you follow.
+- Replies go to the person directly answered, even when the discussion shows them under the first comment. A like appears as "Một độc giả" (A reader). Your own actions do not ring your bell.
+- Choose "Chưa đọc" (Unread) to filter the list, or "Tất cả" (All) for the whole history. Select "Xem thông báo cũ hơn" (Show older notifications) for the next page.
+- Open an item to mark it read and visit its destination. Press the dot to mark just that item without navigating. "Đọc tất cả" (Mark all as read) covers older pages too. Notifications arriving afterwards stay unread.
+- The list refreshes when you open the bell and every minute while the page is visible. Use the refresh button to check again.
 
 Statuses used by moderators
 - Approved ("Đã duyệt"): visible to everyone.

@@ -1,4 +1,5 @@
 using Contracts.Events;
+using Grpc.Net.Client;
 using Contracts.Protos.Notification;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,6 +13,32 @@ namespace Tests;
 [Collection("notification_api")]
 public sealed class user_notification_test(host_notification host)
 {
+    [Fact]
+    public async Task the_bell_uses_the_signed_in_recipient_for_reads_and_unread_pages()
+    {
+        var (reader, other) = (NewId(), NewId());
+        using var channel = GrpcChannel.ForAddress("http://localhost",
+            new GrpcChannelOptions { HttpHandler = host.Host.Server.CreateHandler() });
+        var client = new NotificationGrpcService.NotificationGrpcServiceClient(channel);
+        var handler = host.GetRequiredService<UserNotificationEventHandler>();
+        var item = Event($"like-{reader}", "Article", reader) with
+        {
+            Kind = UserNotificationKinds.CommentLike, ActorName = "", Url = "/posts/slug#comment-1"
+        };
+        await handler.Handle(null!, System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(item));
+        var filter = new MyNotificationQuery { UnreadOnly = true };
+        var mine = TestAccessToken.Headers(userId: reader);
+        var page = await client.ListMyNotificationsAsync(filter, mine);
+        var like = Assert.Single(page.Notifications);
+        Assert.Equal((item.Kind, item.Url, 1L), (like.Kind, like.Url, page.UnreadCount));
+        var mark = new MyNotificationsRead { Ids = { like.Id } };
+        await client.MarkMyNotificationsReadAsync(mark, TestAccessToken.Headers(userId: other));
+        Assert.Single((await client.ListMyNotificationsAsync(filter, mine)).Notifications);
+        Assert.Equal(0, (await client.MarkMyNotificationsReadAsync(mark, mine)).UnreadCount);
+        Assert.Empty((await client.ListMyNotificationsAsync(filter, mine)).Notifications);
+        Assert.True(Assert.Single((await client.ListMyNotificationsAsync(new MyNotificationQuery(), mine)).Notifications).IsRead);
+    }
+
     [Fact]
     public async Task news_is_stored_once_per_person_and_can_be_read()
     {
@@ -36,6 +63,12 @@ public sealed class user_notification_test(host_notification host)
 
         Assert.Equal(2, (await bell.MarkReadAsync(
             new MyNotificationsRead { Ids = { rest.Notifications[0].Id } }, reader)).ShouldSucceed().UnreadCount);
+        var unread = (await bell.ListAsync(
+            new MyNotificationQuery { UnreadOnly = true, Limit = 1, BeforeId = page.Notifications[0].Id },
+            reader)).ShouldSucceed();
+        Assert.Equal(2, unread.UnreadCount);
+        Assert.False(unread.HasMore);
+        Assert.Equal(page.Notifications[1].Id, Assert.Single(unread.Notifications).Id);
         // The newest arrived after the person looked.
         Assert.Equal(1, (await bell.MarkReadAsync(
             new MyNotificationsRead { UpToId = page.Notifications[1].Id }, reader)).ShouldSucceed().UnreadCount);

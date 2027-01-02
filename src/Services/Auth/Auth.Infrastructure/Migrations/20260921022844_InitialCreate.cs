@@ -262,7 +262,8 @@ namespace Auth.Infrastructure.Migrations
                 {
                     follower_id = table.Column<long>(type: "bigint", nullable: false),
                     following_id = table.Column<long>(type: "bigint", nullable: false),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    notified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
                 {
@@ -460,6 +461,12 @@ namespace Auth.Infrastructure.Migrations
                 table: "user_follows",
                 columns: new[] { "follower_id", "created_at", "following_id" },
                 descending: new[] { false, true, true });
+
+            migrationBuilder.CreateIndex(
+                name: "idx_user_follows_to_notify",
+                table: "user_follows",
+                column: "created_at",
+                filter: "notified_at IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_user_roles_role_id",

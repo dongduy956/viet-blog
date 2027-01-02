@@ -13,7 +13,7 @@ public sealed class ReaderNotificationService(
     IPostUnitOfWork uow,
     IExportRelationResolver relations,
     IFollowerDirectory followers,
-    IReaderNotificationPublisher publisher)
+    IReaderNotificationPublisher publisher) : IReaderNotificationSource
 {
     private const int BatchSize = 50;
     // Older news is not news, for example after an import.
@@ -22,21 +22,31 @@ public sealed class ReaderNotificationService(
     public async Task SendDueAsync(CancellationToken cancellationToken = default)
     {
         await SendCommentsAsync(cancellationToken);
+        await SendLikesAsync(cancellationToken);
         await SendPostsAsync(cancellationToken);
     }
 
     private async Task SendCommentsAsync(CancellationToken cancellationToken)
     {
-        var since = DateTime.UtcNow - Window;
+        var now = DateTime.UtcNow;
+        var since = now - Window;
         var comments = await uow.Comments.Query().Include(comment => comment.Post).Include(comment => comment.Parent)
-            .Where(comment => comment.Status == "approved" && comment.NotifiedAt == null && comment.CreatedAt > since)
+            .Where(comment => comment.Status == "approved" && comment.NotifiedAt == null && comment.CreatedAt > since &&
+                comment.Post.Status == "published" && comment.Post.PublishedAt <= now)
             .OrderBy(comment => comment.CreatedAt).Take(BatchSize).ToListAsync(cancellationToken);
+        if (comments.Count == 0) return;
+        var targets = comments.Where(row => row.ReplyToId.HasValue).Select(row => row.ReplyToId!.Value).ToArray();
+        var recipients = await uow.Comments.Query()
+            .Where(row => targets.Contains(row.Id) && row.Status == "approved")
+            .ToDictionaryAsync(row => row.Id, row => row.UserId, cancellationToken);
         foreach (var comment in comments)
         {
             if (comment.Post != null)
             {
                 var url = $"/posts/{comment.Post.Slug}#comment-{comment.Id}";
-                var repliedTo = comment.Parent?.UserId;
+                var repliedTo = comment.ReplyToId is long target
+                    ? recipients.GetValueOrDefault(target)
+                    : comment.Parent?.Status == "approved" ? comment.Parent.UserId : null;
                 if (repliedTo > 0 && repliedTo != comment.UserId)
                     await publisher.PublishAsync(new UserNotificationEvent(
                         $"comment-{comment.Id}-reply", UserNotificationKinds.CommentReply, [repliedTo.Value],
@@ -48,6 +58,33 @@ public sealed class ReaderNotificationService(
             }
             comment.NotifiedAt = DateTime.UtcNow;
             await uow.SaveChangesAsync(cancellationToken);
+        }
+    }
+
+    private async Task SendLikesAsync(CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        var since = now - Window;
+        var likes = await uow.CommentLikes.Query().AsNoTracking()
+            .Where(like => like.NotifiedAt == null && like.CreatedAt > since &&
+                like.Comment.Status == "approved" && like.Comment.UserId > 0 && like.Comment.UserId != like.UserId &&
+                like.Comment.Post.Status == "published" && like.Comment.Post.PublishedAt <= now)
+            .OrderBy(like => like.CreatedAt).Take(BatchSize)
+            .Select(like => new
+            {
+                like.CommentId, like.UserId, like.CreatedAt, Recipient = like.Comment.UserId!.Value,
+                like.Comment.Post.Title, like.Comment.Post.Slug
+            }).ToListAsync(cancellationToken);
+        foreach (var like in likes)
+        {
+            // Keep likes anonymous, as in the public discussion.
+            await publisher.PublishAsync(new UserNotificationEvent(
+                $"like-{like.CommentId}-{like.UserId}", UserNotificationKinds.CommentLike, [like.Recipient],
+                string.Empty, like.Title, $"/posts/{like.Slug}#comment-{like.CommentId}", like.CreatedAt), cancellationToken);
+            await uow.CommentLikes.Query()
+                .Where(row => row.CommentId == like.CommentId && row.UserId == like.UserId &&
+                    row.CreatedAt == like.CreatedAt && row.NotifiedAt == null)
+                .ExecuteUpdateAsync(update => update.SetProperty(row => row.NotifiedAt, DateTime.UtcNow), cancellationToken);
         }
     }
 

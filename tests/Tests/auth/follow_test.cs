@@ -1,4 +1,7 @@
 using Auth.Application.Interfaces;
+using Auth.Application.Services;
+using Auth.Domain.Interfaces;
+using Contracts.Events;
 using Auth.Domain.Entities;
 using Auth.Infrastructure.Persistence;
 using Auth.Infrastructure.Sinks;
@@ -63,6 +66,50 @@ public class follow_test(host_auth host)
         following = (await service.ListFollowingAsync(new FollowingQuery(), follower.Id)).ShouldSucceed();
         Assert.Empty(following.Users);
         Assert.Equal(0, following.TotalCount);
+    }
+
+    private sealed class Publisher : IReaderNotificationPublisher
+    {
+        public bool Fails { get; set; }
+        public List<UserNotificationEvent> Sent { get; } = [];
+
+        public Task PublishAsync(UserNotificationEvent notification, CancellationToken cancellationToken = default)
+        {
+            if (Fails) throw new InvalidOperationException("Offline");
+            Sent.Add(notification);
+            return Task.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public async Task follows_retry_once_and_skip_inactive_old_and_cancelled_follows()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var now = DateTime.UtcNow;
+        var users = Enumerable.Range(0, 5).Select(i => new UserEntity
+        {
+            Username = Guid.NewGuid().ToString("N")[..15], Email = $"{Guid.NewGuid():N}@example.com",
+            DisplayName = $"Person {i}", IsActive = i != 2, CreatedAt = now, UpdatedAt = now
+        }).ToArray();
+        db.Users.AddRange(users);
+        await db.SaveChangesAsync();
+        var author = users[0].Id;
+        var service = scope.ServiceProvider.GetRequiredService<IUserService>();
+        var target = new UserFollowTarget { UserId = author };
+        foreach (var user in users.Skip(1))
+            (await service.FollowAsync(target, user.Id)).ShouldSucceed();
+        (await service.UnfollowAsync(target, users[3].Id)).ShouldSucceed();
+        db.UserFollows.Local.Single(row => row.FollowerId == users[4].Id).CreatedAt = now.AddDays(-10);
+        await db.SaveChangesAsync();
+        var publisher = new Publisher { Fails = true };
+        var source = new FollowerNotificationService(scope.ServiceProvider.GetRequiredService<IAuthUnitOfWork>(), publisher);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => source.SendDueAsync());
+        publisher.Fails = false;
+        for (var i = 0; i < 5; i++) await source.SendDueAsync();
+        var news = Assert.Single(publisher.Sent, item => item.RecipientIds.Contains(author));
+        Assert.Equal((UserNotificationKinds.NewFollower, users[1].DisplayName, $"/authors/{users[1].Id}"),
+            (news.Kind, news.ActorName, news.Url));
     }
 
     [Fact]

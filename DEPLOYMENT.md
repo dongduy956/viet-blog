@@ -218,6 +218,8 @@ A deployment does not change the databases of a running site, and the services d
 
 The release that adds reader notifications, two-step sign-in and the audit log needs new tables and columns, and its services do not work without them. Upgrade an existing site **before** deploying. The previous release keeps working on the upgraded databases.
 
+Before running the reader feature scripts, check the existing tables. Add nullable `notified_at TIMESTAMPTZ` to `user_follows` in Auth and `comment_likes` in Post, and nullable `reply_to_id BIGINT` to `comments` in Post if missing. When adding `notified_at`, mark existing rows as already announced and leave the default for new rows as `NULL`. Create the two partial indexes `idx_user_follows_to_notify` and `idx_comment_likes_to_notify` as defined in `_init_db.sh`.
+
 Copy the new `_init_db.sh` and `scripts/backup-postgres.sh` to the server first. Run these commands from the project root before starting the new services. The temporary defaults mark existing content as already announced. New posts and comments still start with an empty notification timestamp.
 
 ```sh

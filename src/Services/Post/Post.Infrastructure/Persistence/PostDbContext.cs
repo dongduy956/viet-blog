@@ -125,6 +125,7 @@ public class PostDbContext : DbContext
         modelBuilder.Entity<CommentEntity>(entity =>
         {
             entity.ToTable("comments");
+            entity.Property(e => e.ReplyToId).HasColumnName("reply_to_id");
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Id).HasColumnName("id");
             entity.Property(e => e.PostId).HasColumnName("post_id");
@@ -319,6 +320,9 @@ public class PostDbContext : DbContext
         modelBuilder.Entity<CommentLikeEntity>(entity =>
         {
             entity.ToTable("comment_likes");
+            entity.Property(e => e.NotifiedAt).HasColumnName("notified_at");
+            entity.HasIndex(e => e.CreatedAt).HasFilter("notified_at IS NULL")
+                .HasDatabaseName("idx_comment_likes_to_notify");
             entity.HasKey(e => new { e.CommentId, e.UserId });
             entity.Property(e => e.CommentId).HasColumnName("comment_id");
             entity.Property(e => e.UserId).HasColumnName("user_id");
