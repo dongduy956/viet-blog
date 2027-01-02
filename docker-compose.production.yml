@@ -45,6 +45,7 @@ services:
         environment:
             NODE_ENV: production
             GATEWAY_URL: http://gateway:5000
+            SITE_URL: "${SITE_URL:-${IMPORT_ALLOWED_ORIGIN:-http://localhost:3000}}"
             HOSTNAME: 0.0.0.0
             PORT: 3000
         ports:

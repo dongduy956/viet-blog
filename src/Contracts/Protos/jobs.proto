@@ -33,6 +33,7 @@ service JobGrpcService {
     rpc PreviewBroadcast (BroadcastPreviewRequest) returns (BroadcastPreviewResult);
     rpc ListBroadcasts (BroadcastListParams) returns (BroadcastCatalog);
     rpc GetBroadcast (JobLookup) returns (BroadcastDetail);
+    rpc CancelBroadcast (JobLookup) returns (BroadcastCancellationResult);
     rpc DeleteBroadcast (JobLookup) returns (BroadcastDeletionResult);
     rpc DeleteBroadcasts (BroadcastBatchDeletion) returns (BroadcastBatchDeletionResult);
     rpc GetJob (JobLookup) returns (JobRecord);
@@ -233,6 +234,11 @@ message BroadcastListParams {
     optional bool is_scheduled = 6;
     google.protobuf.Timestamp created_at_from = 7;
     google.protobuf.Timestamp created_at_to = 8;
+}
+
+message BroadcastCancellationResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
 }
 
 message BroadcastRecord {

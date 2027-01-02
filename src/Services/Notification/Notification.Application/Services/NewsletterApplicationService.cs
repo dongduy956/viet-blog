@@ -1,10 +1,13 @@
+using System.Collections.Concurrent;
 using System.Net.Mail;
 using Contracts.Common;
+using Contracts.Events;
 using Contracts.Protos.Notification;
 using Contracts.Results;
 using Notification.Application.Interfaces;
 using Notification.Domain.Entities;
 using Notification.Domain.Interfaces;
+using Notification.Infrastructure.Messaging;
 using Notification.Infrastructure.Sinks;
 using Elasticsearch;
 using Microsoft.EntityFrameworkCore;
@@ -13,7 +16,9 @@ namespace Notification.Application.Services;
 
 public class NewsletterApplicationService(
     INotificationUnitOfWork unitOfWork,
-    INewsletterSubscriptionSearchService searchService)
+    INewsletterSubscriptionSearchService searchService,
+    INotificationMailPublisher mail,
+    NewsletterLinks links)
     : INewsletterApplicationService
 {
     public async Task<ServiceResult<NewsletterSubscriptionResult>> SubscribeAsync(
@@ -38,37 +43,88 @@ public class NewsletterApplicationService(
             });
         }
 
-        var now = DateTime.UtcNow;
-        if (existing is null)
+        // Nobody can be put on the list by somebody else, and nobody can fill a stranger's mailbox with these mails.
+        if (RecentConfirmations.TryAdd(canonicalEmail, DateTime.UtcNow))
         {
-            await unitOfWork.NewsletterSubscriptions.AddAsync(
-                new NewsletterSubscriptionEntity
-                {
-                    Email = canonicalEmail,
-                    IsActive = true,
-                    SubscribedAt = now,
-                    CreatedAt = now,
-                    UpdatedAt = now
-                },
-                ct);
+            ForgetOldConfirmations();
+            try
+            {
+                await mail.PublishAsync(new MailEvent(
+                    Guid.NewGuid().ToString("N"), MailEventActions.ConfirmNewsletter, canonicalEmail, string.Empty,
+                    DateTime.UtcNow, new ConfirmNewsletterMailData(links.ConfirmUrl(canonicalEmail))), ct);
+            }
+            catch
+            {
+                RecentConfirmations.TryRemove(canonicalEmail, out _);
+                throw;
+            }
         }
-        else
-        {
-            existing.Email = canonicalEmail;
-            existing.IsActive = true;
-            existing.SubscribedAt = now;
-            existing.UnsubscribedAt = null;
-            existing.UpdatedAt = now;
-        }
-
-        await unitOfWork.SaveChangesAsync(ct);
         return ServiceResult<NewsletterSubscriptionResult>.Success(new NewsletterSubscriptionResult
         {
             Success = true,
-            AlreadySubscribed = false,
-            SubscribedAt = now.ToString("O")
+            ConfirmationSent = true
         });
     }
+
+    private static readonly ConcurrentDictionary<string, DateTime> RecentConfirmations = new();
+
+    private static void ForgetOldConfirmations()
+    {
+        var old = DateTime.UtcNow.AddMinutes(-5);
+        foreach (var (email, sentAt) in RecentConfirmations)
+            if (sentAt < old) RecentConfirmations.TryRemove(email, out _);
+    }
+
+    public async Task<ServiceResult<NewsletterLinkResult>> ConfirmAsync(
+        NewsletterLink request, CancellationToken ct = default)
+    {
+        if (links.ReadConfirmation(request.Token) is not { } email) return InvalidLink();
+        await SetActiveAsync(email, true, ct);
+        return LinkUsed(email);
+    }
+
+    public async Task<ServiceResult<NewsletterLinkResult>> UnsubscribeAsync(
+        NewsletterLink request, CancellationToken ct = default)
+    {
+        if (links.ReadUnsubscription(request.Token) is not { } email) return InvalidLink();
+        // Also for an address that is not on the list: a broadcast can have other recipients too.
+        await SetActiveAsync(email, false, ct);
+        return LinkUsed(email);
+    }
+
+    public async Task<ServiceResult<NewsletterActionResult>> UnsubscribeOwnAsync(
+        string? confirmedEmail, CancellationToken ct = default)
+    {
+        if (!TryNormalizeEmail(confirmedEmail ?? string.Empty, out var email))
+            return ServiceResult<NewsletterActionResult>.Failure(ServiceError.FailedPrecondition(
+                "Confirm your e-mail address first, or use the link in the newsletter.", "email_not_confirmed"));
+        await SetActiveAsync(email, false, ct);
+        return ServiceResult<NewsletterActionResult>.Success(new NewsletterActionResult { Success = true });
+    }
+
+    private async Task SetActiveAsync(string email, bool active, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        var subscription = await unitOfWork.NewsletterSubscriptions.GetByEmailAsync(email, ct);
+        // An old link must not change the date of the subscription.
+        if (subscription?.IsActive == active) return;
+        if (subscription == null)
+            await unitOfWork.NewsletterSubscriptions.AddAsync(subscription = new NewsletterSubscriptionEntity
+            {
+                Email = email, SubscribedAt = now, CreatedAt = now
+            }, ct);
+        subscription.IsActive = active;
+        if (active) subscription.SubscribedAt = now;
+        subscription.UnsubscribedAt = active ? null : now;
+        subscription.UpdatedAt = now;
+        await unitOfWork.SaveChangesAsync(ct);
+    }
+
+    private static ServiceResult<NewsletterLinkResult> InvalidLink() => ServiceResult<NewsletterLinkResult>.Failure(
+        ServiceError.Validation("The link is invalid or has expired.", "token", "invalid_newsletter_link"));
+
+    private static ServiceResult<NewsletterLinkResult> LinkUsed(string email) =>
+        ServiceResult<NewsletterLinkResult>.Success(new NewsletterLinkResult { Success = true, Email = email });
 
     public async Task<ServiceResult<MyNewsletterStatus>> GetStatusAsync(
         string? email,

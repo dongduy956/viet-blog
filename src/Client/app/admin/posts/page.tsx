@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import dayjs from "dayjs";
 import {
   Alert,
@@ -18,7 +19,9 @@ import {
   CheckCircleOutlined,
   EditOutlined,
   FileTextOutlined,
+  InboxOutlined,
   ReloadOutlined,
+  ScheduleOutlined,
   StarFilled,
   StarOutlined,
 } from "@ant-design/icons";
@@ -48,7 +51,7 @@ import {
   AdminPageHeader,
   type AdminFilterChip,
 } from "@/components/admin/ui";
-import { ACTION_BITS, hasPermission } from "@/app/admin/_layout/permissions";
+import { ACTION_BITS, canManagePost, hasPermission } from "@/app/admin/_layout/permissions";
 import { useCurrentAdminAccess } from "@/app/admin/_layout/useAdminAccess";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getApiErrorMessage } from "@/libs/api/base";
@@ -64,6 +67,8 @@ type DateRange = [dayjs.Dayjs | null, dayjs.Dayjs | null] | null;
 interface PostFilters {
   debouncedSearch: string;
   selectedStatuses: string[];
+  /** Set to the moment of the click when only scheduled posts are wanted. */
+  scheduledAfter?: string;
   selectedCategoryIds: number[];
   selectedTagIds: number[];
   selectedSeriesIds: number[];
@@ -102,7 +107,7 @@ export default function AdminPostsPage() {
   const [search, setSearch] = useState("");
   const [criteria, setCriteria] = useState(emptyFilters);
   const {
-    debouncedSearch, selectedStatuses, selectedCategoryIds, selectedTagIds,
+    debouncedSearch, selectedStatuses, scheduledAfter, selectedCategoryIds, selectedTagIds,
     selectedSeriesIds, selectedAuthorIds, isFeatured, createdDateRange, publishedDateRange,
   } = criteria;
 
@@ -126,9 +131,9 @@ export default function AdminPostsPage() {
   const createdAtTo = createdDateRange?.[1]
     ? createdDateRange[1].endOf("day").toISOString()
     : undefined;
-  const publishedAtFrom = publishedDateRange?.[0]
-    ? publishedDateRange[0].startOf("day").toISOString()
-    : undefined;
+  const publishedFrom = publishedDateRange?.[0]?.startOf("day").toISOString();
+  // Both are ISO times, so the later one is the greater text.
+  const publishedAtFrom = [publishedFrom, scheduledAfter].filter((value): value is string => !!value).sort().at(-1);
   const publishedAtTo = publishedDateRange?.[1]
     ? publishedDateRange[1].endOf("day").toISOString()
     : undefined;
@@ -225,12 +230,14 @@ export default function AdminPostsPage() {
 
   if (selectedStatuses.length > 0) {
     const statusText = selectedStatuses
-      .map((s) => (s === "published" ? dict.admin.published : dict.admin.draft))
+      .map((s) => s === "archived" ? (isVi ? "Đã lưu trữ" : "Archived")
+        : s !== "published" ? dict.admin.draft
+        : scheduledAfter ? (isVi ? "Đã lên lịch" : "Scheduled") : dict.admin.published)
       .join(", ");
     activeFilterChips.push({
       key: "status",
       label: `${dict.adminPosts.colStatus}: ${statusText}`,
-      onRemove: () => applyFilters({ selectedStatuses: [] }),
+      onRemove: () => applyFilters({ selectedStatuses: [], scheduledAfter: undefined }),
     });
   }
 
@@ -336,8 +343,8 @@ export default function AdminPostsPage() {
       const res = await deleteManyTrigger(selectedRowKeys);
       message.success(
         isVi
-          ? `Đã xóa ${res.deletedCount} bài viết.`
-          : `Deleted ${res.deletedCount} articles.`,
+          ? `Đã chuyển ${res.deletedCount} bài viết vào Thùng rác.`
+          : `Moved ${res.deletedCount} articles to the trash.`,
       );
       setSelectedRowKeys([]);
       void mutate();
@@ -347,7 +354,12 @@ export default function AdminPostsPage() {
   };
 
   const renderActions = (post: PostDto) => (
-    <PostActions post={post} canUpdate={canUpdate} canDelete={canDelete} onDelete={handleDelete} />
+    <PostActions
+      post={post}
+      canUpdate={canManagePost(access, post, ACTION_BITS.update)}
+      canDelete={canManagePost(access, post, ACTION_BITS.delete)}
+      onDelete={handleDelete}
+    />
   );
 
   const renderIdentity = (post: PostDto) => (
@@ -455,6 +467,11 @@ export default function AdminPostsPage() {
             >
               {dict.admin.refresh}
             </Button>
+            {canDelete && (
+              <Link href="/admin/posts/trash" className={styles.trash}>
+                <DeleteOutlined /> {isVi ? "Thùng rác" : "Trash"}
+              </Link>
+            )}
             {canCreate && <NewPostLink />}
           </>
         }
@@ -466,13 +483,17 @@ export default function AdminPostsPage() {
             {[
               { value: "", label: dict.common.all, icon: <FileTextOutlined /> },
               { value: "published", label: isVi ? "Đã xuất bản" : dict.admin.published, icon: <CheckCircleOutlined /> },
+              { value: "scheduled", label: isVi ? "Đã lên lịch" : "Scheduled", icon: <ScheduleOutlined /> },
               { value: "draft", label: dict.admin.draft, icon: <EditOutlined /> },
+              { value: "archived", label: isVi ? "Lưu trữ" : "Archived", icon: <InboxOutlined /> },
             ].map(({ value, label, icon }) => (
               <button
                 key={value}
                 type="button"
-                aria-pressed={(selectedStatuses[0] ?? "") === value}
-                onClick={() => applyFilters({ selectedStatuses: value ? [value] : [] })}
+                aria-pressed={(scheduledAfter ? "scheduled" : selectedStatuses[0] ?? "") === value}
+                onClick={() => applyFilters(value === "scheduled"
+                  ? { selectedStatuses: ["published"], scheduledAfter: new Date().toISOString() }
+                  : { selectedStatuses: value ? [value] : [], scheduledAfter: undefined })}
               >
                 {icon} {label}
               </button>
@@ -736,6 +757,10 @@ export default function AdminPostsPage() {
           canDelete
             ? {
                 selectedRowKeys,
+                getCheckboxProps: (post) => ({
+                  disabled: !canManagePost(access, post, ACTION_BITS.delete),
+                  "aria-label": `${isVi ? "Chọn bài viết" : "Select post"} ${post.title}`,
+                }),
                 onChange: (keys) => setSelectedRowKeys(keys.map(Number)),
               }
             : undefined

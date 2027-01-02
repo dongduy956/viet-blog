@@ -32,4 +32,6 @@ public interface IPostEngagementService
         UserPostParams request,
         long userId,
         CancellationToken cancellationToken = default);
+    /// <summary>Removes what a reader left here, except the text of their comments, which stays without a name.</summary>
+    Task<ServiceResult<PostActionResult>> ForgetAsync(long userId, CancellationToken cancellationToken = default);
 }

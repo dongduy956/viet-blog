@@ -83,10 +83,17 @@ public class CommentRepository : Repository<CommentEntity>, ICommentRepository
     public CommentRepository(PostDbContext context) : base(context) { }
 
     public async Task<(List<CommentEntity> Comments, long TotalCount)> ListByPostAsync(
-        long postId, string? before, string? after, int limit, bool newestFirst, CancellationToken ct = default)
+        long postId, string? before, string? after, int limit, bool newestFirst, bool threaded,
+        CancellationToken ct = default)
     {
         var query = DbSet.Where(c => c.PostId == postId && c.Status == "approved");
         var total = await query.LongCountAsync(ct);
+        // A removed comment stays in the list as long as it has replies, or they would disappear with it.
+        if (threaded)
+            query = DbSet.IgnoreQueryFilters().Where(comment =>
+                comment.PostId == postId && comment.ParentId == null &&
+                (comment.Status == "approved" && comment.DeletedAt == null ||
+                 comment.Children.Any(reply => reply.Status == "approved" && reply.DeletedAt == null)));
         var cursor = !string.IsNullOrEmpty(after) ? after : before;
         if (!string.IsNullOrEmpty(cursor))
         {

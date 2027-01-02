@@ -27,14 +27,14 @@ const questions = [
   {
     id: "comments",
     Icon: MessageOutlined,
-    vi: { question: "Tại sao tôi chưa thấy bình luận vừa gửi?", answer: "Bình luận được gửi lên ngay sau khi bạn xác nhận. Tùy quy định kiểm duyệt, một số bình luận có thể cần được duyệt trước khi hiển thị công khai." },
-    en: { question: "Why is my comment not visible yet?", answer: "Your comment is submitted immediately after confirmation. Depending on moderation settings, comments may require review before appearing publicly." },
+    vi: { question: "Tại sao tôi chưa thấy bình luận vừa gửi?", answer: "Bình luận được gửi lên ngay sau khi bạn xác nhận. Tùy quy định kiểm duyệt, một số bình luận có thể cần được duyệt trước khi hiển thị công khai. Khi đó bạn vẫn thấy bình luận của mình với nhãn chờ duyệt." },
+    en: { question: "Why is my comment not visible yet?", answer: "Your comment is submitted immediately after confirmation. Depending on moderation settings, comments may require review before appearing publicly. You still see your own comment, marked as waiting." },
   },
   {
     id: "newsletter",
     Icon: MailOutlined,
-    vi: { question: "Đăng ký bản tin có tạo tài khoản không?", answer: "Không. Đăng ký bản tin chỉ lưu địa chỉ email để gửi bài viết mới cho bạn. Việc này độc lập với tài khoản thành viên và gửi lại cùng email sẽ không tạo trùng." },
-    en: { question: "Does subscribing to the newsletter create an account?", answer: "No. Newsletter subscriptions only store your email for new updates and stay completely separate from reader accounts." },
+    vi: { question: "Đăng ký bản tin có tạo tài khoản không?", answer: "Không. Đăng ký bản tin chỉ lưu địa chỉ email của bạn và độc lập với tài khoản thành viên. Bạn bắt đầu nhận bản tin sau khi bấm liên kết trong email xác nhận. Mỗi bản tin đều có liên kết để ngừng nhận." },
+    en: { question: "Does subscribing to the newsletter create an account?", answer: "No. Newsletter subscriptions only store your email and stay separate from reader accounts. You start receiving it after you follow the link in the confirmation email. Every newsletter has a link to unsubscribe." },
   },
   {
     id: "report",

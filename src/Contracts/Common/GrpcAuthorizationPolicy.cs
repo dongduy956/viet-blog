@@ -36,11 +36,46 @@ internal static class GrpcAuthorizationPolicy
         }
     }
 
+    /// <summary>The module to write in the audit log for a method that changes something, or null.</summary>
+    public static string? AuditedModule(string method)
+    {
+        var normalizedMethod = method.TrimEnd('/');
+        if (AuditedMethods.TryGetValue(normalizedMethod, out var module)) return module;
+        // Taking data out is worth knowing too.
+        if (normalizedMethod.StartsWith(Jobs, StringComparison.OrdinalIgnoreCase) &&
+            normalizedMethod.Contains("Export", StringComparison.OrdinalIgnoreCase)) return "exports";
+        // Looking at the trash needs the right to delete, but changes nothing.
+        var name = normalizedMethod[(normalizedMethod.LastIndexOf('/') + 1)..];
+        var changes = !name.StartsWith("List", StringComparison.OrdinalIgnoreCase) &&
+            !name.StartsWith("Get", StringComparison.OrdinalIgnoreCase);
+        return changes && Requirements.TryGetValue(normalizedMethod, out var requirement) && requirement.ActionBit > 1
+            ? requirement.Module
+            : null;
+    }
+
+    private const string Jobs = "/jobs.JobGrpcService/";
+
+    // Methods whose rights are not in the table below.
+    private static readonly IReadOnlyDictionary<string, string> AuditedMethods = new Dictionary<string, string>(
+        StringComparer.OrdinalIgnoreCase)
+    {
+        ["/auth.AuthGrpcService/ChangePassword"] = "account",
+        ["/auth.AuthGrpcService/DeleteAccount"] = "account",
+        ["/auth.AuthGrpcService/EnableTwoFactor"] = "account",
+        ["/auth.AuthGrpcService/DisableTwoFactor"] = "account",
+        [$"{Jobs}CreateBroadcast"] = "broadcasts",
+        [$"{Jobs}CancelBroadcast"] = "broadcasts",
+        [$"{Jobs}DeleteBroadcast"] = "broadcasts",
+        [$"{Jobs}DeleteBroadcasts"] = "broadcasts"
+    };
+
     private static IReadOnlyDictionary<string, Requirement> BuildRequirements()
     {
         var requirements = new Dictionary<string, Requirement>(StringComparer.OrdinalIgnoreCase);
 
-        AddAuthenticated(requirements, "/auth.AuthGrpcService", "Logout");
+        AddAuthenticated(requirements, "/auth.AuthGrpcService", "Logout", "ResendEmailConfirmation", "ChangePassword",
+            "DeleteAccount", "GetTwoFactor", "BeginTwoFactor", "EnableTwoFactor", "DisableTwoFactor");
+        AddPermissions(requirements, "/auth.AuthGrpcService", "audit_logs", ("ListAuditLogs", 1));
         AddPermissions(requirements, "/auth.AuthGrpcService", "settings",
             ("GetSettings", 1), ("UpdateSettings", 4));
 
@@ -61,10 +96,12 @@ internal static class GrpcAuthorizationPolicy
         AddAuthenticated(requirements, "/post.PostGrpcService",
             "CreateComment", "SavePost", "UnsavePost", "GetSavedPostIds",
             "ListSavedPosts", "ListReadingHistory", "GetReaderDashboard",
-            "RecordReadingProgress", "ListMyComments");
+            "RecordReadingProgress", "ListMyComments", "UpdateMyComment", "DeleteMyComment",
+            "LikeComment", "UnlikeComment", "ReportComment", "ForgetMe");
         AddPermissions(requirements, "/post.PostGrpcService", "posts",
             ("GetPost", 1), ("ListPosts", 1), ("CreatePost", 2), ("UpdatePost", 4),
-            ("DeletePost", 8), ("DeletePosts", 8), ("GetReadingReport", 1));
+            ("DeletePost", 8), ("DeletePosts", 8), ("GetReadingReport", 1),
+            ("ListDeletedPosts", 8), ("RestorePost", 8), ("ListPostRevisions", 1), ("GetPostRevision", 1));
         AddPermissions(requirements, "/post.PostGrpcService", "comments",
             ("ListAdminComments", 1), ("UpdateCommentStatus", 4), ("UpdateCommentStatuses", 4),
             ("DeleteComment", 8), ("DeleteComments", 8));
@@ -85,7 +122,8 @@ internal static class GrpcAuthorizationPolicy
             ("GetFilesCatalog", 1), ("DeleteFile", 8));
 
         AddAuthenticated(requirements, "/notification.NotificationGrpcService",
-            "GenerateConnectToken", "GetTelegramAccount", "DisconnectTelegram", "GetMyNewsletterSubscription");
+            "GenerateConnectToken", "GetTelegramAccount", "DisconnectTelegram", "GetMyNewsletterSubscription",
+            "UnsubscribeMyNewsletter", "ListMyNotifications", "MarkMyNotificationsRead", "ForgetMe");
         AddPermissions(requirements, "/notification.NotificationGrpcService", "notifications",
             ("GetBroadcastTracking", 1),
             ("GetTelegramSubscriptions", 1), ("DeactivateTelegramSubscription", 4),

@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Alert, App, Avatar, Button, Form, Input, Skeleton, Upload } from "antd";
-import { SaveOutlined, UploadOutlined, UserOutlined } from "@ant-design/icons";
+import Link from "next/link";
+import { SafetyCertificateOutlined, SaveOutlined, UploadOutlined, UserOutlined } from "@ant-design/icons";
 import {
   AdminPageHeader,
   AdminWorkspaceTabs,
@@ -153,6 +154,10 @@ export default function AdminProfilePage() {
             <p className="m-0 text-xs text-[var(--text-secondary)] leading-relaxed">
               {dict.adminSettings.accountInfoDesc}
             </p>
+            <Link href="/ca-nhan/bao-mat" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold">
+              <SafetyCertificateOutlined aria-hidden />
+              {isVi ? "Mật khẩu và bảo mật" : "Password and security"}
+            </Link>
           </div>
 
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 sm:p-6">

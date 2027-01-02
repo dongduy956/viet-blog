@@ -15,7 +15,8 @@ namespace Auth.Application.Services;
 public class UserService(
     IAuthUnitOfWork uow,
     IMediaGrpcClientService mediaClient,
-    IUserSearchService userSearchService) : IUserService
+    IUserSearchService userSearchService,
+    EmailConfirmationSender confirmations) : IUserService
 {
     public async Task<ServiceResult<UserDetail>> GetByIdAsync(
         UserLookup request,
@@ -453,12 +454,15 @@ public class UserService(
             return ServiceResult<UpdatedUser>.Failure(
                 ServiceError.NotFound("User not found", "user_not_found"));
 
+        var emailChanged = false;
         if (email != null && email != user.Email)
         {
             if (await uow.Users.IsEmailTakenAsync(email, cancellationToken))
                 return ServiceResult<UpdatedUser>.Failure(
                     ServiceError.Conflict("Email already taken", "email_taken", "email"));
             user.Email = email;
+            user.IsEmailConfirmed = false;
+            emailChanged = true;
         }
         if (username != null && username != user.Username)
         {
@@ -489,6 +493,7 @@ public class UserService(
         user.UpdatedAt = DateTime.UtcNow;
         await uow.Users.UpdateAsync(user, cancellationToken);
         await uow.SaveChangesAsync(cancellationToken);
+        if (emailChanged) await confirmations.TrySendAsync(user, cancellationToken);
         var avatarUrl = await GetAvatarUrlAsync(user, cancellationToken, avatarUpload?.Url);
         return ServiceResult<UpdatedUser>.Success(ToUpdatedUser(user, avatarUrl));
     }

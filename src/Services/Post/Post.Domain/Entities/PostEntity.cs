@@ -21,6 +21,8 @@ public class PostEntity
     public DateTime? PublishedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    /// <summary>When followers of the author were told that the post is online.</summary>
+    public DateTime? NotifiedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 
     public CategoryEntity? Category { get; set; }
@@ -29,4 +31,5 @@ public class PostEntity
     public ICollection<SeriesEntity> Series { get; set; } = [];
     public ICollection<SavedPostEntity> SavedByUsers { get; set; } = [];
     public ICollection<PostViewEntity> Views { get; set; } = [];
+    public ICollection<PostRevisionEntity> Revisions { get; set; } = [];
 }

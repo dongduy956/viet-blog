@@ -23,6 +23,30 @@ import type {
 export interface LoginResult {
     accessToken: string;
     refreshToken: string;
+    /** When set nobody is signed in yet: the person still has to enter a code. */
+    twoFactorTicket?: string;
+}
+
+/** Keeps the tokens, unless the account asks for a second step. */
+export function finishLogin(data: AuthToken, remember = true): LoginResult {
+    if (data.twoFactorTicket)
+        return { accessToken: "", refreshToken: "", twoFactorTicket: data.twoFactorTicket };
+    tokenStorage.persistTokens(data.accessToken, data.refreshToken, remember);
+    return { accessToken: data.accessToken, refreshToken: data.refreshToken };
+}
+
+/** People type codes with spaces or dashes. */
+export function cleanCode(value: string) {
+    return value.replace(/[\s-]/g, "");
+}
+
+export function enterTwoFactorCode(ticket: string, code: string, remember = true): Promise<LoginResult> {
+    return login({ username: "", mode: "two_factor", twoFactorTicket: ticket, code: cleanCode(code) }, remember);
+}
+
+export async function loginWithGoogle(idToken: string, remember = true): Promise<LoginResult> {
+    const response = await publicApi.post<AuthToken>("/api/auth/google", { idToken });
+    return finishLogin(response.data, remember);
 }
 
 export function getLocalReturnUrl(value: string | null, fallback: string): string {
@@ -46,12 +70,7 @@ export function useLogin() {
     const mutation = usePublicMutation<AuthToken>("/api/auth/login", "POST");
 
     const login = async (payload: LoginCredential, remember = true): Promise<LoginResult> => {
-        const data = await mutation.trigger(createLoginPayload(payload));
-        tokenStorage.persistTokens(data.accessToken, data.refreshToken, remember);
-        return {
-            accessToken: data.accessToken,
-            refreshToken: data.refreshToken,
-        };
+        return finishLogin(await mutation.trigger(createLoginPayload(payload)), remember);
     };
 
     return { login, ...mutation };
@@ -140,11 +159,7 @@ export async function login(payload: LoginCredential, remember = true): Promise<
     const res = await publicApi.post<AuthToken>("/api/auth/login", {
         ...createLoginPayload(payload),
     });
-    tokenStorage.persistTokens(res.data.accessToken, res.data.refreshToken, remember);
-    return {
-        accessToken: res.data.accessToken,
-        refreshToken: res.data.refreshToken,
-    };
+    return finishLogin(res.data, remember);
 }
 
 export async function logout(): Promise<void> {

@@ -20,6 +20,7 @@ function buildAdminCommentsKey(params: AdminCommentParams) {
     if (params.limit != null) query.set("limit", String(params.limit));
     if (params.search) query.set("search", params.search);
     if (params.status) query.set("status", params.status);
+    if (params.reported) query.set("reported", "true");
     if (params.postId != null) query.set("postId", String(params.postId));
     if (params.createdAtFrom) query.set("createdAtFrom", params.createdAtFrom);
     if (params.createdAtTo) query.set("createdAtTo", params.createdAtTo);

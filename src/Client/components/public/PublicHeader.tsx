@@ -5,14 +5,15 @@ import Link from "next/link";
 import { MediaImage } from "@/components/common/MediaImage";
 import { usePathname } from "next/navigation";
 import {
-  ArrowRightOutlined, BellOutlined, BookOutlined, CheckOutlined, CompassOutlined,
+  ArrowRightOutlined, BookOutlined, CheckOutlined, CompassOutlined,
   DashboardOutlined, DownOutlined, FolderOutlined, GlobalOutlined, HomeOutlined,
-  LogoutOutlined, MailOutlined, MenuOutlined, MoonOutlined, SearchOutlined,
-  SunOutlined, TeamOutlined, UserOutlined,
+  LogoutOutlined, MailOutlined, MenuOutlined, MoonOutlined, OrderedListOutlined, SafetyCertificateOutlined,
+  SearchOutlined, SunOutlined, TeamOutlined, UserOutlined,
 } from "@ant-design/icons";
 import { Drawer, Dropdown, type MenuProps } from "antd";
 import { AppLogo } from "./AppLogo";
 import { HeaderSearch } from "./HeaderSearch";
+import { NotificationBell } from "./NotificationBell";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -48,6 +49,7 @@ export function PublicHeader() {
     { label: dict.nav.home, href: "/", icon: <HomeOutlined /> },
     { label: dict.nav.articles, href: "/posts", icon: <CompassOutlined /> },
     { label: dict.nav.categories, href: "/categories", icon: <FolderOutlined /> },
+    { label: dict.nav.series, href: "/series", icon: <OrderedListOutlined /> },
     { label: dict.nav.authors, href: "/authors", icon: <TeamOutlined /> },
     { label: dict.nav.contact, href: "/lien-he", icon: <MailOutlined /> },
   ].map(item => ({ ...item, active: pathname === item.href || pathname.startsWith(item.href + "/") }));
@@ -69,6 +71,7 @@ export function PublicHeader() {
   const accountLinks = [
     { href: "/ca-nhan", label: dict.nav.profile, icon: <UserOutlined /> },
     { href: "/bai-viet-cua-toi", label: dict.nav.mySavedPosts, icon: <BookOutlined /> },
+    { href: "/ca-nhan/bao-mat", label: locale === "en" ? "Security and account" : "Bảo mật và tài khoản", icon: <SafetyCertificateOutlined /> },
     ...(user?.roles?.some(role => /admin/i.test(role.name))
       ? [{ href: "/admin", label: dict.nav.admin, icon: <DashboardOutlined /> }] : []),
   ];
@@ -85,12 +88,13 @@ export function PublicHeader() {
   return (
     <>
       <header className="sticky top-0 z-50 border-b border-(--border-subtle) bg-(--surface-card)/95 backdrop-blur-lg">
-        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:h-[76px] sm:gap-5 sm:px-6 lg:gap-8 xl:gap-12">
-          <AppLogo size="large" showSubtitle={false} className="min-w-0 shrink! gap-2!" />
-          <nav aria-label={dict.nav.menu} className="hidden h-full shrink-0 items-stretch gap-6 lg:flex xl:gap-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:h-[76px] sm:gap-5 sm:px-6 lg:gap-8">
+          <AppLogo size="large" showSubtitle={false} className="min-w-0 shrink! gap-1!" />
+          <nav aria-label={dict.nav.menu} className="hidden h-full shrink-0 items-stretch gap-5 lg:flex xl:gap-6">
             {navigation.map(({ href, label, active }) => (
               <Link key={href} href={href} aria-current={active ? "page" : undefined}
-                className={`relative flex items-center text-[15px] font-semibold whitespace-nowrap transition-colors hover:text-primary-ink! ${active ? "text-primary-ink! after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-primary-ink" : "text-text-secondary!"}`}>
+                // The footer has this link too. Without it the name of the site keeps its room on small laptops.
+                className={`relative ${href === "/lien-he" ? "hidden xl:flex" : "flex"} items-center text-[15px] font-semibold whitespace-nowrap transition-colors hover:text-primary-ink! ${active ? "text-primary-ink! after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:rounded-t-full after:bg-primary-ink" : "text-text-secondary!"}`}>
                 {label}
               </Link>
             ))}
@@ -98,10 +102,9 @@ export function PublicHeader() {
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
             <button type="button" onClick={openSearch} aria-label={dict.common.search} aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
-              className={`${iconButton} xl:mr-2 xl:w-[218px] xl:gap-2.5 xl:border xl:border-(--border-subtle) xl:bg-(--surface-muted) xl:pr-2 xl:pl-4 xl:hover:border-primary/40`}>
+              className={`${iconButton} xl:mr-2 xl:w-[190px] xl:gap-2.5 xl:border xl:border-(--border-subtle) xl:bg-(--surface-muted) xl:px-4 xl:hover:border-primary/40`}>
               <SearchOutlined aria-hidden />
               <span className="hidden flex-1 truncate text-left text-sm xl:block">{dict.search.title}</span>
-              <kbd className="hidden rounded-md border border-(--border-subtle) bg-(--surface-card) px-1.5 py-0.5 font-sans text-xs xl:block">Ctrl K</kbd>
             </button>
             <button type="button" onClick={toggleTheme} aria-label={themeLabel} title={themeLabel} className={`${iconButton} hidden! sm:inline-flex!`}>{themeIcon}</button>
             <button type="button" onClick={toggleLocale} aria-label={dict.common.switchLang} title={dict.common.switchLang}
@@ -113,7 +116,7 @@ export function PublicHeader() {
               <span className="size-9 rounded-full bg-(--surface-muted)" />
             ) : isAuthenticated ? (
               <>
-                <Link href="/ca-nhan" aria-label={dict.nav.notifications} className={`${iconButton} hidden! sm:inline-flex!`}><BellOutlined aria-hidden /></Link>
+                <NotificationBell className={iconButton} />
                 <Dropdown menu={{ items: accountMenu }} trigger={["click"]} placement="bottomRight">
                   <button type="button" aria-label={`${dict.nav.profile} · ${name}`} aria-haspopup="menu"
                     className="flex h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-full p-1 text-foreground hover:bg-(--surface-muted) sm:pr-3">

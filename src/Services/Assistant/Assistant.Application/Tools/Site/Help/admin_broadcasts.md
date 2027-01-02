@@ -11,9 +11,10 @@ Create: `/admin/newsletter-subscriptions/broadcast` "Soạn tin" (Compose), need
 - A live preview shows the result for a chosen recipient.
 - Variables (Liquid): `{{ recipient.displayName }}`, `{{ recipient.email }}`, `{{ recipient.address }}`, `{{ recipient.id }}`, `{{ broadcast.subject }}`, `{{ broadcast.channel }}`, `{{ broadcast.createdAtUtc }}`, and `if` conditions.
 - "Gửi ngay" (Send now) or "Hẹn giờ" (Schedule).
-- After creation a broadcast cannot be edited or cancelled, even when scheduled.
+- After creation a broadcast cannot be edited. While it is still waiting, it can be cancelled: open it in `/admin/broadcasts` and press "Hủy lịch gửi" (Cancel sending; notifications update). Once sending has started it cannot be stopped.
+- Every newsletter e-mail automatically gets a personal link to unsubscribe. People who unsubscribed are skipped when the broadcast is sent, even if they were on the list.
 
-Statuses: "Chờ gửi" (Pending), "Đang gửi" (Processing), "Hoàn tất" (Completed), "Thất bại" (Failed)
+Statuses: "Chờ gửi" (Pending), "Đang gửi" (Processing), "Hoàn tất" (Completed), "Thất bại" (Failed), "Đã hủy" (Cancelled)
 - Completed means the messages were accepted for sending, not that they reached the inbox. Failed means every recipient failed.
 
 History `/admin/broadcasts`
@@ -26,4 +27,4 @@ Tracking ("Hiệu quả")
 - Telegram has no open tracking. A response counts only when the person uses Reply on the message; emoji reactions do not count.
 - Tracking needs a public site address to be configured.
 
-Newsletters are never sent automatically when a post is published.
+Newsletters are never sent automatically when a post is published. Followers of the author only get a notification under the bell on the site.

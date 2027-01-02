@@ -7,7 +7,7 @@ export const BROADCASTS_PATH = "/api/jobs/broadcasts";
 export const BROADCAST_PREVIEW_PATH = `${BROADCASTS_PATH}/preview`;
 
 export type BroadcastChannel = "email" | "sms" | "zns" | "telegram";
-export type BroadcastJobStatus = "Pending" | "Processing" | "Completed" | "Failed";
+export type BroadcastJobStatus = "Pending" | "Processing" | "Completed" | "Failed" | "Cancelled";
 
 export interface BroadcastRecipientInput {
   subscriberId: number;
@@ -146,7 +146,7 @@ function normalizeJob(job?: BroadcastJobResponse | null): BroadcastJob {
   const raw = (job ?? {}) as Record<string, unknown>;
   const rawStatus = (raw.status ?? raw.Status ?? "Pending") as BroadcastJobStatus;
   const status: BroadcastJobStatus =
-    rawStatus === "Processing" || rawStatus === "Completed" || rawStatus === "Failed"
+    rawStatus === "Processing" || rawStatus === "Completed" || rawStatus === "Failed" || rawStatus === "Cancelled"
       ? rawStatus
       : "Pending";
 
@@ -171,7 +171,7 @@ function normalizeBroadcast(record?: BroadcastRecordResponse | null): BroadcastR
   const raw = (record ?? {}) as Record<string, unknown>;
   const rawStatus = (raw.status ?? raw.Status ?? "Pending") as BroadcastJobStatus;
   const status: BroadcastJobStatus =
-    rawStatus === "Processing" || rawStatus === "Completed" || rawStatus === "Failed"
+    rawStatus === "Processing" || rawStatus === "Completed" || rawStatus === "Failed" || rawStatus === "Cancelled"
       ? rawStatus
       : "Pending";
   const channel = String(raw.channel ?? raw.Channel ?? "email").toLowerCase() as BroadcastChannel;
@@ -264,7 +264,7 @@ export function applyBroadcastJobSocketMessage<T extends BroadcastJob | Broadcas
 ): T {
   if (message.type !== "broadcast-job-changed" || message.jobId !== current.id) return current;
 
-  const status = message.status === "Processing" || message.status === "Completed" || message.status === "Failed"
+  const status = message.status === "Processing" || message.status === "Completed" || message.status === "Failed" || message.status === "Cancelled"
     ? message.status
     : message.status === "Pending"
       ? "Pending"
@@ -486,4 +486,9 @@ export function parseBroadcastJobResult(
   } catch {
     return null;
   }
+}
+
+/** Only works while nothing was sent yet. */
+export async function cancelBroadcast(id: string) {
+  await privateApi.post(`${BROADCASTS_PATH}/${encodeURIComponent(id)}/cancel`, {});
 }

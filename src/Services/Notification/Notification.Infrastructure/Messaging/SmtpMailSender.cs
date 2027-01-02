@@ -2,8 +2,10 @@ using System.Text.Json;
 using Contracts.Common;
 using Contracts.Events;
 using Notification.Infrastructure.Configurations;
+using Notification.Infrastructure.Persistence;
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -21,6 +23,7 @@ public sealed class SmtpMailSender(
     IOptions<SmtpOptions> smtpOptions,
     ILiquidMailTemplateRenderer templateRenderer,
     ISiteSettingsReader siteSettings,
+    NewsletterLinks newsletterLinks,
     ILogger<SmtpMailSender> logger) : ISmtpMailSender
 {
     public async Task SendAsync(byte[] message, CancellationToken cancellationToken = default)
@@ -69,16 +72,50 @@ public sealed class SmtpMailSender(
                     $"Mã hết hạn sau {data.ExpiresInMinutes} phút.";
                 break;
             }
+            case MailEventActions.ConfirmEmail:
+            {
+                var data = RequireData<ConfirmEmailMailData>(mailEvent);
+                subject = "Xác nhận địa chỉ email";
+                htmlBody = await templateRenderer.RenderAsync("confirm-email", new
+                {
+                    user = new { fullName = mailEvent.RecipientName },
+                    confirmUrl = data.ConfirmUrl,
+                    expiredHours = data.ExpiresInHours
+                });
+                textBody = $"Xác nhận địa chỉ email của bạn: {data.ConfirmUrl}. Liên kết hết hạn sau {data.ExpiresInHours} giờ.";
+                break;
+            }
+            case MailEventActions.ConfirmNewsletter:
+            {
+                var data = RequireData<ConfirmNewsletterMailData>(mailEvent);
+                subject = "Xác nhận đăng ký bản tin";
+                htmlBody = await templateRenderer.RenderAsync("confirm-newsletter", new { confirmUrl = data.ConfirmUrl });
+                textBody = $"Xác nhận đăng ký nhận bản tin: {data.ConfirmUrl}. Nếu bạn không đăng ký, hãy bỏ qua email này.";
+                break;
+            }
             case MailEventActions.Broadcast:
             {
                 var data = RequireData<BroadcastMailData>(mailEvent);
                 ValidateBroadcast(data);
                 await using var scope = scopeFactory.CreateAsyncScope();
+                var address = mailEvent.RecipientEmail.Trim().ToLowerInvariant();
+                // Checked when the mail leaves: the list of a scheduled broadcast can be weeks old.
+                if (await scope.ServiceProvider.GetRequiredService<NotificationDbContext>().NewsletterSubscriptions
+                        .AnyAsync(row => row.Email == address && !row.IsActive, cancellationToken))
+                {
+                    logger.LogInformation(
+                        "Recipient {Position} of broadcast {BroadcastId} has unsubscribed", data.Position, data.BroadcastId);
+                    return;
+                }
                 var sender = scope.ServiceProvider.GetRequiredService<BroadcastDeliverySender>();
                 await sender.SendAsync(data.BroadcastId, data.Position, null, data.HtmlContent, async html =>
                 {
-                    var text = string.IsNullOrWhiteSpace(data.TextContent) ? null : data.TextContent;
-                    await SendMailAsync(mailEvent, siteName, data.Subject, html, text, cancellationToken);
+                    var unsubscribeUrl = newsletterLinks.UnsubscribeUrl(address);
+                    var text = string.IsNullOrWhiteSpace(data.TextContent)
+                        ? null
+                        : $"{data.TextContent}\n\nHủy nhận bản tin: {unsubscribeUrl}";
+                    await SendMailAsync(mailEvent, siteName, data.Subject, WithUnsubscribeLink(html, unsubscribeUrl), text,
+                        cancellationToken, newsletterLinks.OneClickUnsubscribeUrl(address));
                     return null;
                 }, cancellationToken);
                 return;
@@ -95,9 +132,14 @@ public sealed class SmtpMailSender(
     }
 
     private async Task SendMailAsync(MailEvent mailEvent, string siteName, string subject, string htmlBody,
-        string? textBody, CancellationToken cancellationToken)
+        string? textBody, CancellationToken cancellationToken, string? unsubscribeUrl = null)
     {
         var email = new MimeMessage();
+        if (unsubscribeUrl != null)
+        {
+            email.Headers.Add(HeaderId.ListUnsubscribe, $"<{unsubscribeUrl}>");
+            email.Headers.Add(HeaderId.ListUnsubscribePost, "List-Unsubscribe=One-Click");
+        }
         email.To.Add(MailboxAddress.Parse(mailEvent.RecipientEmail));
         email.Subject = subject;
         email.Body = new BodyBuilder
@@ -121,6 +163,14 @@ public sealed class SmtpMailSender(
         // SMTP has already accepted the message even if closing the connection fails.
         try { await client.DisconnectAsync(true, cancellationToken); }
         catch (Exception ex) { logger.LogDebug(ex, "SMTP disconnect failed after send"); }
+    }
+
+    internal static string WithUnsubscribeLink(string html, string url)
+    {
+        var footer = "<div style=\"text-align:center;padding:0 16px 24px;font:13px Arial,sans-serif;color:#64748b\">" +
+            $"<a href=\"{System.Net.WebUtility.HtmlEncode(url)}\" style=\"color:#64748b\">Hủy nhận bản tin</a></div>";
+        var end = html.LastIndexOf("</body>", StringComparison.OrdinalIgnoreCase);
+        return end < 0 ? html + footer : html.Insert(end, footer);
     }
 
     private static TData RequireData<TData>(MailEvent mailEvent)

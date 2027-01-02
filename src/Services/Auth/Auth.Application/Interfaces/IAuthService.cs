@@ -8,6 +8,9 @@ public interface IAuthService
     Task<ServiceResult<AuthToken>> LoginAsync(
         LoginCredential request,
         CancellationToken cancellationToken = default);
+    Task<ServiceResult<AuthToken>> LoginWithGoogleAsync(
+        GoogleCredential request,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<LoginOtpChallenge>> RequestLoginOtpAsync(
         LoginOtpTarget request,
         CancellationToken cancellationToken = default);

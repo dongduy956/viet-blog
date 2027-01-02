@@ -28,7 +28,8 @@ public interface ITagRepository : IRepository<TagEntity>
 public interface ICommentRepository : IRepository<CommentEntity>
 {
     Task<(List<CommentEntity> Comments, long TotalCount)> ListByPostAsync(
-        long postId, string? before, string? after, int limit, bool newestFirst, CancellationToken cancellationToken = default);
+        long postId, string? before, string? after, int limit, bool newestFirst, bool threaded,
+        CancellationToken cancellationToken = default);
 }
 
 public interface ISeriesRepository : IRepository<SeriesEntity>

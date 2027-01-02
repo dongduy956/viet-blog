@@ -1,8 +1,11 @@
 import { useCursorFeed, type CursorRequest } from "@/hooks/useCursorFeed";
+import { normalizeApiData } from "@/libs/api/normalize";
 import type {
     AdminListPostsRequest,
     AdminListPostsResponse,
+    CommentDetail,
     CommentDto,
+    CommentLikeResult,
     CreateCommentRequest,
     CreateCommentResponse,
     CreatePostRequest,
@@ -11,6 +14,7 @@ import type {
     ListPostsResponse,
     PostDto,
     PostInteractionResponse,
+    PostRevision,
     SavedPostIdsResponse,
     UpdatePostRequest,
 } from "@/libs/api";
@@ -140,9 +144,10 @@ export function useAdminPostById(id?: number | string | null) {
 }
 
 /** Hook: lấy chi tiết một bài viết theo slug */
-export function usePostBySlug(slug?: string | null) {
+export function usePostBySlug(slug?: string | null, fallback?: PostDto | null) {
     const key = slug ? `${POSTS_PATH}/slug/${encodeURIComponent(slug)}` : null;
-    const result = usePublicApi<{ post: PostDto }>(key);
+    const result = usePublicApi<{ post: PostDto }>(key, fallback
+        ? { fallbackData: { post: fallback }, revalidateOnMount: false } : undefined);
     return { ...result, post: result.data?.post ?? null };
 }
 
@@ -150,13 +155,61 @@ export function usePostBySlug(slug?: string | null) {
 export function usePostComments(
     postId?: number | string | null,
     params?: CursorRequest,
+    signedIn = false,
 ) {
     return useCursorFeed<ListCommentsResponse, CommentDto>(
         `${POSTS_PATH}/comments`,
-        { ...params, postId },
+        { ...params, postId, threaded: true },
         "comments",
         Boolean(postId),
+        // Only with a token does the answer say which comments the reader likes.
+        signedIn,
     );
+}
+
+/** Own comments on this post that still wait for approval. Nobody else sees them. */
+export function usePendingComments(postId: number, enabled: boolean) {
+    const query = usePrivateApi<ListCommentsResponse>(enabled ? `${POSTS_PATH}/comments/mine?limit=50` : null);
+    return {
+        ...query,
+        pending: (query.data?.comments ?? []).filter(item => item.postId === postId && item.status === "pending"),
+    };
+}
+
+export async function updateMyComment(id: number, content: string) {
+    return (await privateApi.put<CommentDetail>(`${POSTS_PATH}/comments/${id}`, { content })).data;
+}
+
+export async function deleteMyComment(id: number) {
+    await privateApi.delete(`${POSTS_PATH}/comments/${id}`);
+}
+
+export async function likeComment(id: number, like: boolean) {
+    const path = `${POSTS_PATH}/comments/${id}/like`;
+    return (await (like ? privateApi.post<CommentLikeResult>(path, {}) : privateApi.delete<CommentLikeResult>(path))).data;
+}
+
+export async function reportComment(id: number, reason: string) {
+    await privateApi.post(`${POSTS_PATH}/comments/${id}/report`, { reason });
+}
+
+export function useDeletedPosts(search: string, enabled = true) {
+    const query = new URLSearchParams({ limit: "50" });
+    if (search) query.set("search", search);
+    return usePrivateApi<AdminListPostsResponse>(enabled ? `${ADMIN_POSTS_PATH}/deleted?${query}` : null);
+}
+
+export async function restorePost(id: number) {
+    return (await privateApi.post<{ post: PostDto }>(`${ADMIN_POSTS_PATH}/${id}/restore`, {})).data.post;
+}
+
+export function usePostRevisions(postId: number | string, enabled: boolean) {
+    return usePrivateApi<{ revisions?: PostRevision[] }>(enabled ? `${ADMIN_POSTS_PATH}/${postId}/revisions` : null);
+}
+
+export async function loadPostRevision(postId: number | string, id: number) {
+    const response = await privateApi.get<{ revision: PostRevision }>(`${ADMIN_POSTS_PATH}/${postId}/revisions/${id}`);
+    return normalizeApiData(response.data.revision);
 }
 
 /** Hook: tạo bình luận mới cho bài viết */

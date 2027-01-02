@@ -22,6 +22,57 @@ service NotificationGrpcService {
     rpc DeactivateNewsletterSubscription (SubscriberLookup) returns (NewsletterActionResult);
     rpc DeleteNewsletterSubscription (SubscriberLookup) returns (NewsletterActionResult);
     rpc DeleteNewsletterSubscriptions (SubscriptionBatchDeletion) returns (SubscriptionBatchDeletionResult);
+    rpc ConfirmNewsletter (NewsletterLink) returns (NewsletterLinkResult);
+    rpc UnsubscribeNewsletter (NewsletterLink) returns (NewsletterLinkResult);
+    rpc UnsubscribeMyNewsletter (MyNewsletterQuery) returns (NewsletterActionResult);
+    rpc ListMyNotifications (MyNotificationQuery) returns (MyNotificationCatalog);
+    rpc MarkMyNotificationsRead (MyNotificationsRead) returns (MyNotificationsReadResult);
+    rpc ForgetMe (ForgetMeCommand) returns (ForgetMeResult);
+}
+
+// Signed links from the mails: whoever has the link may use it without signing in.
+message NewsletterLink { string token = 1; }
+message NewsletterLinkResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+    string email = 2;
+}
+
+message MyNotificationQuery {
+    // Only notifications older than this one.
+    int64 before_id = 1;
+    int32 limit = 2;
+}
+message MyNotification {
+    int64 id = 1;
+    // comment_reply, post_comment or followed_post
+    string kind = 2;
+    string actor_name = 3;
+    string title = 4;
+    string url = 5;
+    string created_at = 6;
+    bool is_read = 7;
+}
+message MyNotificationCatalog {
+    common.ResponseResult result = 2047;
+    repeated MyNotification notifications = 1;
+    int64 unread_count = 2;
+    bool has_more = 3;
+}
+message MyNotificationsRead {
+    // Empty: every notification up to the newest the person has seen.
+    repeated int64 ids = 1;
+    int64 up_to_id = 2;
+}
+message MyNotificationsReadResult {
+    common.ResponseResult result = 2047;
+    int64 unread_count = 1;
+}
+
+message ForgetMeCommand {}
+message ForgetMeResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
 }
 
 message BroadcastTrackingLookup {
@@ -169,6 +220,8 @@ message NewsletterSubscriptionResult {
     bool success = 1;
     bool already_subscribed = 2;
     string subscribed_at = 3;
+    // True when a mail with a confirmation link was sent. The address is on the list only after the link is used.
+    bool confirmation_sent = 4;
 }
 
 // Answers for the e-mail address of the signed-in person only.

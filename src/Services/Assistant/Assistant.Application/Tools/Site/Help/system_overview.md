@@ -7,7 +7,7 @@ access: admin
 Parts
 - Website: the Next.js client, for readers and for the admin area.
 - Gateway: the single entrance for the website. It checks sign-in and permissions and limits traffic.
-- Services: Auth (users, roles, settings, follows), Post (posts, taxonomy, comments, reading activity), Media (files), Notification (newsletter, Telegram), Jobs (import, export, broadcasts), Reporting (overview and reports) and Assistant (this AI chat).
+- Services: Auth (users, roles, settings, follows, audit log), Post (posts, taxonomy, comments, reading activity), Media (files), Notification (newsletter, Telegram, notifications under the bell), Jobs (import, export, broadcasts), Reporting (overview and reports) and Assistant (this AI chat).
 - Each service except Assistant has its own PostgreSQL database. Assistant stores no data of its own; it asks the other services.
 
 How data travels

@@ -151,6 +151,7 @@ namespace Post.Infrastructure.Migrations
                     published_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    notified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
@@ -207,6 +208,8 @@ namespace Post.Infrastructure.Migrations
                     user_agent = table.Column<string>(type: "text", nullable: true),
                     created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
                     updated_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    edited_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    notified_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
                     deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
                 },
                 constraints: table =>
@@ -219,6 +222,36 @@ namespace Post.Infrastructure.Migrations
                         principalColumn: "id");
                     table.ForeignKey(
                         name: "FK_comments_posts_post_id",
+                        column: x => x.post_id,
+                        principalTable: "posts",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "post_revisions",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    post_id = table.Column<long>(type: "bigint", nullable: false),
+                    editor_id = table.Column<long>(type: "bigint", nullable: true),
+                    revision_number = table.Column<int>(type: "integer", nullable: false),
+                    title = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
+                    slug = table.Column<string>(type: "character varying(280)", maxLength: 280, nullable: false),
+                    summary = table.Column<string>(type: "text", nullable: true),
+                    content = table.Column<string>(type: "text", nullable: false),
+                    content_type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    status = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    seo_title = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: true),
+                    seo_description = table.Column<string>(type: "text", nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_post_revisions", x => x.id);
+                    table.ForeignKey(
+                        name: "FK_post_revisions_posts_post_id",
                         column: x => x.post_id,
                         principalTable: "posts",
                         principalColumn: "id",
@@ -246,6 +279,25 @@ namespace Post.Infrastructure.Migrations
                         name: "FK_post_series_series_series_id",
                         column: x => x.series_id,
                         principalTable: "series",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "post_slug_redirects",
+                columns: table => new
+                {
+                    slug = table.Column<string>(type: "character varying(280)", maxLength: 280, nullable: false),
+                    post_id = table.Column<long>(type: "bigint", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_post_slug_redirects", x => x.slug);
+                    table.ForeignKey(
+                        name: "FK_post_slug_redirects_posts_post_id",
+                        column: x => x.post_id,
+                        principalTable: "posts",
                         principalColumn: "id",
                         onDelete: ReferentialAction.Cascade);
                 });
@@ -318,6 +370,45 @@ namespace Post.Infrastructure.Migrations
                         onDelete: ReferentialAction.Cascade);
                 });
 
+            migrationBuilder.CreateTable(
+                name: "comment_likes",
+                columns: table => new
+                {
+                    comment_id = table.Column<long>(type: "bigint", nullable: false),
+                    user_id = table.Column<long>(type: "bigint", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_comment_likes", x => new { x.comment_id, x.user_id });
+                    table.ForeignKey(
+                        name: "FK_comment_likes_comments_comment_id",
+                        column: x => x.comment_id,
+                        principalTable: "comments",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "comment_reports",
+                columns: table => new
+                {
+                    comment_id = table.Column<long>(type: "bigint", nullable: false),
+                    user_id = table.Column<long>(type: "bigint", nullable: false),
+                    reason = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_comment_reports", x => new { x.comment_id, x.user_id });
+                    table.ForeignKey(
+                        name: "FK_comment_reports_comments_comment_id",
+                        column: x => x.comment_id,
+                        principalTable: "comments",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
             migrationBuilder.CreateIndex(
                 name: "idx_categories_parent_sort_not_deleted",
                 table: "categories",
@@ -335,6 +426,16 @@ namespace Post.Infrastructure.Migrations
                 table: "categories",
                 column: "slug",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "idx_comment_likes_user",
+                table: "comment_likes",
+                column: "user_id");
+
+            migrationBuilder.CreateIndex(
+                name: "idx_comment_reports_user",
+                table: "comment_reports",
+                column: "user_id");
 
             migrationBuilder.CreateIndex(
                 name: "idx_comments_admin_cursor",
@@ -363,6 +464,18 @@ namespace Post.Infrastructure.Migrations
                 filter: "deleted_at IS NULL");
 
             migrationBuilder.CreateIndex(
+                name: "idx_comments_to_notify",
+                table: "comments",
+                column: "created_at",
+                filter: "status = 'approved' AND notified_at IS NULL AND deleted_at IS NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "ux_post_revisions_post_number",
+                table: "post_revisions",
+                columns: new[] { "post_id", "revision_number" },
+                unique: true);
+
+            migrationBuilder.CreateIndex(
                 name: "idx_post_series_post_series",
                 table: "post_series",
                 columns: new[] { "post_id", "series_id" });
@@ -371,6 +484,11 @@ namespace Post.Infrastructure.Migrations
                 name: "idx_post_series_series_sort",
                 table: "post_series",
                 columns: new[] { "series_id", "sort_order", "post_id" });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_post_slug_redirects_post_id",
+                table: "post_slug_redirects",
+                column: "post_id");
 
             migrationBuilder.CreateIndex(
                 name: "idx_post_tags_tag_post",
@@ -410,6 +528,13 @@ namespace Post.Infrastructure.Migrations
                 filter: "deleted_at IS NULL");
 
             migrationBuilder.CreateIndex(
+                name: "idx_posts_deleted",
+                table: "posts",
+                column: "deleted_at",
+                descending: new bool[0],
+                filter: "deleted_at IS NOT NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "idx_posts_public_category_cursor",
                 table: "posts",
                 columns: new[] { "category_id", "published_at", "id" },
@@ -422,6 +547,12 @@ namespace Post.Infrastructure.Migrations
                 columns: new[] { "published_at", "id" },
                 descending: new bool[0],
                 filter: "status = 'published' AND deleted_at IS NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "idx_posts_to_notify",
+                table: "posts",
+                column: "published_at",
+                filter: "status = 'published' AND notified_at IS NULL AND deleted_at IS NULL");
 
             migrationBuilder.CreateIndex(
                 name: "IX_posts_slug",
@@ -504,13 +635,22 @@ namespace Post.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
-                name: "comments");
+                name: "comment_likes");
+
+            migrationBuilder.DropTable(
+                name: "comment_reports");
 
             migrationBuilder.DropTable(
                 name: "import_batch_receipts");
 
             migrationBuilder.DropTable(
+                name: "post_revisions");
+
+            migrationBuilder.DropTable(
                 name: "post_series");
+
+            migrationBuilder.DropTable(
+                name: "post_slug_redirects");
 
             migrationBuilder.DropTable(
                 name: "post_tags");
@@ -523,6 +663,9 @@ namespace Post.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "short_link_clicks");
+
+            migrationBuilder.DropTable(
+                name: "comments");
 
             migrationBuilder.DropTable(
                 name: "series");

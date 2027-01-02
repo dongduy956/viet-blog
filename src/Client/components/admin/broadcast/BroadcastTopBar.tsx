@@ -68,6 +68,7 @@ export function BroadcastTopBar({
         Processing: { tone: "info", label: t.monitorStatusProcessing },
         Completed: { tone: "success", label: t.monitorStatusCompleted },
         Failed: { tone: "danger", label: t.monitorStatusFailed },
+        Cancelled: { tone: "neutral", label: t.monitorStatusCancelled },
       };
       const current = meta[jobStatus];
       return <AdminStatusBadge tone={current.tone} label={current.label} />;

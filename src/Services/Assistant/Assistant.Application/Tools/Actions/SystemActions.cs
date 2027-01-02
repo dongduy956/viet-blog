@@ -126,7 +126,7 @@ public sealed class SystemActions(
                 "posts" => ["draft", "published", "archived"],
                 "comments" => ["pending", "approved", "spam", "rejected"],
                 "short_links" => ["active", "disabled", "expired"],
-                "broadcasts" => ["pending", "processing", "completed", "failed"],
+                "broadcasts" => ["pending", "processing", "completed", "failed", "cancelled"],
                 _ => ["active", "inactive"]
             });
         if (kind == "broadcasts" && !string.IsNullOrWhiteSpace(search))

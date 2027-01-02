@@ -56,6 +56,30 @@ public class PostEngagementService(IPostUnitOfWork uow, IPostService postService
             new PostActionResult { Success = true });
     }
 
+    public async Task<ServiceResult<PostActionResult>> ForgetAsync(
+        long userId,
+        CancellationToken cancellationToken = default)
+    {
+        if (userId <= 0)
+            return ServiceResult<PostActionResult>.Failure(ServiceError.Unauthorized());
+
+        await uow.SavedPosts.Query().Where(saved => saved.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await uow.CommentLikes.Query().Where(like => like.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        await uow.CommentReports.Query().Where(report => report.UserId == userId).ExecuteDeleteAsync(cancellationToken);
+        // The views still count for the posts.
+        await uow.PostViews.Query().Where(view => view.ViewerId == userId).ExecuteUpdateAsync(
+            setters => setters.SetProperty(view => view.ViewerId, (long?)null)
+                .SetProperty(view => view.IpAddress, (string?)null)
+                .SetProperty(view => view.UserAgent, (string?)null), cancellationToken);
+        await uow.Comments.Query().IgnoreQueryFilters().Where(comment => comment.UserId == userId).ExecuteUpdateAsync(
+            setters => setters.SetProperty(comment => comment.UserId, (long?)null)
+                .SetProperty(comment => comment.AuthorName, (string?)null)
+                .SetProperty(comment => comment.AuthorEmail, (string?)null)
+                .SetProperty(comment => comment.IpAddress, (string?)null)
+                .SetProperty(comment => comment.UserAgent, (string?)null), cancellationToken);
+        return ServiceResult<PostActionResult>.Success(new PostActionResult { Success = true });
+    }
+
     public async Task<ServiceResult<SavedPostIds>> GetSavedPostIdsAsync(
         SavedPostIdsQuery request,
         long userId,

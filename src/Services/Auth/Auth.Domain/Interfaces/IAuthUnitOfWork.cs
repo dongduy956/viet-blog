@@ -12,5 +12,8 @@ public interface IAuthUnitOfWork : IUnitOfWork
     IModuleActionRepository ModuleActions { get; }
     IUserFollowRepository UserFollows { get; }
     ISettingRepository Settings { get; }
+    ITwoFactorRepository TwoFactors { get; }
+    IExternalLoginRepository ExternalLogins { get; }
+    IAuditLogRepository AuditLogs { get; }
     IImportBatchReceiptRepository ImportBatchReceipts { get; }
 }

@@ -8,20 +8,24 @@ Write a comment
 1. Sign in. Guests can read comments but not write them.
 2. Open an article and go to the discussion section below it.
 3. Type up to 5,000 characters and send.
-- The comment is normally published immediately. If the site approves comments first, you are told that it is waiting for approval, and it appears once a moderator approves it.
+- Normally the comment is public immediately. If the site approves comments first, the form says so and your comment is marked "Chờ duyệt, chỉ bạn nhìn thấy" (Waiting for approval, only you can see it) until a moderator approves it.
 - If the site has switched comments off, the discussion says so and there is no box to write in. Older comments stay visible.
 - It carries your display name as it was when you sent it.
 
 Reading comments
 - Comments are shown oldest first, 20 per page. Only approved ones are visible.
 
-What readers cannot do on the site
-- There is no reply button under a comment. To answer somebody, write a new comment and mention them by name.
-- You cannot edit or delete your own comment, like a comment, or report one with a button.
-- There are no notifications about new comments or replies.
+Answer, like, report (signed in)
+- "Trả lời" (Reply) under a comment answers it. Replies appear below the comment, in one level.
+- The heart likes a comment; press it again to take the like back.
+- "Báo cáo" (Report) tells the moderators about somebody else's comment. Choose a reason, add a description if needed, and press "Gửi báo cáo" (Send report). The writer is not told who reported it.
 
-To have a comment removed or to report one
-- Write to support using the contact page `/lien-he`, with the article link and the text of the comment.
+Your own comments
+- "Sửa" (Edit) changes the text. The comment is then marked "đã chỉnh sửa" (edited). If the site approves comments first, it waits for approval again.
+- "Xóa" (Delete) removes it for good. If somebody had replied, the place shows "Bình luận này đã bị gỡ." and the replies stay.
+
+Notifications
+- The bell at the top of the page tells you when somebody replies to you, or comments on an article you wrote.
 
 Statuses used by moderators
 - Approved ("Đã duyệt"): visible to everyone.

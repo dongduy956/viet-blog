@@ -17,8 +17,10 @@ builder.Services.AddApplicationServices();
 builder.Services.AddGrpc(options =>
 {
     options.Interceptors.Add<JwtValidationInterceptor>();
+    options.Interceptors.Add<AuditInterceptor>();
     options.MaxReceiveMessageSize = 24 * 1024 * 1024;
 });
+builder.Services.AddRemoteAuditTrail(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 

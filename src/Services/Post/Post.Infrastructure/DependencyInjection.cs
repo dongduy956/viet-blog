@@ -8,7 +8,10 @@ using Contracts.Configurations;
 using Contracts.Interfaces;
 using Elasticsearch;
 using Kafka.Sink;
+using Post.Infrastructure.Messaging;
 using Post.Infrastructure.Sinks;
+using Contracts.Events;
+using KafkaFlow;
 
 namespace Post.Infrastructure;
 
@@ -46,6 +49,19 @@ public static class DependencyInjection
         services.AddScoped<ISeriesSearchService, SeriesSearchService>();
         services.AddScoped<ITagSearchService, TagSearchService>();
         services.AddScoped<IShortLinkSearchService, ShortLinkSearchService>();
+
+        services.AddSingleton<IFollowerDirectory, FollowerDirectory>();
+        if (configuration.GetValue<bool>("Worker"))
+        {
+            services.AddSingleton<IReaderNotificationPublisher, ReaderNotificationPublisher>();
+            var brokers = configuration.GetSection("Kafka:BootstrapServers").Get<string[]>()
+                ?? [configuration["Kafka:BootstrapServers"] ?? "localhost:9092"];
+            services.AddKafkaFlowHostedService(kafka => kafka.AddCluster(cluster => cluster
+                .WithBrokers(brokers)
+                .CreateTopicIfNotExists(UserNotificationTopics.Notification)
+                .AddProducer(ReaderNotificationPublisher.ProducerName, producer => producer
+                    .DefaultTopic(UserNotificationTopics.Notification))));
+        }
 
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
             ?? throw new InvalidOperationException("JWT configuration is not configured.");

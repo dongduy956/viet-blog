@@ -158,10 +158,18 @@ namespace Post.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("deleted_at");
 
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_at");
+
                     b.Property<string>("IpAddress")
                         .HasMaxLength(45)
                         .HasColumnType("character varying(45)")
                         .HasColumnName("ip_address");
+
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notified_at");
 
                     b.Property<long?>("ParentId")
                         .HasColumnType("bigint")
@@ -191,6 +199,10 @@ namespace Post.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("idx_comments_to_notify")
+                        .HasFilter("status = 'approved' AND notified_at IS NULL AND deleted_at IS NULL");
+
                     b.HasIndex("CreatedAt", "Id")
                         .IsDescending()
                         .HasDatabaseName("idx_comments_admin_cursor")
@@ -210,6 +222,56 @@ namespace Post.Infrastructure.Migrations
                         .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("comments", (string)null);
+                });
+
+            modelBuilder.Entity("Post.Domain.Entities.CommentLikeEntity", b =>
+                {
+                    b.Property<long>("CommentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("comment_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("CommentId", "UserId");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_comment_likes_user");
+
+                    b.ToTable("comment_likes", (string)null);
+                });
+
+            modelBuilder.Entity("Post.Domain.Entities.CommentReportEntity", b =>
+                {
+                    b.Property<long>("CommentId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("comment_id");
+
+                    b.Property<long>("UserId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("user_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.HasKey("CommentId", "UserId");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("idx_comment_reports_user");
+
+                    b.ToTable("comment_reports", (string)null);
                 });
 
             modelBuilder.Entity("Post.Domain.Entities.PostEntity", b =>
@@ -255,6 +317,10 @@ namespace Post.Infrastructure.Migrations
                     b.Property<bool>("IsFeatured")
                         .HasColumnType("boolean")
                         .HasColumnName("is_featured");
+
+                    b.Property<DateTime?>("NotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("notified_at");
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
@@ -309,6 +375,15 @@ namespace Post.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DeletedAt")
+                        .IsDescending()
+                        .HasDatabaseName("idx_posts_deleted")
+                        .HasFilter("deleted_at IS NOT NULL");
+
+                    b.HasIndex("PublishedAt")
+                        .HasDatabaseName("idx_posts_to_notify")
+                        .HasFilter("status = 'published' AND notified_at IS NULL AND deleted_at IS NULL");
+
                     b.HasIndex("Slug")
                         .IsUnique();
 
@@ -333,6 +408,104 @@ namespace Post.Infrastructure.Migrations
                         .HasFilter("status = 'published' AND deleted_at IS NULL");
 
                     b.ToTable("posts", (string)null);
+                });
+
+            modelBuilder.Entity("Post.Domain.Entities.PostRevisionEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("content");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("content_type");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("EditorId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("editor_id");
+
+                    b.Property<long>("PostId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("post_id");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("revision_number");
+
+                    b.Property<string>("SeoDescription")
+                        .HasColumnType("text")
+                        .HasColumnName("seo_description");
+
+                    b.Property<string>("SeoTitle")
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("seo_title");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(280)
+                        .HasColumnType("character varying(280)")
+                        .HasColumnName("slug");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("text")
+                        .HasColumnName("summary");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PostId", "RevisionNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ux_post_revisions_post_number");
+
+                    b.ToTable("post_revisions", (string)null);
+                });
+
+            modelBuilder.Entity("Post.Domain.Entities.PostSlugRedirectEntity", b =>
+                {
+                    b.Property<string>("Slug")
+                        .HasMaxLength(280)
+                        .HasColumnType("character varying(280)")
+                        .HasColumnName("slug");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<long>("PostId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("post_id");
+
+                    b.HasKey("Slug");
+
+                    b.HasIndex("PostId");
+
+                    b.ToTable("post_slug_redirects", (string)null);
                 });
 
             modelBuilder.Entity("Post.Domain.Entities.PostViewEntity", b =>
@@ -769,6 +942,28 @@ namespace Post.Infrastructure.Migrations
                     b.Navigation("Post");
                 });
 
+            modelBuilder.Entity("Post.Domain.Entities.CommentLikeEntity", b =>
+                {
+                    b.HasOne("Post.Domain.Entities.CommentEntity", "Comment")
+                        .WithMany("Likes")
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Comment");
+                });
+
+            modelBuilder.Entity("Post.Domain.Entities.CommentReportEntity", b =>
+                {
+                    b.HasOne("Post.Domain.Entities.CommentEntity", "Comment")
+                        .WithMany("Reports")
+                        .HasForeignKey("CommentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Comment");
+                });
+
             modelBuilder.Entity("Post.Domain.Entities.PostEntity", b =>
                 {
                     b.HasOne("Post.Domain.Entities.CategoryEntity", "Category")
@@ -776,6 +971,28 @@ namespace Post.Infrastructure.Migrations
                         .HasForeignKey("CategoryId");
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("Post.Domain.Entities.PostRevisionEntity", b =>
+                {
+                    b.HasOne("Post.Domain.Entities.PostEntity", "Post")
+                        .WithMany("Revisions")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Post");
+                });
+
+            modelBuilder.Entity("Post.Domain.Entities.PostSlugRedirectEntity", b =>
+                {
+                    b.HasOne("Post.Domain.Entities.PostEntity", "Post")
+                        .WithMany()
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Post");
                 });
 
             modelBuilder.Entity("Post.Domain.Entities.PostViewEntity", b =>
@@ -847,11 +1064,17 @@ namespace Post.Infrastructure.Migrations
             modelBuilder.Entity("Post.Domain.Entities.CommentEntity", b =>
                 {
                     b.Navigation("Children");
+
+                    b.Navigation("Likes");
+
+                    b.Navigation("Reports");
                 });
 
             modelBuilder.Entity("Post.Domain.Entities.PostEntity", b =>
                 {
                     b.Navigation("Comments");
+
+                    b.Navigation("Revisions");
 
                     b.Navigation("SavedByUsers");
 

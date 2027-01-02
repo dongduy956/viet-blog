@@ -119,7 +119,7 @@ public class follow_test(host_auth host)
     [InlineData("invalid", "invalid")]
     public async Task following_rejects_invalid_cursors_without_database_access(string before, string after)
     {
-        var service = new Auth.Application.Services.UserService(null!, null!, null!);
+        var service = new Auth.Application.Services.UserService(null!, null!, null!, null!);
         var result = await service.ListFollowingAsync(new FollowingQuery { Before = before, After = after }, 1);
         Assert.Equal("invalid_cursor", Assert.Single(result.Errors).Code);
     }

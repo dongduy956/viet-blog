@@ -4,13 +4,13 @@ title_en: Privacy policy
 url: /privacy
 access: public
 ---
-This is a short summary. The full text at `/privacy` applies (updated 02/10/2026).
+This is a short summary. The full text at `/privacy` applies (updated 02/01/2027).
 
 Data the policy describes
 - Account information.
 - Comments, saved articles, reading history and follows.
 - Newsletter e-mail address and the time of subscribing.
-- Session information used for security.
+- Session information used for security, and a record of changes made in the admin area with the address and browser used.
 
 What it is used for
 - Signing you in, personalising the site, sending the newsletter and giving support.
@@ -27,8 +27,9 @@ Assistant
 
 Your choices
 - Update your profile at `/ca-nhan/edit`, unsave articles and unfollow authors yourself.
-- Ask by e-mail to see, correct or delete your data, or to stop the newsletter. The address is on `/lien-he`.
-- There is no button to delete an account, clear the reading history or unsubscribe; these go through support.
+- Stop the newsletter with the link at the end of each one.
+- Delete your account at `/ca-nhan/bao-mat`, section "Xóa tài khoản" (Delete account), with your password. Your name, e-mail, saved articles, reading history and follows are removed at once and cannot be brought back. Your articles and comments stay, without your name.
+- Ask by e-mail to see or correct other data. The address is on `/lien-he`. There is no button to clear only the reading history.
 
 Security concerns
 - Use the "Bảo mật" (Security) contact on `/lien-he`.

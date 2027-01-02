@@ -17,6 +17,23 @@ public interface IPostService
         string status,
         long? postId = null,
         CancellationToken cancellationToken = default);
+    /// <summary>Whether none of these posts has another author. Posts that do not exist are ignored.</summary>
+    Task<bool> BelongToAsync(
+        IReadOnlyCollection<long> postIds,
+        long userId,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<PostCatalog>> ListDeletedAsync(
+        DeletedPostsQuery request,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<PostDetail>> RestoreAsync(
+        PostLookup request,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<PostRevisionCatalog>> ListRevisionsAsync(
+        PostLookup request,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<PostRevisionDetail>> GetRevisionAsync(
+        PostRevisionLookup request,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<PostDetail>> CreateAsync(
         PostCreation request,
         CancellationToken cancellationToken = default);

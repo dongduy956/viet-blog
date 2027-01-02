@@ -365,7 +365,9 @@ public class GatewayRouteTests
         var resourceRoutes = updateRoutes.Except(aggregateRoutes).ToList();
 
         Assert.Equal(3, aggregateRoutes.Count);
-        Assert.Equal(9, resourceRoutes.Count);
+        Assert.Equal(10, resourceRoutes.Count);
+        Assert.Contains(resourceRoutes, route => route.GrpcMethod == "updateShortLink");
+        Assert.Contains(resourceRoutes, route => route.GrpcMethod == "updateMyComment");
         Assert.All(resourceRoutes, route => Assert.Contains("/{id}", route.HttpPath, StringComparison.Ordinal));
     }
 

@@ -283,6 +283,10 @@ public sealed class JobGrpcServiceImpl(IJobService jobs, TransferSummaryService 
         return result.ToGrpcResponse(response => response);
     }
 
+    public override async Task<BroadcastCancellationResult> CancelBroadcast(
+        JobLookup request, ServerCallContext context) =>
+        (await jobs.CancelBroadcastAsync(request, context.CancellationToken)).ToGrpcResponse(response => response);
+
     public override async Task<BroadcastDeletionResult> DeleteBroadcast(
         JobLookup request,
         ServerCallContext context)

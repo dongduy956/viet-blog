@@ -22,10 +22,13 @@ public class SeriesService(
     {
         var series = await uow.Series.Query()
             .AsNoTracking()
-            .FirstOrDefaultAsync(s => s.Id == request.Id && s.DeletedAt == null, cancellationToken);
-        return series == null
-            ? ServiceResult<SeriesDetail>.Failure(ServiceError.NotFound("Series not found", "series_not_found"))
-            : ServiceResult<SeriesDetail>.Success(new SeriesDetail { Series = ToMessage(series) });
+            .FirstOrDefaultAsync(s => (request.Id > 0 ? s.Id == request.Id : s.Slug == request.Slug) && s.DeletedAt == null,
+                cancellationToken);
+        if (series == null)
+            return ServiceResult<SeriesDetail>.Failure(ServiceError.NotFound("Series not found", "series_not_found"));
+        var message = ToMessage(series);
+        await AddPostCountsAsync([message], cancellationToken);
+        return ServiceResult<SeriesDetail>.Success(new SeriesDetail { Series = message });
     }
 
     public async Task<ServiceResult<SeriesDetail>> CreateAsync(
@@ -152,6 +155,7 @@ public class SeriesService(
         var result = CursorPagination.ProcessPage(fetchedRecords, request.Limit, hasAfter, hasBefore, EncodeSeriesCursor);
 
         var seriesItems = result.Items.Select(ToMessage).ToArray();
+        await AddPostCountsAsync(seriesItems, cancellationToken);
         try
         {
             var mediaNames = await relations.GetMediaNamesAsync(
@@ -255,6 +259,24 @@ public class SeriesService(
 
         if (newSeries.Count > 0)
             await uow.Series.AddRangeAsync(newSeries, cancellationToken);
+    }
+
+    private async Task AddPostCountsAsync(
+        IReadOnlyCollection<SeriesProfileMessage> series,
+        CancellationToken cancellationToken)
+    {
+        var ids = series.Select(item => item.Id).ToArray();
+        var now = DateTime.UtcNow;
+        var counts = await uow.Series.Query().Where(item => ids.Contains(item.Id))
+            .Select(item => new
+            {
+                item.Id,
+                Count = item.Posts.LongCount(post =>
+                    post.Status == "published" && post.PublishedAt != null && post.PublishedAt <= now)
+            })
+            .ToDictionaryAsync(item => item.Id, item => item.Count, cancellationToken);
+        foreach (var item in series)
+            item.PostCount = counts.GetValueOrDefault(item.Id);
     }
 
     private static SeriesProfileMessage ToMessage(SeriesEntity series) => new()

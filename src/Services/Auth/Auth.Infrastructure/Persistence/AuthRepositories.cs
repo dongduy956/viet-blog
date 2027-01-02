@@ -40,6 +40,26 @@ public sealed class ImportBatchReceiptRepository(AuthDbContext context) : IImpor
         await context.ImportBatchReceipts.AddAsync(receipt, cancellationToken);
 }
 
+public class TwoFactorRepository(AuthDbContext context) : Repository<TwoFactorEntity>(context), ITwoFactorRepository
+{
+    public async Task<bool> UseStepAsync(long userId, long step, CancellationToken cancellationToken = default) =>
+        await DbSet.Where(item => item.UserId == userId && item.LastUsedStep < step)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.LastUsedStep, step), cancellationToken) == 1;
+
+    // One statement, so that two requests cannot both use the code.
+    public async Task<bool> UseRecoveryCodeAsync(long userId, string codeHash, CancellationToken cancellationToken = default) =>
+        await Context.Database.ExecuteSqlAsync(
+            $"""
+            UPDATE user_two_factor SET recovery_codes = array_remove(recovery_codes, {codeHash})
+            WHERE user_id = {userId} AND {codeHash} = ANY(recovery_codes)
+            """, cancellationToken) == 1;
+}
+
+public class ExternalLoginRepository(AuthDbContext context)
+    : Repository<ExternalLoginEntity>(context), IExternalLoginRepository;
+
+public class AuditLogRepository(AuthDbContext context) : Repository<AuditLogEntity>(context), IAuditLogRepository;
+
 public class UserFollowRepository : Repository<UserFollowEntity>, IUserFollowRepository
 {
     public UserFollowRepository(AuthDbContext context) : base(context) { }

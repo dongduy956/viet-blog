@@ -653,6 +653,34 @@ public sealed class JobService(
         }
     }
 
+    public async Task<ServiceResult<BroadcastCancellationResult>> CancelBroadcastAsync(
+        JobLookup request,
+        CancellationToken cancellationToken = default)
+    {
+        var permissionError = GetActionPermissionError("notifications", 4, out _);
+        if (permissionError != null)
+            return ServiceResult<BroadcastCancellationResult>.Failure(permissionError);
+        if (!TryParseJobId(request.Id, out var id))
+            return ServiceResult<BroadcastCancellationResult>.Failure(
+                ServiceError.Validation("Invalid job ID.", "id", "invalid_job_id"));
+        if (await uow.Jobs.FindBroadcastAsync(id, cancellationToken) == null)
+            return ServiceResult<BroadcastCancellationResult>.Failure(
+                ServiceError.NotFound("Broadcast not found.", "broadcast_not_found"));
+
+        var now = DateTime.UtcNow;
+        // One statement, because a worker may start the broadcast at this moment.
+        var cancelled = await uow.Jobs.Query()
+            .Where(job => job.Id == id && job.JobType == JobType.Broadcast && job.Status == JobStatus.Pending)
+            .ExecuteUpdateAsync(update => update
+                .SetProperty(job => job.Status, JobStatus.Cancelled)
+                .SetProperty(job => job.CompletedAt, now)
+                .SetProperty(job => job.UpdatedAt, now), cancellationToken);
+        return cancelled == 1
+            ? ServiceResult<BroadcastCancellationResult>.Success(new BroadcastCancellationResult { Success = true })
+            : ServiceResult<BroadcastCancellationResult>.Failure(ServiceError.Conflict(
+                "Only a broadcast that is waiting can be cancelled.", "broadcast_not_waiting"));
+    }
+
     public async Task<ServiceResult<BroadcastDeletionResult>> DeleteBroadcastAsync(
         JobLookup request,
         CancellationToken cancellationToken = default)
@@ -671,7 +699,7 @@ public sealed class JobService(
         if (!CanDeleteBroadcast(job))
             return ServiceResult<BroadcastDeletionResult>.Failure(
                 ServiceError.Conflict(
-                    "Only completed or failed broadcasts can be deleted.",
+                    "Only completed, failed or cancelled broadcasts can be deleted.",
                     "broadcast_not_finished"));
 
         await uow.Jobs.DeleteAsync(job, cancellationToken);
@@ -701,7 +729,7 @@ public sealed class JobService(
         if (jobsById.Values.Any(job => !CanDeleteBroadcast(job)))
             return ServiceResult<BroadcastBatchDeletionResult>.Failure(
                 ServiceError.Conflict(
-                    "Only completed or failed broadcasts can be deleted.",
+                    "Only completed, failed or cancelled broadcasts can be deleted.",
                     "broadcast_not_finished"));
 
         foreach (var job in jobsById.Values)
@@ -1372,7 +1400,7 @@ public sealed class JobService(
         long.TryParse(value, out jobId) && jobId > 0;
 
     private static bool CanDeleteBroadcast(JobEntity job) =>
-        job.Status is JobStatus.Completed or JobStatus.Failed;
+        job.Status is JobStatus.Completed or JobStatus.Failed or JobStatus.Cancelled;
 
     private static string ContentType(string format) => format == "xlsx"
         ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"

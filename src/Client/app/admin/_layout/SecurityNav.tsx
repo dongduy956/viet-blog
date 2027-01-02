@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { KeyOutlined, SafetyOutlined, TeamOutlined } from "@ant-design/icons";
+import { AuditOutlined, KeyOutlined, SafetyOutlined, TeamOutlined } from "@ant-design/icons";
 import { AdminSectionFilters } from "@/components/admin/ui/AdminSectionFilters";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { AdminAccess } from "./permissions";
@@ -11,6 +11,7 @@ const icons = {
   users: <TeamOutlined />,
   roles: <SafetyOutlined />,
   permissions: <KeyOutlined />,
+  "audit-logs": <AuditOutlined />,
 };
 
 export function SecurityNav({ access, activeKey, children, onBeforeNavigate }: {

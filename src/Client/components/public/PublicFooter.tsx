@@ -85,6 +85,14 @@ export const PublicFooter: React.FC = () => {
               </li>
               <li>
                 <Link
+                  href="/series"
+                  className="text-slate-600 dark:text-slate-400 hover:text-[#235c52] dark:hover:text-[#34d399] transition-colors"
+                >
+                  {dict.nav.series}
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/authors"
                   className="text-slate-600 dark:text-slate-400 hover:text-[#235c52] dark:hover:text-[#34d399] transition-colors"
                 >
@@ -131,6 +139,14 @@ export const PublicFooter: React.FC = () => {
                 >
                   {dict.footer.terms}
                 </Link>
+              </li>
+              <li>
+                <a
+                  href="/rss.xml"
+                  className="text-slate-600 dark:text-slate-400 hover:text-[#235c52] dark:hover:text-[#34d399] transition-colors"
+                >
+                  RSS
+                </a>
               </li>
             </ul>
           </div>

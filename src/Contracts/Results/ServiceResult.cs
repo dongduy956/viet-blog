@@ -25,6 +25,9 @@ public sealed record ServiceError(int StatusCode, string Code, string Message, s
     public static ServiceError FailedPrecondition(string message, string code = "failed_precondition") =>
         new(400, code, message);
 
+    public static ServiceError TooManyRequests(string message, string code = "too_many_requests") =>
+        new(429, code, message);
+
     public static ServiceError Internal(string message, string code = "internal_error") =>
         new(500, code, message);
 }

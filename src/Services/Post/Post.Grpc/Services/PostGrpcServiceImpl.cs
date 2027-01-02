@@ -21,6 +21,10 @@ public class PostGrpcServiceImpl(
     private static PostDetail PublishPermissionRequired() =>
         ServiceResult<PostDetail>.Failure(PostService.PublishPermissionRequired).ToGrpcResponse(response => response);
 
+    /// <summary>Without the publish permission a person works only on their own posts.</summary>
+    private async Task<bool> MayChangeAsync(IReadOnlyCollection<long> postIds, ServerCallContext context) =>
+        MayPublish || await postService.BelongToAsync(postIds, currentUser.UserId, context.CancellationToken);
+
     public override async Task<PostDetail> GetPost(
         PostLookup request,
         ServerCallContext context)
@@ -57,7 +61,8 @@ public class PostGrpcServiceImpl(
         PostCreation request,
         ServerCallContext context)
     {
-        if (!MayPublish && await postService.ChangesStatusAsync(request.Status, cancellationToken: context.CancellationToken))
+        if (!MayPublish && (request.PublishAt != null ||
+                await postService.ChangesStatusAsync(request.Status, cancellationToken: context.CancellationToken)))
             return PublishPermissionRequired();
 
         // Whoever is signed in is the author, whatever the request says.
@@ -70,7 +75,10 @@ public class PostGrpcServiceImpl(
         PostUpdate request,
         ServerCallContext context)
     {
-        if (!MayPublish && await postService.ChangesStatusAsync(request.Status, request.Id, context.CancellationToken))
+        if (!await MayChangeAsync([request.Id], context))
+            return ServiceResult<PostDetail>.Failure(PostService.OwnPostsOnly).ToGrpcResponse(response => response);
+        if (!MayPublish && (request.PublishAt != null ||
+                await postService.ChangesStatusAsync(request.Status, request.Id, context.CancellationToken)))
             return PublishPermissionRequired();
 
         var result = await postService.UpdateAsync(request, context.CancellationToken);
@@ -81,6 +89,8 @@ public class PostGrpcServiceImpl(
         PostLookup request,
         ServerCallContext context)
     {
+        if (!await MayChangeAsync([request.Id], context))
+            return ServiceResult<DeletePostResult>.Failure(PostService.OwnPostsOnly).ToGrpcResponse(response => response);
         var result = await postService.DeleteAsync(request, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }
@@ -89,7 +99,71 @@ public class PostGrpcServiceImpl(
         BatchDeletion request,
         ServerCallContext context)
     {
+        if (!await MayChangeAsync(request.Ids, context))
+            return ServiceResult<BatchDeletionResult>.Failure(PostService.OwnPostsOnly).ToGrpcResponse(response => response);
         var result = await postService.DeleteManyAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostCatalog> ListDeletedPosts(DeletedPostsQuery request, ServerCallContext context)
+    {
+        var result = await postService.ListDeletedAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostDetail> RestorePost(PostLookup request, ServerCallContext context)
+    {
+        if (!await MayChangeAsync([request.Id], context))
+            return ServiceResult<PostDetail>.Failure(PostService.OwnPostsOnly).ToGrpcResponse(response => response);
+        var result = await postService.RestoreAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostRevisionCatalog> ListPostRevisions(PostLookup request, ServerCallContext context)
+    {
+        var result = await postService.ListRevisionsAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostRevisionDetail> GetPostRevision(PostRevisionLookup request, ServerCallContext context)
+    {
+        var result = await postService.GetRevisionAsync(request, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CommentDetail> UpdateMyComment(CommentEdit request, ServerCallContext context)
+    {
+        var result = await commentService.UpdateMineAsync(request, currentUser.UserId, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<DeleteCommentResult> DeleteMyComment(CommentLookup request, ServerCallContext context)
+    {
+        var result = await commentService.DeleteMineAsync(request, currentUser.UserId, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CommentLikeResult> LikeComment(CommentLookup request, ServerCallContext context)
+    {
+        var result = await commentService.SetLikeAsync(request, currentUser.UserId, true, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<CommentLikeResult> UnlikeComment(CommentLookup request, ServerCallContext context)
+    {
+        var result = await commentService.SetLikeAsync(request, currentUser.UserId, false, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostActionResult> ReportComment(CommentReport request, ServerCallContext context)
+    {
+        var result = await commentService.ReportAsync(request, currentUser.UserId, context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<PostActionResult> ForgetMe(ForgetMeRequest request, ServerCallContext context)
+    {
+        var result = await engagementService.ForgetAsync(currentUser.UserId, context.CancellationToken);
         return result.ToGrpcResponse(response => response);
     }
 

@@ -7,6 +7,7 @@ import {
   EllipsisOutlined,
   EyeOutlined,
   FileTextOutlined,
+  FlagOutlined,
   StopOutlined,
 } from "@ant-design/icons";
 import { AdminStatusBadge, type AdminStatusTone } from "@/components/admin/ui";
@@ -51,15 +52,20 @@ export interface CommentItem {
   avatar?: string;
 }
 
-export function CommentBadge({ status }: { status: CommentStatus }) {
-  const { dict: { adminComments: labels } } = useLanguage();
+export function CommentBadge({ status, reports = 0 }: { status: CommentStatus; reports?: number }) {
+  const { locale, dict: { adminComments: labels } } = useLanguage();
   const names = {
     pending: labels.filterPending,
     approved: labels.filterApproved,
     rejected: labels.filterRejected,
     spam: labels.filterSpam,
   };
-  return <AdminStatusBadge tone={STATUS_TONES[status]} label={names[status]} />;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1.5">
+      <AdminStatusBadge tone={STATUS_TONES[status]} label={names[status]} />
+      {reports > 0 && <AdminStatusBadge tone="danger" label={locale === "vi" ? `${reports} báo cáo` : `${reports} ${reports === 1 ? "report" : "reports"}`} />}
+    </span>
+  );
 }
 
 export function CommentPost({ comment }: { comment: CommentDto }) {
@@ -211,9 +217,9 @@ export function CommentDetails({
           {onStatus && comment.status !== "rejected" && (
             <Button disabled={busy} onClick={() => onStatus("rejected")}>{labels.reject}</Button>
           )}
-          {onStatus && comment.status !== "approved" && (
+          {onStatus && (comment.status !== "approved" || !!comment.reportCount) && (
             <Button type="primary" disabled={busy} icon={<CheckOutlined />} onClick={() => onStatus("approved")}>
-              {labels.approve}
+              {comment.status !== "approved" ? labels.approve : locale === "vi" ? "Giữ bình luận" : "Keep comment"}
             </Button>
           )}
         </div>
@@ -223,12 +229,23 @@ export function CommentDetails({
         <div className={styles.full}>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <Thread comment={comment} />
-            <CommentBadge status={comment.status} />
+            <CommentBadge status={comment.status} reports={comment.reportCount} />
           </div>
           <Sender item={item} full />
           <time dateTime={comment.createdAt}>{formatDate(comment.createdAt, locale)}</time>
           <p>{comment.content}</p>
           <CommentPost comment={comment} />
+          {!!comment.reportCount && (
+            <section className="rounded-xl border border-rose-200 bg-rose-50/60 p-4 dark:border-rose-900 dark:bg-rose-950/30">
+              <h3 className="m-0 flex items-center gap-2 text-sm font-semibold"><FlagOutlined />{locale === "vi" ? "Lý do báo cáo" : "Reasons of the reports"}</h3>
+              <ul className="mt-2 mb-0 list-disc space-y-1 pl-5 text-sm wrap-anywhere">
+                {(comment.reportReasons ?? []).map((reason, index) => <li key={index}>{reason}</li>)}
+              </ul>
+              <p className="mt-3 mb-0 text-[13px] text-text-secondary">
+                {locale === "vi" ? "Duyệt, từ chối hoặc xóa bình luận sẽ đóng các báo cáo này." : "Approving, rejecting or deleting the comment closes these reports."}
+              </p>
+            </section>
+          )}
         </div>
       )}
     </Drawer>

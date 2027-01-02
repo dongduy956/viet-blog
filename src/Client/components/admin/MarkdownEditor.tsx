@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
+import { App } from "antd";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { ExposeParam, StaticTextDefaultValue } from "md-editor-rt";
@@ -13,7 +14,7 @@ const vietnamese: StaticTextDefaultValue = {
     title: "Tiêu đề", sub: "Chỉ số dưới", sup: "Chỉ số trên", quote: "Trích dẫn",
     unorderedList: "Danh sách không thứ tự", orderedList: "Danh sách có thứ tự", task: "Danh sách công việc",
     codeRow: "Mã nội dòng", code: "Khối mã", link: "Liên kết", image: "Hình ảnh", table: "Bảng",
-    mermaid: "Sơ đồ", katex: "Công thức", revoke: "Hoàn tác", next: "Làm lại", save: "Lưu",
+    revoke: "Hoàn tác", next: "Làm lại", save: "Lưu",
     prettier: "Định dạng", pageFullscreen: "Mở rộng trình soạn thảo", fullscreen: "Toàn màn hình",
     catalog: "Mục lục", preview: "Xem trước", previewOnly: "Chỉ xem trước", htmlPreview: "Xem HTML", github: "Mã nguồn",
   },
@@ -22,8 +23,6 @@ const vietnamese: StaticTextDefaultValue = {
   linkModalTips: { linkTitle: "Chèn liên kết", imageTitle: "Chèn ảnh", descLabel: "Mô tả", descLabelPlaceHolder: "Nhập mô tả", urlLabel: "Địa chỉ", urlLabelPlaceHolder: "Nhập địa chỉ", buttonOK: "Xác nhận" },
   clipModalTips: { title: "Cắt ảnh", buttonUpload: "Tải lên" },
   copyCode: { text: "Sao chép mã", successTips: "Đã sao chép", failTips: "Sao chép thất bại" },
-  mermaid: { flow: "Lưu đồ", sequence: "Sơ đồ tuần tự", gantt: "Biểu đồ Gantt", class: "Sơ đồ lớp", state: "Sơ đồ trạng thái", pie: "Biểu đồ tròn", relationship: "Sơ đồ quan hệ", journey: "Hành trình" },
-  katex: { inline: "Công thức nội dòng", block: "Khối công thức" },
   footer: { markdownTotal: "Số ký tự", scrollAuto: "Cuộn đồng bộ" },
 };
 
@@ -73,6 +72,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
 }) => {
   const { isDark } = useTheme();
   const { locale } = useLanguage();
+  const { message } = App.useApp();
   const editor = useRef<ExposeParam | null>(null);
   const [compact, setCompact] = useState<boolean | null>(null);
   const [moreTools, setMoreTools] = useState(false);
@@ -92,10 +92,18 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   // Runs for the toolbar button, pasted images and dropped images
   const handleUploadImg = useCallback(
     async (files: Array<File>, callback: (urls: Array<string>) => void) => {
-      const urls = await onUploadImages?.(files);
-      if (urls?.length) callback(urls);
+      if (readOnly || !files.length) return;
+      if (!onUploadImages) {
+        void message.error(locale === "vi" ? "Bạn chưa có quyền tải ảnh lên. Hãy chèn ảnh bằng liên kết." : "You cannot upload images. Insert an image by its address instead.");
+        return;
+      }
+      const urls = await onUploadImages(files);
+      if (urls.length) {
+        callback(urls);
+        void message.success(locale === "vi" ? "Đã chèn ảnh. Hãy viết mô tả ảnh trong dấu [ ]." : "Image inserted. Describe it between the [ ] brackets.");
+      }
     },
-    [onUploadImages]
+    [locale, message, onUploadImages, readOnly]
   );
 
   if (compact === null) {
@@ -136,6 +144,9 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         onChange={(val: string) => onChange?.(val)}
         onUploadImg={handleUploadImg}
         noUploadImg={!onUploadImages}
+        // Readers would only see their source, so the preview does not draw them either.
+        noMermaid
+        noKatex
         theme={isDark ? "dark" : "light"}
         language={locale === "vi" ? "vi-VN" : "en-US"}
         placeholder={placeholder ?? (locale === "vi" ? "Viết nội dung bài viết tại đây..." : "Write your article content here...")}
@@ -167,8 +178,6 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
           "link",
           "image",
           "table",
-          "mermaid",
-          "katex",
           "-",
           "revoke",
           "next",

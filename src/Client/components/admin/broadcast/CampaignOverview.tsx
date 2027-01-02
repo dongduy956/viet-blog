@@ -20,6 +20,7 @@ export function campaignStatus(english: boolean) {
     Processing: { tone: "info", label: english ? "Sending" : "Đang gửi" },
     Completed: { tone: "success", label: english ? "Completed" : "Hoàn tất" },
     Failed: { tone: "danger", label: english ? "Failed" : "Thất bại" },
+    Cancelled: { tone: "neutral", label: english ? "Cancelled" : "Đã hủy" },
   } satisfies Record<BroadcastJobStatus, { tone: AdminStatusTone; label: string }>;
 }
 

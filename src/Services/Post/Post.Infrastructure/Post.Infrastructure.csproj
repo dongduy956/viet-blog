@@ -7,6 +7,8 @@
 </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="KafkaFlow" />
+    <PackageReference Include="KafkaFlow.Extensions.Hosting" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
   </ItemGroup>

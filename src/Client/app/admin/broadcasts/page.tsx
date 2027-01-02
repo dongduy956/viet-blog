@@ -75,7 +75,7 @@ function formatDate(value: string | undefined, english: boolean) {
 }
 
 function isDeletableBroadcast(record: BroadcastRecord) {
-  return record.status === "Completed" || record.status === "Failed";
+  return ["Completed", "Failed", "Cancelled"].includes(record.status);
 }
 
 export default function BroadcastsPage() {

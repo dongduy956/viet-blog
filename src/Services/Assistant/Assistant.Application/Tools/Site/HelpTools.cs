@@ -18,10 +18,10 @@ public sealed class HelpTools(ToolContext context)
         "When the person asks you to do something for them, use the tool for that change instead, and this guide only if there is none.")]
     public ToolResult<HelpText> SiteHelp(
         [Description("""
-            account_register = create an account; account_signin = sign in, sign out, forgotten password, one-time code;
-            profile = edit name, avatar, bio, e-mail; reading_library = saved posts and reading history;
-            reader_dashboard = personal reading statistics; search_and_browse = find, filter and sort posts;
-            comments = write, edit, delete, moderation; follow_authors; newsletter = e-mail subscription; telegram = Telegram notifications;
+            account_register = create an account; account_signin = sign in, sign out, forgotten or changed password, two-step sign-in, one-time code;
+            profile = edit name, avatar, bio, e-mail, delete the account; reading_library = saved posts and reading history;
+            reader_dashboard = personal reading statistics; search_and_browse = find, filter and sort posts, series, RSS;
+            comments = write, reply, like, edit, delete, report, moderation; follow_authors = follow, and the bell for new posts; newsletter = e-mail subscription; telegram = Telegram notifications;
             language_and_theme = interface language, dark mode; write_for_site = become an author, publish posts;
             contact_and_report = support, report an error or abuse; terms; privacy; assistant = what you, the assistant, can do
             """)]
@@ -37,12 +37,12 @@ public sealed class HelpTools(ToolContext context)
         "or what the system does not record. When they ask you to do it, use the tool for that change instead.")]
     public ToolResult<HelpText> AdminHelp(
         [Description("""
-            admin_overview = menu and who sees what; admin_dashboard; admin_posts = write, publish, archive posts;
+            admin_overview = menu, who sees what, audit log of who changed what; admin_dashboard; admin_posts = write, schedule, publish, archive, restore posts, older versions;
             admin_taxonomy = categories, tags, series; admin_comments = moderation; admin_media = files;
             admin_short_links = short links, QR codes, link passwords and where opens come from; admin_users = accounts;
             admin_roles_permissions = roles and permissions; admin_subscribers = newsletter and Telegram audience;
             admin_broadcasts = send and track messages; admin_import_export = Excel and CSV files; admin_settings = site settings;
-            system_overview = services and how data flows; data_limits = what the system does not store, such as who changed what
+            system_overview = services and how data flows; data_limits = what the system does not store or cannot do
             """)]
         [AllowedValues("admin_overview", "admin_dashboard", "admin_posts", "admin_taxonomy", "admin_comments", "admin_media",
             "admin_short_links", "admin_users", "admin_roles_permissions", "admin_subscribers", "admin_broadcasts", "admin_import_export", "admin_settings",

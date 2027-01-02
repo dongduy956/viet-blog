@@ -2,7 +2,10 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { ApiError } from "@/libs/api";
-import { getLocalReturnUrl, useLogin, useRequestLoginOtp } from "@/services/authService";
+import { accountErrorText } from "@/libs/accountMessages";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { TwoFactorForm } from "@/components/auth/TwoFactorForm";
+import { getLocalReturnUrl, useLogin, useRequestLoginOtp, type LoginResult } from "@/services/authService";
 import {
   ArrowLeftOutlined,
   ArrowRightOutlined,
@@ -37,6 +40,8 @@ function LoginFormContent() {
   const { requestLoginOtp, isMutating: isSendingOtp } = useRequestLoginOtp();
   const [mode, setMode] = useState<"password" | "otp">("password");
   const [form] = Form.useForm<LoginFormValues>();
+  const remember = Form.useWatch("remember", form) ?? true;
+  const [pending, setPending] = useState<{ ticket: string; remember: boolean }>();
 
   useEffect(() => {
     if (searchParams.get("registered") !== "1") return;
@@ -76,23 +81,31 @@ function LoginFormContent() {
     }
   };
 
+  const signedIn = () => {
+    message.success(
+      isVi ? "Đăng nhập thành công! Đang chuyển hướng..." : "Signed in successfully. Redirecting...",
+    );
+    router.replace(returnUrl);
+  };
+
+  const continueLogin = (result: LoginResult, keep: boolean) => {
+    if (result.twoFactorTicket) setPending({ ticket: result.twoFactorTicket, remember: keep });
+    else signedIn();
+  };
+
   const onFinish = async (values: LoginFormValues) => {
     try {
-      await login(
+      const result = await login(
         mode === "otp"
           ? { username: values.username.trim(), mode, code: values.code }
           : { username: values.username, password: values.password, mode },
         values.remember,
       );
-      message.success(
-        isVi ? "Đăng nhập thành công! Đang chuyển hướng..." : "Signed in successfully. Redirecting...",
-      );
-      router.replace(returnUrl);
+      continueLogin(result, values.remember);
     } catch (err) {
       if (err instanceof ApiError) {
         message.error(
-          err.body.errors?.[0] ||
-            (isVi ? "Thông tin đăng nhập không chính xác." : "Invalid sign-in credentials."),
+          accountErrorText(err, locale, isVi ? "Thông tin đăng nhập không chính xác." : "Invalid sign-in credentials."),
         );
       } else {
         message.error(
@@ -178,6 +191,9 @@ function LoginFormContent() {
 
           {/* Editorial Auth Card */}
           <main className="admin-auth bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-8 shadow-sm">
+            {pending ? (
+              <TwoFactorForm ticket={pending.ticket} remember={pending.remember} onDone={signedIn} onBack={() => setPending(undefined)} />
+            ) : (<>
             <div className="text-center mb-6">
               <div className="w-11 h-11 mx-auto mb-3 rounded-xl bg-[#eef5f3] dark:bg-[rgba(42,111,99,0.18)] flex items-center justify-center">
                 <SiteMark className="w-6 h-6" />
@@ -361,6 +377,8 @@ function LoginFormContent() {
                 </div>
               )}
             </Form>
+            <GoogleSignIn remember={remember} onResult={(result) => continueLogin(result, remember)} />
+            </>)}
 
             <div className="pt-4 mt-4 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
               <span className="flex items-center gap-1.5">

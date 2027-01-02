@@ -177,7 +177,7 @@
   { "as": "staff", "question": "Cách nhập bài viết từ file Excel?", "tool": "admin_help", "arguments": {"topic": "admin_import_export"} },
   { "as": "staff", "question": "Làm sao để tạo link rút gọn có mật khẩu?", "tool": "admin_help", "arguments": {"topic": "admin_short_links"} },
   { "as": "staff", "question": "How do I give somebody the editor role?", "tool": "admin_help", "arguments": {"topic": "admin_users"} },
-  { "as": "staff", "question": "Ai đã sửa bài viết này, có xem được lịch sử chỉnh sửa không?", "tool": "admin_help", "arguments": {"topic": "data_limits"} },
+  { "as": "staff", "question": "Xem ai đã thay đổi gì trong trang quản trị ở đâu?", "tool": "admin_help", "arguments": {"topic": "admin_overview"} },
   { "as": "staff", "question": "Duyệt giúp mình các bình luận đang chờ", "tool": "admin_comments_moderate", "arguments": {"action": "approve", "status": "pending"} },
   { "question": "Mình đã lưu những bài nào?", "tool": null },
   { "question": "Có bao nhiêu người đăng ký nhận tin?", "tool": "site_help" },

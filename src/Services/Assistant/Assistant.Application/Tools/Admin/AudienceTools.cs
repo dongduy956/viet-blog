@@ -82,7 +82,7 @@ public sealed class AudienceTools(
         "failed. Use for \"latest broadcast\" (\"thông báo gần nhất\", \"bản tin đã gửi\") and \"which one failed\" (\"gửi lỗi\").")]
     public async Task<ToolResult<BroadcastItem>> BroadcastsAsync(
         [Description("any, pending = waiting, processing = being sent, completed or failed")]
-        [AllowedValues("any", "pending", "processing", "completed", "failed")]
+        [AllowedValues("any", "pending", "processing", "completed", "failed", "cancelled")]
         string status = "any",
         [Description("true for scheduled messages only (\"hẹn giờ\")")] bool scheduledOnly = false,
         [Description("Created on or after this day, yyyy-MM-dd")] string? from = null,
@@ -90,7 +90,7 @@ public sealed class AudienceTools(
         [Description(ToolInput.LimitDescription)] int limit = 10,
         CancellationToken cancellationToken = default)
     {
-        ToolInput.OneOf(status, "status", "any", "pending", "processing", "completed", "failed");
+        ToolInput.OneOf(status, "status", "any", "pending", "processing", "completed", "failed", "cancelled");
         var request = new BroadcastListParams
         {
             Status = status == "any" ? string.Empty : status,

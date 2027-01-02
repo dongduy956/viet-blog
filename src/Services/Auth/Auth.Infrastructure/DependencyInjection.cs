@@ -51,6 +51,9 @@ public static class DependencyInjection
         services.AddScoped<IUserFollowRepository, UserFollowRepository>();
         services.AddScoped<ISettingRepository, SettingRepository>();
         services.AddScoped<IImportBatchReceiptRepository, ImportBatchReceiptRepository>();
+        services.AddScoped<ITwoFactorRepository, TwoFactorRepository>();
+        services.AddScoped<IExternalLoginRepository, ExternalLoginRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
         // Unit of Work
         services.AddScoped<IAuthUnitOfWork, AuthUnitOfWork>();
@@ -67,6 +70,11 @@ public static class DependencyInjection
         }));
         services.AddSingleton<IPasswordResetStore, RedisPasswordResetStore>();
         services.AddSingleton<ILoginOtpStore, RedisLoginOtpStore>();
+        services.AddSingleton<IAttemptLimiter, RedisAttemptLimiter>();
+        services.AddSingleton<IOneTimeTokenStore, RedisOneTimeTokenStore>();
+        services.AddSingleton<IGoogleTokenVerifier, GoogleTokenVerifier>();
+        services.AddScoped<IAccountDataCleaner, AccountDataCleaner>();
+        services.AddAuditTrail<DatabaseAuditSink>();
 
         if (configuration.GetValue<bool>("Worker"))
         {

@@ -18,7 +18,8 @@ Browse
 - `/categories`: all categories, with a search box that ignores accents; sort by newest or most read. Each category has its own page `/categories/<slug>`.
 - `/authors`: authors with at least one published article. Search by name or @username, filter by category, sort by number of articles or views. An author page has the tabs "Bài viết" (Articles), "Chủ đề" (Topics) and "Giới thiệu" (About).
 - Tags: clicking a tag opens the search page filtered by it.
-- Series exist in the content system, but there is no public page for browsing them.
+- `/series` "Chuỗi bài" (Series): articles that belong together, numbered in reading order. Each series has its own page `/series/<slug>`.
+- RSS: `/rss.xml` has the 30 newest articles for feed readers.
 
 If nothing is found
 - Use fewer or shorter words and remove filters.

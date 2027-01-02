@@ -71,6 +71,10 @@ public static class DependencyInjection
             throw new InvalidOperationException(
                 "BroadcastTracking:SigningKey must contain at least 32 characters when PublicUrl is configured.");
         services.AddSingleton(new BroadcastLinkCodec(signingKey));
+        services.AddSingleton(new NewsletterLinks(
+            configuration["SiteUrl"] ?? "http://localhost:3000",
+            configuration[$"{ExportSourceOptions.SectionName}:ServiceKey"] ?? string.Empty));
+        services.AddSingleton<UserNotificationEventHandler>();
         services.AddScoped(provider => new BroadcastDeliverySender(
             provider.GetRequiredService<NotificationDbContext>(), publicUrl,
             provider.GetRequiredService<BroadcastLinkCodec>()));
@@ -89,11 +93,25 @@ public static class DependencyInjection
             var mailGroupId = configuration["Kafka:MailEventGroup"] ?? "app-notification-mail";
             var telegramGroupId = configuration["Kafka:TelegramEventGroup"]
                 ?? "app-notification-telegram";
+            services.AddSingleton<INotificationMailPublisher, NotificationMailPublisher>();
             services.AddKafkaFlowHostedService(kafka => kafka
                 .AddCluster(cluster =>
                 {
                     cluster.WithBrokers(brokers);
                     cluster.CreateTopicIfNotExists(MailEventTopics.Mail);
+                    cluster.AddProducer(NotificationMailPublisher.ProducerName, producer => producer
+                        .DefaultTopic(MailEventTopics.Mail));
+
+                    cluster.CreateTopicIfNotExists(UserNotificationTopics.Notification);
+                    cluster.AddConsumer(consumer => consumer
+                        .Topic(UserNotificationTopics.Notification)
+                        .WithGroupId(configuration["Kafka:UserNotificationGroup"] ?? "app-notification-user")
+                        .WithAutoOffsetReset(AutoOffsetReset.Earliest)
+                        .WithName(nameof(UserNotificationEventHandler))
+                        .WithBufferSize(100)
+                        .WithWorkersCount(2)
+                        .AddMiddlewares(middlewares => middlewares
+                            .AddTypedHandlers(handlers => handlers.AddHandler<UserNotificationEventHandler>())));
                     cluster.AddConsumer(consumer => consumer
                         .Topic(MailEventTopics.Mail)
                         .WithGroupId(mailGroupId)
@@ -118,6 +136,10 @@ public static class DependencyInjection
                             .AddTypedHandlers(handlers =>
                                 handlers.AddHandler<TelegramEventHandler>())));
                 }));
+        }
+        else
+        {
+            services.AddSingleton<INotificationMailPublisher, NullNotificationMailPublisher>();
         }
 
         return services;

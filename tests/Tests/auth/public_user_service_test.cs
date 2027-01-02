@@ -459,7 +459,8 @@ public class public_user_service_test(host_auth host)
         RecordingUserSearch search) => new(
             services.GetRequiredService<IAuthUnitOfWork>(),
             media,
-            search);
+            search,
+            services.GetRequiredService<EmailConfirmationSender>());
 
     private static SettingService CreateSettingService(
         IServiceProvider services,
@@ -473,7 +474,11 @@ public class public_user_service_test(host_auth host)
             services.GetRequiredService<IModuleActionRepository>(),
             services.GetRequiredService<IUserFollowRepository>(),
             settings,
-            services.GetRequiredService<IImportBatchReceiptRepository>()));
+            services.GetRequiredService<ITwoFactorRepository>(),
+            services.GetRequiredService<IExternalLoginRepository>(),
+            services.GetRequiredService<IAuditLogRepository>(),
+            services.GetRequiredService<IImportBatchReceiptRepository>()),
+        services.GetRequiredService<IGoogleTokenVerifier>());
 
     private static UserEntity User(long? avatarId = null)
     {

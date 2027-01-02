@@ -1,5 +1,9 @@
 using System.Globalization;
+using System.Text.Json;
+using Contracts.Common;
+using Contracts.Protos.Auth;
 using Contracts.Results;
+using Google.Protobuf.WellKnownTypes;
 using Jobs.Application.Interfaces;
 using Microsoft.AspNetCore.Http.Features;
 
@@ -53,9 +57,26 @@ public static class ImportEndpoints
 
         group.MapPost("/jobs", async (
             ImportJobCreation request,
+            HttpContext context,
             IImportJobService jobs,
+            IAuditTrail audit,
+            ICurrentUser user,
             CancellationToken cancellationToken) =>
-            ToResult(await jobs.CreateAsync(request, cancellationToken)));
+        {
+            var result = await jobs.CreateAsync(request, cancellationToken);
+            if (result.IsSuccess)
+                audit.Record(new AuditEntry
+                {
+                    EventId = Guid.NewGuid().ToString("N"),
+                    ActorId = user.UserId,
+                    Action = "CreateImport",
+                    Module = "imports",
+                    Details = JsonSerializer.Serialize(request, JsonSerializerOptions.Web),
+                    UserAgent = context.Request.Headers.UserAgent.ToString(),
+                    CreatedAt = Timestamp.FromDateTime(DateTime.UtcNow)
+                });
+            return ToResult(result);
+        });
 
         group.MapGet("/templates/{resourceType}", async (
             string resourceType,

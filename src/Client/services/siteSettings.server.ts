@@ -1,4 +1,4 @@
-import { PUBLIC_SETTINGS_PATH, type SiteSettingValue } from "./siteSettings";
+import { PUBLIC_SETTINGS_PATH, resolveSiteSettings, type SiteSettingValue } from "./siteSettings";
 
 interface PublicSettingsEnvelope {
     data?: { settings?: unknown };
@@ -15,7 +15,7 @@ function isSiteSettingValue(value: unknown): value is SiteSettingValue {
     return typeof setting.key === "string" && (setting.value === undefined || typeof setting.value === "string");
 }
 
-function getGatewayUrl() {
+export function getGatewayUrl() {
     const configuredUrl =
         process.env.GATEWAY_URL?.trim() ||
         process.env.NEXT_PUBLIC_GATEWAY_URL?.trim() ||
@@ -39,4 +39,8 @@ export async function loadPublicSettings(): Promise<SiteSettingValue[] | undefin
     } catch {
         return undefined;
     }
+}
+
+export async function loadPublicSiteSettings() {
+    return resolveSiteSettings(await loadPublicSettings());
 }

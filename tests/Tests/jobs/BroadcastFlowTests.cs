@@ -510,6 +510,45 @@ public sealed class BroadcastFlowTests(host_job host) : IAsyncLifetime
         Assert.Contains(await GetJobsAsync(), job => job.Id == pending.Id);
     }
 
+    [Fact]
+    public async Task Waiting_broadcast_can_be_cancelled_and_is_never_sent()
+    {
+        var client = host.GatewayClient;
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", Token(host.Rsa, userId: 99, permission: "notifications:12"));
+        // Far away, so that the worker of the test host leaves it alone.
+        var waiting = await AddJobAsync(new JobEntity
+        {
+            JobType = JobType.Broadcast, RequestedBy = 41, ScheduledAt = DateTime.UtcNow.AddDays(1)
+        });
+        var sent = await AddJobAsync(new JobEntity
+        {
+            JobType = JobType.Broadcast, RequestedBy = 41, Status = JobStatus.Completed, CompletedAt = DateTime.UtcNow
+        });
+
+        using var cancelled = await client.PostAsync($"/api/jobs/broadcasts/{waiting.Id}/cancel", null);
+        using var again = await client.PostAsync($"/api/jobs/broadcasts/{waiting.Id}/cancel", null);
+        using var tooLate = await client.PostAsync($"/api/jobs/broadcasts/{sent.Id}/cancel", null);
+        using var unknown = await client.PostAsync($"/api/jobs/broadcasts/{long.MaxValue}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, again.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, tooLate.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
+        var job = Assert.Single(await GetJobsAsync(), job => job.Id == waiting.Id);
+        Assert.Equal(JobStatus.Cancelled, job.Status);
+        Assert.NotNull(job.CompletedAt);
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<JobsDbContext>();
+        await db.Jobs.Where(row => row.Id == waiting.Id)
+            .ExecuteUpdateAsync(update => update.SetProperty(row => row.ScheduledAt, DateTime.UtcNow.AddMinutes(-1)));
+        Assert.Null(await scope.ServiceProvider.GetRequiredService<Jobs.Domain.Interfaces.IJobQueue>()
+            .TryClaimAsync(waiting.Id, JobType.Broadcast, CancellationToken.None));
+
+        using var deleted = await client.DeleteAsync($"/api/jobs/broadcasts/{waiting.Id}");
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+    }
+
     private HttpClient AuthorizedClient()
     {
         var client = host.GatewayClient;

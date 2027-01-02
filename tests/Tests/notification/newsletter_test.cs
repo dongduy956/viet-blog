@@ -1,5 +1,9 @@
+using Contracts.Events;
 using Notification.Application.Interfaces;
+using Notification.Application.Services;
 using Notification.Domain.Entities;
+using Notification.Domain.Interfaces;
+using Notification.Infrastructure.Messaging;
 using Notification.Infrastructure.Persistence;
 using Notification.Infrastructure.Sinks;
 using Microsoft.EntityFrameworkCore;
@@ -12,88 +16,99 @@ namespace Tests;
 public class newsletter_test(host_notification host)
 {
     [Fact]
-    public async Task subscribing_the_same_email_is_idempotent()
+    public async Task an_address_is_on_the_list_only_after_its_owner_confirmed()
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<INewsletterApplicationService>();
+        var (service, mail) = CreateService(scope);
         var db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
-        var suffix = Guid.NewGuid().ToString("N")[..12];
-        var email = $"Reader.{suffix}@Example.com";
+        var email = $"Reader.{Guid.NewGuid().ToString("N")[..12]}@Example.com";
+        var stored = email.ToLowerInvariant();
 
-        var first = (await service.SubscribeAsync(new Nc.NewsletterSubscription
-        {
-            Email = $"  {email}  "
-        })).ShouldSucceed();
-        var second = (await service.SubscribeAsync(new Nc.NewsletterSubscription
-        {
-            Email = email.ToLowerInvariant()
-        })).ShouldSucceed();
+        var first = (await service.SubscribeAsync(new Nc.NewsletterSubscription { Email = $"  {email}  " })).ShouldSucceed();
+        // Asking again at once does not fill the mailbox.
+        var again = (await service.SubscribeAsync(new Nc.NewsletterSubscription { Email = email })).ShouldSucceed();
+        Assert.True(first.ConfirmationSent && again.ConfirmationSent && !again.AlreadySubscribed);
+        Assert.False(await db.NewsletterSubscriptions.AnyAsync(item => item.Email == stored));
+        var sent = Assert.Single(mail.Events);
+        Assert.Equal(stored, sent.RecipientEmail);
+        var token = ((ConfirmNewsletterMailData)sent.Data).ConfirmUrl.Split("token=")[1];
 
-        Assert.False(first.AlreadySubscribed);
-        Assert.True(second.AlreadySubscribed);
-        Assert.Equal(first.SubscribedAt, second.SubscribedAt);
+        Assert.False((await service.ConfirmAsync(new Nc.NewsletterLink { Token = token[..^2] + "xx" })).IsSuccess);
+        // A link to confirm is not a link to unsubscribe.
+        Assert.False((await service.UnsubscribeAsync(new Nc.NewsletterLink { Token = token })).IsSuccess);
+        Assert.Equal(stored, (await service.ConfirmAsync(new Nc.NewsletterLink { Token = token })).ShouldSucceed().Email);
+        var subscribedAt = (await db.NewsletterSubscriptions.SingleAsync(item => item.Email == stored && item.IsActive)).SubscribedAt;
+        (await service.ConfirmAsync(new Nc.NewsletterLink { Token = token })).ShouldSucceed();
 
-        var subscriptions = await db.NewsletterSubscriptions
-            .Where(item => item.Email == email.ToLowerInvariant())
-            .ToListAsync();
-        var subscription = Assert.Single(subscriptions);
-        Assert.True(subscription.IsActive);
-        Assert.Equal(email.ToLowerInvariant(), subscription.Email);
-    }
-
-    [Fact]
-    public async Task own_status_follows_the_signed_in_email()
-    {
-        await using var scope = host.Host.Services.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<INewsletterApplicationService>();
-        var email = $"mine.{Guid.NewGuid():N}@example.com";
-
-        Assert.False((await service.GetStatusAsync(email)).ShouldSucceed().IsSubscribed);
-        (await service.SubscribeAsync(new Nc.NewsletterSubscription { Email = email })).ShouldSucceed();
-        var status = (await service.GetStatusAsync(email.ToUpperInvariant())).ShouldSucceed();
-
+        var status = (await service.GetStatusAsync(email)).ShouldSucceed();
         Assert.True(status.IsSubscribed);
-        Assert.NotEmpty(status.SubscribedAt);
+        Assert.Equal(subscribedAt, DateTime.Parse(status.SubscribedAt).ToUniversalTime(), TimeSpan.FromMilliseconds(1));
+        Assert.True((await service.SubscribeAsync(new Nc.NewsletterSubscription { Email = email })).ShouldSucceed().AlreadySubscribed);
         Assert.Equal(401, (await service.GetStatusAsync(null)).Errors[0].StatusCode);
     }
 
     [Fact]
-    public async Task subscribing_an_inactive_email_reactivates_the_existing_row()
+    public async Task unsubscribing_works_from_the_mail_and_from_the_profile()
     {
         await using var scope = host.Host.Services.CreateAsyncScope();
-        var service = scope.ServiceProvider.GetRequiredService<INewsletterApplicationService>();
+        var (service, mail) = CreateService(scope);
+        var links = scope.ServiceProvider.GetRequiredService<NewsletterLinks>();
         var db = scope.ServiceProvider.GetRequiredService<NotificationDbContext>();
-        var suffix = Guid.NewGuid().ToString("N")[..12];
-        var email = $"inactive.{suffix}@example.com";
-        var oldSubscribedAt = DateTime.UtcNow.AddDays(-10);
-        var oldUpdatedAt = DateTime.UtcNow.AddDays(-5);
-        var subscription = new NewsletterSubscriptionEntity
-        {
-            Email = email,
-            IsActive = false,
-            SubscribedAt = oldSubscribedAt,
-            UnsubscribedAt = oldUpdatedAt,
-            CreatedAt = oldSubscribedAt,
-            UpdatedAt = oldUpdatedAt
-        };
-        db.NewsletterSubscriptions.Add(subscription);
+        var email = $"leaving.{Guid.NewGuid():N}@example.com";
+        var joined = DateTime.UtcNow.AddDays(-10);
+        db.NewsletterSubscriptions.Add(CreateSubscription(email, true, joined));
         await db.SaveChangesAsync();
 
-        var result = (await service.SubscribeAsync(new Nc.NewsletterSubscription
-        {
-            Email = $"  {email.ToUpperInvariant()}  "
-        })).ShouldSucceed();
-        await db.Entry(subscription).ReloadAsync();
+        var token = links.UnsubscribeUrl(email).Split("token=")[1];
+        Assert.EndsWith(token, links.OneClickUnsubscribeUrl(email));
+        (await service.UnsubscribeAsync(new Nc.NewsletterLink { Token = token })).ShouldSucceed();
+        (await service.UnsubscribeAsync(new Nc.NewsletterLink { Token = token })).ShouldSucceed();
+        var row = await db.NewsletterSubscriptions.SingleAsync(item => item.Email == email);
+        Assert.False(row.IsActive);
+        Assert.NotNull(row.UnsubscribedAt);
 
-        Assert.False(result.AlreadySubscribed);
-        Assert.True(subscription.IsActive);
-        Assert.Equal(email, subscription.Email);
-        Assert.Null(subscription.UnsubscribedAt);
-        Assert.True(subscription.SubscribedAt > oldSubscribedAt);
-        Assert.True(subscription.UpdatedAt > oldUpdatedAt);
-        Assert.True((DateTime.Parse(result.SubscribedAt).ToUniversalTime() - subscription.SubscribedAt).Duration()
-            < TimeSpan.FromMilliseconds(1));
-        Assert.Equal(1, await db.NewsletterSubscriptions.CountAsync(item => item.Email == email));
+        (await service.SubscribeAsync(new Nc.NewsletterSubscription { Email = email })).ShouldSucceed();
+        Assert.False(row.IsActive);
+        (await service.ConfirmAsync(new Nc.NewsletterLink
+        {
+            Token = ((ConfirmNewsletterMailData)mail.Events.Single().Data).ConfirmUrl.Split("token=")[1]
+        })).ShouldSucceed();
+        Assert.True(row is { IsActive: true, UnsubscribedAt: null } && row.SubscribedAt > joined);
+
+        Assert.Equal("email_not_confirmed", (await service.UnsubscribeOwnAsync(null)).Errors.Single().Code);
+        (await service.UnsubscribeOwnAsync(email)).ShouldSucceed();
+        Assert.False(row.IsActive);
+
+        // Somebody who got a broadcast without being on the list can refuse the next one too.
+        var stranger = $"stranger.{Guid.NewGuid():N}@example.com";
+        (await service.UnsubscribeAsync(new Nc.NewsletterLink { Token = links.UnsubscribeUrl(stranger).Split("token=")[1] })).ShouldSucceed();
+        Assert.False((await db.NewsletterSubscriptions.SingleAsync(item => item.Email == stranger)).IsActive);
+    }
+
+    [Theory]
+    [InlineData("<html><body><p>Hi</p></body></html>", "</div></body></html>")]
+    [InlineData("<p>Hi</p>", "</div>")]
+    public void broadcasts_end_with_a_link_to_unsubscribe(string html, string end)
+    {
+        var mail = SmtpMailSender.WithUnsubscribeLink(html, "https://blog.test/newsletter/unsubscribe?token=a.b");
+        Assert.Contains("href=\"https://blog.test/newsletter/unsubscribe?token=a.b\"", mail);
+        Assert.EndsWith(end, mail);
+    }
+
+    private static (INewsletterApplicationService Service, RecordingMail Mail) CreateService(AsyncServiceScope scope)
+    {
+        var mail = new RecordingMail();
+        return (ActivatorUtilities.CreateInstance<NewsletterApplicationService>(scope.ServiceProvider, mail), mail);
+    }
+
+    private sealed class RecordingMail : INotificationMailPublisher
+    {
+        public List<MailEvent> Events { get; } = [];
+        public Task PublishAsync(MailEvent mailEvent, CancellationToken cancellationToken = default)
+        {
+            Events.Add(mailEvent);
+            return Task.CompletedTask;
+        }
     }
 
     [Fact]

@@ -8,6 +8,7 @@ import { SiteSettingsProvider } from "@/components/common/SiteSettingsProvider";
 import { cdnImageLoader, cdnThumbnail, isCdnImage } from "@/libs/cdnImage";
 import { resolveSiteSettings } from "@/services/siteSettings";
 import { loadPublicSettings } from "@/services/siteSettings.server";
+import { getSiteUrl } from "@/services/publicContent.server";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -19,11 +20,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const site = resolveSiteSettings(await loadPublicSettings());
   const shareImage = site.shareImageUrl;
   return {
+    metadataBase: new URL(getSiteUrl()),
     title: { default: site.defaultTitle, template: `%s | ${site.siteName}` },
     description: site.defaultDescription,
     icons: { icon: cdnThumbnail(site.faviconUrl) || "/favicon.ico" },
     openGraph: {
       type: "website",
+      locale: "vi_VN",
       siteName: site.siteName,
       // Social networks skip images that are too heavy.
       images: isCdnImage(shareImage) ? cdnImageLoader({ src: shareImage, width: 1600 }) : shareImage || undefined,
@@ -46,6 +49,7 @@ export default async function RootLayout({
       className="font-sans h-full antialiased"
     >
       <head>
+        <link rel="alternate" type="application/rss+xml" title="RSS" href="/rss.xml" />
         <script
           dangerouslySetInnerHTML={{
             __html: `

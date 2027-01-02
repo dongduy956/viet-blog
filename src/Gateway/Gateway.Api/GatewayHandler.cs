@@ -134,7 +134,7 @@ internal static class GatewayHandler
             if (route.StreamFile)
             {
                 using var call = dispatcher.DispatchFile(channel, route.ServiceName, route.GrpcMethod ?? "", args,
-                    bearerToken, context.RequestAborted, timeout);
+                    bearerToken, context.RequestAborted, timeout, ClientHeaders(context));
                 await WriteFileAsync(context, call);
                 return;
             }
@@ -146,7 +146,7 @@ internal static class GatewayHandler
             }
             context.Response.ContentType = "application/json";
             var dispatchResult = await dispatcher.DispatchAsync(channel, route.ServiceName, route.GrpcMethod ?? "", args,
-                bearerToken, context.RequestAborted, timeout);
+                bearerToken, context.RequestAborted, timeout, ClientHeaders(context));
 
             if (dispatchResult.Result is { Success: false } failure)
             {
@@ -186,6 +186,17 @@ internal static class GatewayHandler
         {
             await WriteFailureAsync(context, StatusCodes.Status502BadGateway, $"Service error: {ex.Message}");
         }
+    }
+
+    /// <summary>For the audit log: behind the Gateway a service sees only the Gateway.</summary>
+    private static Metadata ClientHeaders(HttpContext context)
+    {
+        var agent = context.Request.Headers.UserAgent.ToString();
+        return new Metadata
+        {
+            { AuditInterceptor.ClientAddressHeader, context.Connection.RemoteIpAddress?.ToString() ?? string.Empty },
+            { AuditInterceptor.ClientAgentHeader, new string(agent.Where(letter => letter is >= ' ' and <= '~').Take(300).ToArray()) }
+        };
     }
 
     private static Dictionary<string, string> CreateServiceAddresses(ServiceAddressesOptions addresses) =>
@@ -303,7 +314,7 @@ internal static class GatewayHandler
         AddPathArguments(context, route, args);
 
         if (route.ServiceName.Equals("auth", StringComparison.OrdinalIgnoreCase))
-            args["ip_address"] = context.Connection.RemoteIpAddress?.ToString() ?? "";
+            args["ipAddress"] = context.Connection.RemoteIpAddress?.ToString() ?? "";
 
         return args;
     }

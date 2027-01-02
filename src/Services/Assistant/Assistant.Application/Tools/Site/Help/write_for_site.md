@@ -18,10 +18,14 @@ Writing after access is granted
 - Open `/admin/posts` and press "Viết bài mới" (New Post), or go to `/admin/posts/new`.
 - The link "Trang quản trị" (Admin) is shown in the site menu only when a role name contains "admin". Other staff can simply open `/admin` directly or sign in at `/admin/login`.
 - Articles are written in Markdown, saved with "Lưu nháp" (Save draft) and made public with "Xuất bản" (Publish).
+- You can edit and delete your own articles. Changing the articles of other people, publishing and scheduling need the publish permission.
+- The editor also has a cover image, a title and description for search engines, and older versions of the article. Unsaved text is kept in the browser.
 - If you see a 403 page, your role does not have the needed permission. Ask the administrator who assigned it.
 
 Author page
 - Once you have a published article, your author page appears in `/authors`. Update your name, photo and bio at `/ca-nhan/edit`.
+
+- You get a notification under the bell when somebody comments on your article, and your followers get one when a new article is published.
 
 Rights
 - The terms at `/terms` say authors keep the rights to their own work and are responsible for what they publish.

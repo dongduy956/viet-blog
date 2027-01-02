@@ -158,7 +158,7 @@ export function AdminDataSurface<T extends object>({
               rowKey={rowKey}
               size="middle"
               pagination={false}
-              scroll={{ x: "max-content" }}
+              scroll={dataSource.length > 0 ? { x: "max-content" } : undefined}
               rowSelection={
                 rowSelection && dataSource.length > 0
                   ? {

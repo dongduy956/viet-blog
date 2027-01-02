@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
@@ -31,6 +32,43 @@ namespace Auth.Infrastructure.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_actions", x => x.id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "audit_logs",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    event_id = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: true),
+                    actor_id = table.Column<long>(type: "bigint", nullable: true),
+                    action = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    entity_type = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    entity_id = table.Column<long>(type: "bigint", nullable: true),
+                    new_values = table.Column<string>(type: "jsonb", nullable: true),
+                    ip_address = table.Column<string>(type: "character varying(45)", maxLength: 45, nullable: true),
+                    user_agent = table.Column<string>(type: "text", nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "NOW()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_audit_logs", x => x.id);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "import_batch_receipts",
+                columns: table => new
+                {
+                    job_id = table.Column<long>(type: "bigint", nullable: false),
+                    batch_index = table.Column<int>(type: "integer", nullable: false),
+                    resource_type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    request_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    result_json = table.Column<string>(type: "jsonb", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_import_batch_receipts", x => new { x.job_id, x.batch_index, x.resource_type });
                 });
 
             migrationBuilder.CreateTable(
@@ -150,6 +188,26 @@ namespace Auth.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "external_logins",
+                columns: table => new
+                {
+                    provider = table.Column<string>(type: "character varying(30)", maxLength: 30, nullable: false),
+                    subject = table.Column<string>(type: "character varying(255)", maxLength: 255, nullable: false),
+                    user_id = table.Column<long>(type: "bigint", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "NOW()")
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_external_logins", x => new { x.provider, x.subject });
+                    table.ForeignKey(
+                        name: "FK_external_logins_users_user_id",
+                        column: x => x.user_id,
+                        principalTable: "users",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "refresh_tokens",
                 columns: table => new
                 {
@@ -249,19 +307,25 @@ namespace Auth.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "import_batch_receipts",
+                name: "user_two_factor",
                 columns: table => new
                 {
-                    job_id = table.Column<long>(type: "bigint", nullable: false),
-                    batch_index = table.Column<int>(type: "integer", nullable: false),
-                    resource_type = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
-                    request_hash = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
-                    result_json = table.Column<string>(type: "jsonb", nullable: false),
-                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                    user_id = table.Column<long>(type: "bigint", nullable: false),
+                    secret = table.Column<string>(type: "character varying(64)", maxLength: 64, nullable: false),
+                    enabled_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    last_used_step = table.Column<long>(type: "bigint", nullable: false),
+                    recovery_codes = table.Column<List<string>>(type: "text[]", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false, defaultValueSql: "NOW()")
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_import_batch_receipts", x => new { x.job_id, x.batch_index, x.resource_type });
+                    table.PrimaryKey("PK_user_two_factor", x => x.user_id);
+                    table.ForeignKey(
+                        name: "FK_user_two_factor_users_user_id",
+                        column: x => x.user_id,
+                        principalTable: "users",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
                 });
 
             migrationBuilder.CreateIndex(
@@ -281,6 +345,35 @@ namespace Auth.Infrastructure.Migrations
                 table: "actions",
                 column: "code",
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "idx_audit_logs_actor_cursor",
+                table: "audit_logs",
+                columns: new[] { "actor_id", "created_at", "id" },
+                descending: new[] { false, true, true });
+
+            migrationBuilder.CreateIndex(
+                name: "idx_audit_logs_admin_cursor",
+                table: "audit_logs",
+                columns: new[] { "created_at", "id" },
+                descending: new bool[0]);
+
+            migrationBuilder.CreateIndex(
+                name: "idx_audit_logs_entity_cursor",
+                table: "audit_logs",
+                columns: new[] { "entity_type", "entity_id", "created_at", "id" },
+                descending: new[] { false, false, true, true });
+
+            migrationBuilder.CreateIndex(
+                name: "ux_audit_logs_event",
+                table: "audit_logs",
+                column: "event_id",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "idx_external_logins_user",
+                table: "external_logins",
+                column: "user_id");
 
             migrationBuilder.CreateIndex(
                 name: "IX_module_actions_action_id",
@@ -397,6 +490,12 @@ namespace Auth.Infrastructure.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
+                name: "audit_logs");
+
+            migrationBuilder.DropTable(
+                name: "external_logins");
+
+            migrationBuilder.DropTable(
                 name: "import_batch_receipts");
 
             migrationBuilder.DropTable(
@@ -416,6 +515,9 @@ namespace Auth.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "user_roles");
+
+            migrationBuilder.DropTable(
+                name: "user_two_factor");
 
             migrationBuilder.DropTable(
                 name: "actions");

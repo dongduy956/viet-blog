@@ -19,6 +19,23 @@ public interface ICommentService
         MyCommentsQuery request,
         long userId,
         CancellationToken cancellationToken = default);
+    Task<ServiceResult<CommentDetail>> UpdateMineAsync(
+        CommentEdit request,
+        long userId,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<DeleteCommentResult>> DeleteMineAsync(
+        CommentLookup request,
+        long userId,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<CommentLikeResult>> SetLikeAsync(
+        CommentLookup request,
+        long userId,
+        bool liked,
+        CancellationToken cancellationToken = default);
+    Task<ServiceResult<PostActionResult>> ReportAsync(
+        CommentReport request,
+        long userId,
+        CancellationToken cancellationToken = default);
     Task<ServiceResult<CommentDetail>> UpdateStatusAsync(
         CommentStatusUpdate request,
         CancellationToken cancellationToken = default);

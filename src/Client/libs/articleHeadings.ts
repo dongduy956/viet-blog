@@ -1,3 +1,5 @@
+import { inlineText, parseInline } from "./markdownInline";
+
 export interface ArticleHeading {
   line: number;
   id: string;
@@ -11,6 +13,12 @@ export function slugifyHeading(text: string) {
     .replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-");
 }
 
+/** The three upper levels that a post uses. Deeper ones would only make the outline long. */
+export function outlineHeadings(headings: ArticleHeading[]) {
+  const first = Math.min(...headings.map(heading => heading.level));
+  return headings.filter(heading => heading.level < first + 3);
+}
+
 export function articleHeadings(content: string): ArticleHeading[] {
   const headings: ArticleHeading[] = [];
   const used = new Set(["article-content", "comments", "article-top", "article-outline", "discussion-title"]);
@@ -21,12 +29,9 @@ export function articleHeadings(content: string): ArticleHeading[] {
       return;
     }
     if (inCode) return;
-    const match = /^(#{1,3}) +(.+)/.exec(line);
+    const match = /^(#{1,6}) +(.+)/.exec(line);
     if (!match) return;
-    const label = match[2]
-      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-      .replace(/\[([^\]]+)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
-      .replace(/[*\x60]/g, "").trim();
+    const label = inlineText(parseInline(match[2])).replace(/[*\x60]/g, "").trim();
     if (!label) return;
     const base = slugifyHeading(label) || "section";
     let id = base;

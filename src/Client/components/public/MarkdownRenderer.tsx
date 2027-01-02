@@ -3,7 +3,9 @@
 import React, { createContext, useContext, useState } from "react";
 import Link from "next/link";
 import { articleHeadings, type ArticleHeading } from "@/libs/articleHeadings";
-import { CheckOutlined, CopyOutlined } from "@ant-design/icons";
+import { parseInline, type Inline } from "@/libs/markdownInline";
+import { readList, type MarkdownList } from "@/libs/markdownList";
+import { BorderOutlined, CheckOutlined, CheckSquareFilled, CopyOutlined } from "@ant-design/icons";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { cdnImageLoader, isCdnImage } from "@/libs/cdnImage";
 
@@ -40,7 +42,7 @@ function parseMarkdown(md: string, headings: ArticleHeading[]): React.ReactNode[
   if (!md) return [];
   const lines = md.split("\n");
   const byLine = new Map(headings.map(heading => [heading.line, heading]));
-  const firstLevel = Math.min(3, ...headings.map(heading => heading.level));
+  const firstLevel = Math.min(...headings.map(heading => heading.level));
   const nodes: React.ReactNode[] = [];
   let i = 0;
 
@@ -67,14 +69,20 @@ function parseMarkdown(md: string, headings: ArticleHeading[]): React.ReactNode[
     const heading = byLine.get(i);
     if (heading) {
       const depth = heading.level - firstLevel;
-      const Heading = (["h2", "h3", "h4"] as const)[depth];
-      const size = depth === 0 ? "text-[1.55em]" : depth === 1 ? "text-[1.32em]" : "text-[1.14em]";
+      const Heading = (["h2", "h3", "h4", "h5", "h6"] as const)[Math.min(depth, 4)];
+      const size = depth === 0 ? "text-[1.55em]" : depth === 1 ? "text-[1.32em]" : depth === 2 ? "text-[1.14em]" : "text-[1em]";
       nodes.push(
         <Heading id={heading.id} key={heading.id} tabIndex={-1}
           className={`mt-9 mb-4 scroll-mt-28 font-bold leading-snug tracking-tight text-foreground ${size}`}>
           {renderInline(line.slice(heading.level + 1).trim())}
         </Heading>
       );
+      i++;
+      continue;
+    }
+
+    if (/^\s*([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+      nodes.push(<hr key={`line-${i}`} className="my-9 border-(--border-subtle)" />);
       i++;
       continue;
     }
@@ -112,27 +120,10 @@ function parseMarkdown(md: string, headings: ArticleHeading[]): React.ReactNode[
       continue;
     }
 
-    // Bullet List
-    if (line.trim().startsWith("- ") || line.trim().startsWith("* ")) {
-      const listItems: string[] = [line.trim().slice(2)];
-      i++;
-      while (
-        i < lines.length &&
-        (lines[i].trim().startsWith("- ") || lines[i].trim().startsWith("* "))
-      ) {
-        listItems.push(lines[i].trim().slice(2));
-        i++;
-      }
-      nodes.push(
-        <ul
-          key={`list-${i}`}
-          className="space-y-1.5 my-3.5 pl-5 sm:pl-6 list-disc marker:text-[#235c52] dark:marker:text-[#34d399] break-words"
-        >
-          {listItems.map((item, lIdx) => (
-            <li key={lIdx}>{renderInline(item)}</li>
-          ))}
-        </ul>
-      );
+    const found = readList(lines, i);
+    if (found) {
+      nodes.push(<ListBlock key={`list-${i}`} list={found.list} className="my-3.5" />);
+      i = found.next;
       continue;
     }
 
@@ -152,6 +143,33 @@ function parseMarkdown(md: string, headings: ArticleHeading[]): React.ReactNode[
   }
 
   return nodes;
+}
+
+function ListBlock({ list, className }: { list: MarkdownList; className: string }) {
+  const { locale } = useLanguage();
+  const items = list.items.map((item, index) => (
+    <li key={index} className={item.done === undefined ? "" : "relative list-none"}>
+      {item.done !== undefined && (
+        <span className="absolute right-full mr-2 text-primary-ink">
+          {item.done ? <CheckSquareFilled aria-hidden /> : <BorderOutlined aria-hidden />}
+          <span className="sr-only">{locale === "en" ? item.done ? "Done: " : "To do: " : item.done ? "Đã xong: " : "Chưa xong: "}</span>
+        </span>
+      )}
+      {item.lines.map((line, row) => (
+        <React.Fragment key={row}>{row > 0 && <br />}{renderInline(line)}</React.Fragment>
+      ))}
+      {item.lists.map((inner, row) => <ListBlock key={row} list={inner} className="mt-1.5" />)}
+    </li>
+  ));
+  const classes = `space-y-1.5 marker:text-[#235c52] dark:marker:text-[#34d399] break-words ${className}`;
+  if (!list.ordered) return <ul className={`list-disc pl-6 sm:pl-7 ${classes}`}>{items}</ul>;
+  // Long numbers need more room in front of the text.
+  const digits = String(list.start + list.items.length - 1).length;
+  return (
+    <ol start={list.start} className={`list-decimal marker:font-semibold ${classes}`} style={{ paddingInlineStart: `calc(${digits}ch + 1.1em)` }}>
+      {items}
+    </ol>
+  );
 }
 
 function CodeBlock({ code, language }: { code: string; language: string }) {
@@ -246,83 +264,60 @@ function MarkdownTable({ lines }: { lines: string[] }) {
   );
 }
 
-const IMAGE_SOURCE = String.raw`!\[[^\]]*\]\((?:https?:\/\/|\/|data:image\/)[^)\s]*(?:\s+(?:"[^"]*"|'[^']*'))?\)`;
-// An address may hold one pair of brackets, as in Wikipedia links. Other schemes, such as javascript:, stay as text.
-const LINK_SOURCE = String.raw`\[(?:${IMAGE_SOURCE}|[^\[\]])+\]\((?:https?:\/\/|mailto:|tel:|\/|#)(?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\)`;
-const INLINE_SOURCE = String.raw`\x60[^\x60]+\x60|${IMAGE_SOURCE}|${LINK_SOURCE}|\*\*[^*]+\*\*|\*[^*]+\*`;
-const LINK = /^\[(.+)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"]*"|'[^']*'))?\)$/;
-const IMAGE = /^!\[([^\]]*)\]\((\S+?)(?:\s+(?:"[^"]*"|'[^']*'))?\)$/;
+const renderInline = (text: string) => <InlineParts parts={parseInline(text)} />;
 
-function ArticleImage({ src, alt }: { src: string; alt: string }) {
+function InlineParts({ parts }: { parts: Inline[] }): React.ReactNode {
+  return parts.map((part, index) => {
+    switch (part.type) {
+      case "code":
+        return (
+          <code
+            key={index}
+            className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#235c52] dark:text-[#34d399] font-mono text-xs border border-slate-200/80 dark:border-slate-700 break-all"
+          >
+            {part.text}
+          </code>
+        );
+      case "strong":
+        return <strong key={index} className="font-bold text-slate-900 dark:text-slate-100"><InlineParts parts={part.children} /></strong>;
+      case "em":
+      case "del":
+      case "u":
+      case "sub":
+      case "sup":
+        return <part.type key={index}><InlineParts parts={part.children} /></part.type>;
+      case "link":
+        return <ArticleLink key={index} href={part.href} title={part.title}><InlineParts parts={part.children} /></ArticleLink>;
+      case "image":
+        return <ArticleImage key={index} src={part.src} alt={part.alt} title={part.title} />;
+      default:
+        return part.text;
+    }
+  });
+}
+
+function ArticleImage({ src, alt, title }: { src: string; alt: string; title?: string }) {
   const cdn = isCdnImage(src);
   // The width of an image in Markdown is unknown, so each screen gets one size that is never enlarged.
   return (
     <picture>
       {cdn && <source media="(max-width: 640px)" srcSet={cdnImageLoader({ src, width: 1080 })} />}
-      <img src={cdn ? cdnImageLoader({ src, width: 1600 }) : src} alt={alt} loading="lazy" decoding="async"
+      <img src={cdn ? cdnImageLoader({ src, width: 1600 }) : src} alt={alt} title={title} loading="lazy" decoding="async"
         className="mx-auto block h-auto max-w-full rounded-xl" />
     </picture>
   );
 }
 
-function ArticleLink({ href, children }: { href: string; children: React.ReactNode }) {
+function ArticleLink({ href, title, children }: { href: string; title?: string; children: React.ReactNode }) {
   const { locale } = useLanguage();
-  const linksInNewTab = useContext(LinksInNewTab);
-  const className = "font-medium text-primary-ink! underline! underline-offset-4 decoration-1 hover:decoration-2";
-  const internal = /^\/(?![/\\])/.test(href);
-  const newTab = /^(https?:|\/[/\\])/i.test(href) || (internal && linksInNewTab);
-  if (!newTab) return internal
-    ? <Link href={href} className={className}>{children}</Link>
-    : <a href={href} className={className}>{children}</a>;
+  const inPreview = useContext(LinksInNewTab);
+  const className = "rounded-sm font-medium text-primary-ink! underline! decoration-1 underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-ink";
+  if (href.startsWith("#") || /^(?:mailto|tel):/i.test(href)) return <a href={href} title={title} className={className}>{children}</a>;
+  if (/^\/(?![/\\])/.test(href) && !inPreview) return <Link href={href} title={title} className={className}>{children}</Link>;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
-      {children}<span className="sr-only"> ({locale === "vi" ? "mở trong tab mới" : "opens in a new tab"})</span>
+    <a href={href} title={title} target="_blank" rel="noopener noreferrer" className={className}>
+      {children}
+      <span className="sr-only">{locale === "en" ? " (opens in a new tab)" : " (mở trong tab mới)"}</span>
     </a>
   );
-}
-
-// Basic inline markdown renderer (images, links, bold, code)
-function renderInline(text: string): React.ReactNode {
-  const parts: React.ReactNode[] = [];
-  const regex = new RegExp(INLINE_SOURCE, "g");
-  let lastIdx = 0;
-  let match: RegExpExecArray | null;
-
-  while ((match = regex.exec(text)) !== null) {
-    if (match.index > lastIdx) {
-      parts.push(text.slice(lastIdx, match.index));
-    }
-    const token = match[0];
-    const image = IMAGE.exec(token);
-    const link = LINK.exec(token);
-    if (image) {
-      parts.push(<ArticleImage key={match.index} alt={image[1]} src={image[2]} />);
-    } else if (link) {
-      parts.push(<ArticleLink key={match.index} href={link[2]}>{renderInline(link[1])}</ArticleLink>);
-    } else if (token.startsWith("`") && token.endsWith("`")) {
-      parts.push(
-        <code
-          key={match.index}
-          className="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-[#235c52] dark:text-[#34d399] font-mono text-xs border border-slate-200/80 dark:border-slate-700 break-all"
-        >
-          {token.slice(1, -1)}
-        </code>
-      );
-    } else if (token.startsWith("**") && token.endsWith("**")) {
-      parts.push(
-        <strong key={match.index} className="font-bold text-slate-900 dark:text-slate-100">
-          {renderInline(token.slice(2, -2))}
-        </strong>
-      );
-    } else if (token.startsWith("*") && token.endsWith("*")) {
-      parts.push(<em key={match.index}>{renderInline(token.slice(1, -1))}</em>);
-    }
-    lastIdx = regex.lastIndex;
-  }
-
-  if (lastIdx < text.length) {
-    parts.push(text.slice(lastIdx));
-  }
-
-  return parts.length > 0 ? parts : text;
 }

@@ -18,8 +18,60 @@ public class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbContext(
     public DbSet<SettingEntity> Settings => Set<SettingEntity>();
     public DbSet<ImportBatchReceiptEntity> ImportBatchReceipts => Set<ImportBatchReceiptEntity>();
 
+    public DbSet<TwoFactorEntity> TwoFactors => Set<TwoFactorEntity>();
+    public DbSet<ExternalLoginEntity> ExternalLogins => Set<ExternalLoginEntity>();
+    public DbSet<AuditLogEntity> AuditLogs => Set<AuditLogEntity>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<TwoFactorEntity>(entity =>
+        {
+            entity.ToTable("user_two_factor");
+            entity.HasKey(e => e.UserId);
+            entity.Property(e => e.UserId).HasColumnName("user_id").ValueGeneratedNever();
+            entity.Property(e => e.Secret).HasColumnName("secret").HasMaxLength(64);
+            entity.Property(e => e.EnabledAt).HasColumnName("enabled_at");
+            entity.Property(e => e.LastUsedStep).HasColumnName("last_used_step");
+            entity.Property(e => e.RecoveryCodes).HasColumnName("recovery_codes");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("NOW()");
+            entity.HasOne<UserEntity>().WithOne().HasForeignKey<TwoFactorEntity>(e => e.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ExternalLoginEntity>(entity =>
+        {
+            entity.ToTable("external_logins");
+            entity.HasKey(e => new { e.Provider, e.Subject });
+            entity.Property(e => e.Provider).HasColumnName("provider").HasMaxLength(30);
+            entity.Property(e => e.Subject).HasColumnName("subject").HasMaxLength(255);
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("NOW()");
+            entity.HasOne<UserEntity>().WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.UserId).HasDatabaseName("idx_external_logins_user");
+        });
+
+        modelBuilder.Entity<AuditLogEntity>(entity =>
+        {
+            entity.ToTable("audit_logs");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.EventId).HasColumnName("event_id").HasMaxLength(64);
+            entity.Property(e => e.ActorId).HasColumnName("actor_id");
+            entity.Property(e => e.Action).HasColumnName("action").HasMaxLength(100);
+            entity.Property(e => e.Module).HasColumnName("entity_type").HasMaxLength(100);
+            entity.Property(e => e.EntityId).HasColumnName("entity_id");
+            entity.Property(e => e.Details).HasColumnName("new_values").HasColumnType("jsonb");
+            entity.Property(e => e.IpAddress).HasColumnName("ip_address").HasMaxLength(45);
+            entity.Property(e => e.UserAgent).HasColumnName("user_agent");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("NOW()");
+            entity.HasIndex(e => e.EventId).IsUnique().HasDatabaseName("ux_audit_logs_event");
+            entity.HasIndex(e => new { e.CreatedAt, e.Id }).IsDescending().HasDatabaseName("idx_audit_logs_admin_cursor");
+            entity.HasIndex(e => new { e.ActorId, e.CreatedAt, e.Id }).IsDescending(false, true, true)
+                .HasDatabaseName("idx_audit_logs_actor_cursor");
+            entity.HasIndex(e => new { e.Module, e.EntityId, e.CreatedAt, e.Id }).IsDescending(false, false, true, true)
+                .HasDatabaseName("idx_audit_logs_entity_cursor");
+        });
+
         modelBuilder.Entity<UserEntity>(entity =>
         {
             entity.ToTable("users");

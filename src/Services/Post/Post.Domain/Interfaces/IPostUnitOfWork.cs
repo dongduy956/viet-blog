@@ -1,5 +1,5 @@
 using Contracts.Interfaces;
-using Post.Domain.Interfaces;
+using Post.Domain.Entities;
 
 namespace Post.Domain.Interfaces;
 
@@ -14,4 +14,8 @@ public interface IPostUnitOfWork : IUnitOfWork
     IPostViewRepository PostViews { get; }
     IShortLinkRepository ShortLinks { get; }
     IImportBatchReceiptRepository ImportBatchReceipts { get; }
+    IRepository<PostRevisionEntity> PostRevisions { get; }
+    IRepository<PostSlugRedirectEntity> PostSlugRedirects { get; }
+    IRepository<CommentLikeEntity> CommentLikes { get; }
+    IRepository<CommentReportEntity> CommentReports { get; }
 }

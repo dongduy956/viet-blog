@@ -4,7 +4,7 @@ import type {
     SeriesProfileMessage,
     UpdateSeriesRequest,
 } from "@/libs/api";
-import { privateApi, usePrivateApi } from "@/libs/api";
+import { privateApi, usePrivateApi, usePublicApi } from "@/libs/api";
 import type { SWRConfiguration } from "swr";
 import useSWRMutation from "swr/mutation";
 
@@ -16,6 +16,10 @@ function listKey(before?: string, after?: string, limit: number = 20) {
     if (after) params.set("after", after);
     params.set("limit", String(limit));
     return SERIES_PATH + "?" + params.toString();
+}
+
+export function usePublicSeriesBySlug(slug: string) {
+    return usePublicApi<{ series: SeriesProfileMessage }>(`${SERIES_PATH}/slug/${encodeURIComponent(slug)}`);
 }
 
 export function useSeries(

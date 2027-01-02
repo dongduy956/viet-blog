@@ -20,7 +20,11 @@ builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplicationServices(builder.Configuration);
 
 // gRPC
-builder.Services.AddGrpc(options => options.Interceptors.Add<JwtValidationInterceptor>());
+builder.Services.AddGrpc(options =>
+{
+    options.Interceptors.Add<JwtValidationInterceptor>();
+    options.Interceptors.Add<AuditInterceptor>();
+});
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.AddOptions<ExportSourceOptions>()
@@ -51,6 +55,8 @@ app.MapGrpcService<AuthGrpcServiceImpl>();
 app.MapGrpcService<PermissionGrpcServiceImpl>();
 app.MapGrpcService<UserGrpcServiceImpl>();
 app.MapGrpcService<UserExportGrpcServiceImpl>();
+app.MapGrpcService<FollowerExportGrpcServiceImpl>();
+app.MapGrpcService<AuditGrpcServiceImpl>();
 app.MapGrpcService<RoleGrpcServiceImpl>();
 app.MapGrpcService<RoleExportGrpcServiceImpl>();
 app.MapGrpcService<AuthImportGrpcServiceImpl>();

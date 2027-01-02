@@ -9,12 +9,15 @@ Pages
 - `/admin/telegram-subscriptions` "Đăng ký Telegram": people who started the bot, with name, @username, Telegram ID and the linked site account if there is one.
 - Both need notifications read.
 
+How an address gets in
+- After somebody enters an address on the site, a confirmation mail is sent. The address becomes active only when the link in it is used, so wrong or foreign addresses do not receive newsletters.
+
 Statuses
 - "Đang nhận tin" (Active): can be chosen for broadcasts.
-- "Đã ngừng nhận" (Stopped): kept in the list, but not offered as a recipient.
+- "Đã ngừng nhận" (Stopped): not confirmed yet, or unsubscribed. Kept in the list, but not offered as a recipient.
 
 Actions
-- "Ngừng gửi" (Deactivate): one contact at a time, notifications update. Use it when somebody asks to unsubscribe, because readers have no unsubscribe button for e-mail.
+- "Ngừng gửi" (Deactivate): one contact at a time, notifications update. Readers can also unsubscribe by themselves with the link at the end of every newsletter or at `/ca-nhan/bao-mat`.
 - Delete: one or several, notifications delete. It cannot be undone.
 - Export: all rows matching the filters, notifications read.
 - "Sao chép email trên trang" (Copy emails on this page) copies only the current page.
@@ -27,6 +30,5 @@ Not possible here
 Good to know
 - A Telegram contact stops automatically when the person sends /stop, disconnects the account at `/ca-nhan`, or blocks the bot and a message fails.
 - A newsletter address is not connected with a site account, even if the same e-mail is used. One person can be in both lists.
-- The newsletter sign-up does not verify the address, so wrong or foreign addresses are possible.
 - Totals in the page header count the current page only (50 rows). The report `/admin/reports/broadcasts` has the overall figures.
-- A deactivated address typed by hand on the compose page still receives the message. Check lists you paste.
+- A stopped address is skipped when a broadcast is sent, even if it was typed by hand. An address that was never in the list does receive the message, so check lists you paste.

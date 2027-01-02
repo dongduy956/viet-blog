@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Auth.Application.Services;
 
-public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingService
+public partial class SettingService(IAuthUnitOfWork unitOfWork, IGoogleTokenVerifier google) : ISettingService
 {
     private static readonly HashSet<string> SupportedTypes =
         ["string", "number", "boolean", "json"];
@@ -32,6 +32,12 @@ public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingServic
         response.Settings.AddRange((await GetAllAsync(cancellationToken))
             .Where(setting => setting.IsPublic)
             .Select(ToPublicMessage));
+        // From the configuration of the server, not from the settings page. The client shows the button only if it is there.
+        if (google.ClientId.Length > 0)
+            response.Settings.Add(new SettingMessage
+            {
+                Key = "auth.google_client_id", Value = google.ClientId, ValueType = "string", IsPublic = true
+            });
         return ServiceResult<SettingCatalog>.Success(response);
     }
 

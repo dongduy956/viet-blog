@@ -11,11 +11,41 @@ namespace Notification.Grpc.Services;
 
 public class NotificationGrpcServiceImpl(
     BroadcastTrackingService tracking,
+    UserNotificationService notifications,
     ITelegramApplicationService telegramService,
     INewsletterApplicationService newsletterService,
     IOptions<TelegramOptions> telegramOptions,
     ICurrentUser currentUser) : NotificationGrpcService.NotificationGrpcServiceBase
 {
+    private string? ConfirmedEmail => currentUser.HasClaim("email_confirmed", "true") ? currentUser.Email : null;
+
+    public override async Task<NewsletterLinkResult> ConfirmNewsletter(
+        NewsletterLink request, ServerCallContext context) =>
+        (await newsletterService.ConfirmAsync(request, context.CancellationToken)).ToGrpcResponse(response => response);
+
+    public override async Task<NewsletterLinkResult> UnsubscribeNewsletter(
+        NewsletterLink request, ServerCallContext context) =>
+        (await newsletterService.UnsubscribeAsync(request, context.CancellationToken)).ToGrpcResponse(response => response);
+
+    public override async Task<NewsletterActionResult> UnsubscribeMyNewsletter(
+        MyNewsletterQuery request, ServerCallContext context) =>
+        (await newsletterService.UnsubscribeOwnAsync(ConfirmedEmail, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<MyNotificationCatalog> ListMyNotifications(
+        MyNotificationQuery request, ServerCallContext context) =>
+        (await notifications.ListAsync(request, currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<MyNotificationsReadResult> MarkMyNotificationsRead(
+        MyNotificationsRead request, ServerCallContext context) =>
+        (await notifications.MarkReadAsync(request, currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<ForgetMeResult> ForgetMe(ForgetMeCommand request, ServerCallContext context) =>
+        (await notifications.ForgetAsync(currentUser.UserId, ConfirmedEmail, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
     public override async Task<BroadcastTrackingReport> GetBroadcastTracking(
         BroadcastTrackingLookup request, ServerCallContext context)
     {

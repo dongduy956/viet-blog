@@ -17,7 +17,8 @@ public class JwtService(RSA rsaPrivateKey, IOptions<JwtOptions> jwtOptions) : IJ
         Dictionary<string, long> permissionMasks,
         bool grantAllPermissions = false,
         string? displayName = null,
-        IReadOnlyCollection<string>? roleNames = null)
+        IReadOnlyCollection<string>? roleNames = null,
+        bool emailConfirmed = false)
     {
         var claims = new List<Claim>
         {
@@ -28,6 +29,8 @@ public class JwtService(RSA rsaPrivateKey, IOptions<JwtOptions> jwtOptions) : IJ
 
         if (!string.IsNullOrWhiteSpace(email))
             claims.Add(new Claim(ClaimTypes.Email, email));
+        if (emailConfirmed)
+            claims.Add(new Claim("email_confirmed", "true"));
         if (!string.IsNullOrWhiteSpace(displayName))
             claims.Add(new Claim("display_name", displayName));
         if (roleNames != null)

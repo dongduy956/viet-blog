@@ -116,7 +116,7 @@ public sealed class post_access_control_test(host_post host)
         var now = DateTime.UtcNow.AddMinutes(-1);
         var post = new PostEntity
         {
-            AuthorId = 1, Title = "Access", Slug = $"access-{Guid.NewGuid():N}", Content = "Body", Status = status,
+            AuthorId = TestAccessToken.UserId, Title = "Access", Slug = $"access-{Guid.NewGuid():N}", Content = "Body", Status = status,
             PublishedAt = status == "draft" ? null : now, CreatedAt = now, UpdatedAt = now
         };
         db.Posts.Add(post);

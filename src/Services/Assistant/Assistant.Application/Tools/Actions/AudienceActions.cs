@@ -80,7 +80,7 @@ public sealed class AudienceActions(
     [RequirePermission("notifications", 4)]
     [Description("Sends a message to subscribers by e-mail or Telegram, now or at a set time. Use when staff ask for it: \"gửi bản tin\", \"gửi " +
         "thông báo cho mọi người\", \"hẹn gửi lúc 8 giờ\". Write the text yourself when they only say what it is about. A scheduled message " +
-        "cannot be called back here.")]
+        "can only be cancelled on its page in the admin area, before sending starts.")]
     public async Task<ToolResult<string>> SendAsync(
         [Description("Subject, one line")] string subject,
         [Description("The message as plain text, the same for everybody. Separate paragraphs with an empty line.")] string content,
@@ -119,7 +119,9 @@ public sealed class AudienceActions(
                     ? VietnamTime.From(moment).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)
                     : context.Pick("Gửi ngay", "Right away")),
                 .. named == null ? [] : Describe(named),
-                context.Pick("Tin đã gửi hoặc đã hẹn giờ thì không thu hồi được.", "A sent or scheduled message cannot be called back.")
+                at == null
+                    ? context.Pick("Tin đã gửi thì không thu hồi được.", "A sent message cannot be called back.")
+                    : context.Pick("Trước giờ gửi, bạn có thể hủy trong Lịch sử gửi tin.", "Until it is sent, you can cancel it in the broadcast history.")
             ],
             new SendBroadcast(channel, heading, text, named?.ToArray(), at), dangerous: true);
     }
@@ -138,9 +140,9 @@ public sealed class AudienceActions(
         var found = broadcasts.Select(text => recent.FirstOrDefault(item => item.Id == text.Trim()) ??
                 NameMatch.Newest(recent, text, item => item.Subject, certain: true) ?? throw NameMatch.NotFound("broadcast", text, recent.Select(item => item.Subject), certain: true))
             .DistinctBy(item => item.Id).ToList();
-        if (found.FirstOrDefault(item => item.Status is not ("completed" or "failed")) is { } unfinished)
+        if (found.FirstOrDefault(item => item.Status is not ("completed" or "failed" or "cancelled")) is { } unfinished)
             throw new McpException($"\"{PersonalData.Redact(unfinished.Subject)}\" is not finished yet. Only completed or failed broadcasts can be deleted, " +
-                "and a scheduled one cannot be cancelled.");
+                "and a scheduled one is cancelled on its page in the admin area.");
         return Proposal.Of(
             context.Pick($"Xóa {found.Count} tin khỏi lịch sử gửi", $"Delete {found.Count} {(found.Count == 1 ? "broadcast" : "broadcasts")} from the history"),
             [

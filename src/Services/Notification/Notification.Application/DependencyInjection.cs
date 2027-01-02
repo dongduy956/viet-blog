@@ -10,6 +10,7 @@ public static class DependencyInjection
     {
         services.AddScoped<ITelegramApplicationService, TelegramApplicationService>();
         services.AddScoped<BroadcastTrackingService>();
+        services.AddScoped<UserNotificationService>();
         services.AddScoped<INewsletterApplicationService, NewsletterApplicationService>();
         return services;
     }

@@ -16,10 +16,19 @@ service PostGrpcService {
     rpc UpdatePost (PostUpdate) returns (PostDetail);
     rpc DeletePost (PostLookup) returns (DeletePostResult);
     rpc DeletePosts (BatchDeletion) returns (BatchDeletionResult);
+    rpc ListDeletedPosts (DeletedPostsQuery) returns (PostCatalog);
+    rpc RestorePost (PostLookup) returns (PostDetail);
+    rpc ListPostRevisions (PostLookup) returns (PostRevisionCatalog);
+    rpc GetPostRevision (PostRevisionLookup) returns (PostRevisionDetail);
     rpc CreateComment (CommentCreation) returns (CreatedComment);
     rpc ListComments (CommentParams) returns (CommentCatalog);
     rpc ListAdminComments (AdminCommentParams) returns (CommentCatalog);
     rpc ListMyComments (MyCommentsQuery) returns (CommentCatalog);
+    rpc UpdateMyComment (CommentEdit) returns (CommentDetail);
+    rpc DeleteMyComment (CommentLookup) returns (DeleteCommentResult);
+    rpc LikeComment (CommentLookup) returns (CommentLikeResult);
+    rpc UnlikeComment (CommentLookup) returns (CommentLikeResult);
+    rpc ReportComment (CommentReport) returns (PostActionResult);
     rpc UpdateCommentStatus (CommentStatusUpdate) returns (CommentDetail);
     rpc UpdateCommentStatuses (CommentBatchStatusUpdate) returns (CommentModerationResult);
     rpc DeleteComment (CommentLookup) returns (DeleteCommentResult);
@@ -37,6 +46,45 @@ service PostGrpcService {
     rpc ListMostViewedPosts (MostViewedPostsQuery) returns (MostViewedPosts);
     rpc GetReadingReport (ReadingReportQuery) returns (ReadingReport);
     rpc RecordReadingProgress (ReadingProgressUpdate) returns (PostActionResult);
+    // Removes the caller's reading data and takes their name off their comments. Auth calls it when an account is deleted.
+    rpc ForgetMe (ForgetMeRequest) returns (PostActionResult);
+}
+
+message ForgetMeRequest {}
+
+message DeletedPostsQuery {
+    string search = 1;
+    int32 limit = 2;
+}
+
+message PostRevisionLookup {
+    int64 post_id = 1;
+    int64 id = 2;
+}
+
+message PostRevisionDto {
+    int64 id = 1;
+    int64 post_id = 2;
+    int32 revision_number = 3;
+    int64 editor_id = 4;
+    string editor_name = 5;
+    string title = 6;
+    string created_at = 7;
+    // Only when a single revision is read.
+    string summary = 8;
+    string content = 9;
+    string seo_title = 10;
+    string seo_description = 11;
+}
+
+message PostRevisionCatalog {
+    common.ResponseResult result = 2047;
+    repeated PostRevisionDto revisions = 1;
+}
+
+message PostRevisionDetail {
+    common.ResponseResult result = 2047;
+    PostRevisionDto revision = 1;
 }
 
 message AdminContentDashboardQuery {
@@ -189,6 +237,10 @@ message PostDto {
     string author_name = 22;
     // When the person saved or last opened the post. Only in lists of saved and read posts.
     string activity_at = 23;
+    string seo_title = 24;
+    string seo_description = 25;
+    // Only in the list of deleted posts.
+    string deleted_at = 26;
 }
 
 message MostViewedPostsQuery {
@@ -404,6 +456,11 @@ message PostCreation {
     bool is_featured = 9;
     repeated int64 series_ids = 10;
     string status = 11;
+    int64 cover_media_id = 12;
+    string seo_title = 13;
+    string seo_description = 14;
+    // A published post stays hidden until this moment. Now when absent or in the past.
+    google.protobuf.Timestamp publish_at = 15;
 }
 
 message PostUpdate {
@@ -417,6 +474,12 @@ message PostUpdate {
     repeated int64 tag_ids = 8;
     bool is_featured = 9;
     repeated int64 series_ids = 10;
+    // Absent fields keep their value. Zero and empty text clear it.
+    optional int64 cover_media_id = 11;
+    optional string seo_title = 12;
+    optional string seo_description = 13;
+    // Absent keeps the publication time. A moment in the past publishes a scheduled post now.
+    google.protobuf.Timestamp publish_at = 14;
 }
 
 message DeletePostResult {
@@ -436,7 +499,24 @@ message CreatedComment {
     int64 id = 1;
     string content = 2;
     string created_at = 3;
+    // pending when comments need approval first.
     string status = 4;
+}
+
+message CommentEdit {
+    int64 id = 1;
+    string content = 2;
+}
+
+message CommentLikeResult {
+    common.ResponseResult result = 2047;
+    int64 like_count = 1;
+    bool liked = 2;
+}
+
+message CommentReport {
+    int64 id = 1;
+    string reason = 2;
 }
 
 message CommentParams {
@@ -447,6 +527,8 @@ message CommentParams {
     int32 limit = 6;
     // The first page starts with the newest comment. Later pages follow the cursors, oldest first.
     bool newest_first = 7;
+    // Pages contain only top-level comments, each with its replies.
+    bool threaded = 8;
 }
 
 message CommentCatalog {
@@ -472,6 +554,17 @@ message CommentDto {
     string updated_at = 11;
     string post_slug = 12;
     string parent_content = 13;
+    int64 like_count = 14;
+    // Whether the caller likes it.
+    bool liked = 15;
+    // Empty when the text was never edited.
+    string edited_at = 16;
+    // Only for moderators.
+    int64 report_count = 17;
+    repeated string report_reasons = 18;
+    repeated CommentDto replies = 19;
+    // A comment that is gone but still has replies. It carries no text or name.
+    bool is_removed = 20;
 }
 
 message MyCommentsQuery {
@@ -487,6 +580,7 @@ message AdminCommentParams {
     int64 post_id = 6;
     google.protobuf.Timestamp created_at_from = 7;
     google.protobuf.Timestamp created_at_to = 8;
+    bool reported = 9;
 }
 
 message CommentLookup {
@@ -692,6 +786,7 @@ message CategoryParams {
 
 message SeriesLookup {
     int64 id = 1;
+    string slug = 2;
 }
 
 message SeriesProfileMessage {
@@ -704,6 +799,8 @@ message SeriesProfileMessage {
     bool is_active = 6;
     string created_at = 7;
     string cover_media_name = 8;
+    // Public posts only.
+    int64 post_count = 9;
 }
 
 message SeriesDetail {

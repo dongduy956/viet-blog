@@ -1,5 +1,6 @@
 using Contracts.Persistence;
 using Contracts.Interfaces;
+using Post.Domain.Entities;
 using Post.Domain.Interfaces;
 
 namespace Post.Infrastructure.Persistence;
@@ -28,6 +29,10 @@ public class PostUnitOfWork : UnitOfWork<PostDbContext>, IPostUnitOfWork
         PostViews = postViews;
         ShortLinks = shortLinks;
         ImportBatchReceipts = importBatchReceipts;
+        PostRevisions = new Repository<PostRevisionEntity>(context);
+        PostSlugRedirects = new Repository<PostSlugRedirectEntity>(context);
+        CommentLikes = new Repository<CommentLikeEntity>(context);
+        CommentReports = new Repository<CommentReportEntity>(context);
     }
 
     public IPostRepository Posts { get; }
@@ -39,4 +44,8 @@ public class PostUnitOfWork : UnitOfWork<PostDbContext>, IPostUnitOfWork
     public IPostViewRepository PostViews { get; }
     public IShortLinkRepository ShortLinks { get; }
     public IImportBatchReceiptRepository ImportBatchReceipts { get; }
+    public IRepository<PostRevisionEntity> PostRevisions { get; }
+    public IRepository<PostSlugRedirectEntity> PostSlugRedirects { get; }
+    public IRepository<CommentLikeEntity> CommentLikes { get; }
+    public IRepository<CommentReportEntity> CommentReports { get; }
 }

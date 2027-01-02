@@ -42,6 +42,10 @@ public interface IJobService
         BroadcastListParams request, CancellationToken cancellationToken = default);
     Task<ServiceResult<BroadcastDetail>> GetBroadcastAsync(
         JobLookup request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<BroadcastCancellationResult>> CancelBroadcastAsync(
+        JobLookup request,
+        CancellationToken cancellationToken = default);
+
     Task<ServiceResult<BroadcastDeletionResult>> DeleteBroadcastAsync(
         JobLookup request, CancellationToken cancellationToken = default);
     Task<ServiceResult<BroadcastBatchDeletionResult>> DeleteBroadcastsAsync(

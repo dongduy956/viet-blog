@@ -15,8 +15,11 @@ namespace Post.Application.Services;
 public class PostService(
     IPostUnitOfWork uow,
     IPostSearchService postSearchService,
-    IExportRelationResolver relations) : IPostService
+    IExportRelationResolver relations,
+    ICurrentUser? currentUser = null) : IPostService
 {
+    private const int KeptRevisions = 50;
+
     public async Task<ServiceResult<PostDetail>> GetByIdAsync(
         PostLookup request,
         CancellationToken cancellationToken = default)
@@ -49,10 +52,17 @@ public class PostService(
             size = 1,
             query = ElasticsearchQuery.Bool(filter: filters)
         }, cancellationToken: cancellationToken);
-        if (result.Ids.Count == 0)
+        // The caller compares the slug of the answer with the one it asked for and redirects.
+        var postId = result.Ids.Count > 0
+            ? result.Ids[0]
+            : request.Id > 0
+                ? 0
+                : await uow.PostSlugRedirects.Query().AsNoTracking()
+                    .Where(redirect => redirect.Slug == request.Slug.Trim())
+                    .Select(redirect => redirect.PostId).FirstOrDefaultAsync(cancellationToken);
+        if (postId == 0)
             return ServiceResult<PostDetail>.Failure(
                 ServiceError.NotFound("Published post not found", "post_not_found"));
-        var postId = result.Ids[0];
         var post = await uow.Posts.Query().AsNoTracking().AsSplitQuery()
             .Include(post => post.Category).Include(post => post.Tags).Include(post => post.Series)
             .FirstOrDefaultAsync(post => post.Id == postId, cancellationToken);
@@ -66,6 +76,16 @@ public class PostService(
 
     public static ServiceError PublishPermissionRequired { get; } = ServiceError.Forbidden(
         "Changing the publication status of a post needs the publish permission", "publish_permission_required");
+
+    public static ServiceError OwnPostsOnly { get; } = ServiceError.Forbidden(
+        "Changing the post of another author needs the publish permission", "post_of_another_author");
+
+    public async Task<bool> BelongToAsync(
+        IReadOnlyCollection<long> postIds,
+        long userId,
+        CancellationToken cancellationToken = default) =>
+        !await uow.Posts.Query().IgnoreQueryFilters().AnyAsync(
+            post => postIds.Contains(post.Id) && post.AuthorId != userId, cancellationToken);
 
     public async Task<bool> ChangesStatusAsync(
         string status,
@@ -86,6 +106,8 @@ public class PostService(
         if (status is not ("draft" or "published" or "archived"))
             return ServiceResult<PostDetail>.Failure(
                 ServiceError.Validation("Unsupported post status", "status", "unsupported_post_status"));
+        if (ValidateSeo(request.SeoTitle, request.SeoDescription) is { } invalidSeo)
+            return ServiceResult<PostDetail>.Failure(invalidSeo);
         if (await uow.Posts.Query().IgnoreQueryFilters().AnyAsync(post => post.Slug == request.Slug, cancellationToken))
             return SlugConflict();
         var tags = request.TagIds.Count > 0
@@ -106,9 +128,12 @@ public class PostService(
             Content = request.Content,
             ContentType = string.IsNullOrEmpty(request.ContentType) ? "markdown" : request.ContentType,
             Status = status,
-            PublishedAt = status == "published" ? DateTime.UtcNow : null,
+            PublishedAt = status == "published" ? PublicationTime(request.PublishAt?.ToDateTime(), null) : null,
             ReadingTimeMinutes = CalculateReadingTime(request.Content),
             IsFeatured = request.IsFeatured,
+            CoverMediaId = request.CoverMediaId > 0 ? request.CoverMediaId : null,
+            SeoTitle = NullIfBlank(request.SeoTitle),
+            SeoDescription = NullIfBlank(request.SeoDescription),
             Tags = tags,
             Series = series,
             CreatedAt = DateTime.UtcNow,
@@ -116,6 +141,10 @@ public class PostService(
         };
 
         post = await uow.Posts.AddAsync(post, cancellationToken);
+        await uow.PostRevisions.AddAsync(
+            ToRevision(post, 1, currentUser?.UserId is > 0 ? currentUser.UserId : post.AuthorId, post.CreatedAt),
+            cancellationToken);
+        await ReleaseRedirectAsync(post.Slug, cancellationToken);
         try
         {
             await uow.SaveChangesAsync(cancellationToken);
@@ -139,11 +168,29 @@ public class PostService(
             return ServiceResult<PostDetail>.Failure(
                 ServiceError.NotFound("Post not found", "post_not_found"));
 
+        if (ValidateSeo(request.SeoTitle, request.SeoDescription) is { } invalidSeo)
+            return ServiceResult<PostDetail>.Failure(invalidSeo);
         if (!string.IsNullOrEmpty(request.Slug) && await uow.Posts.Query().IgnoreQueryFilters()
                 .AnyAsync(item => item.Slug == request.Slug && item.Id != request.Id, cancellationToken))
             return SlugConflict();
+        var before = ToRevision(post, 0, post.AuthorId, post.UpdatedAt);
         if (!string.IsNullOrEmpty(request.Title)) post.Title = request.Title;
-        if (!string.IsNullOrEmpty(request.Slug)) post.Slug = request.Slug;
+        if (!string.IsNullOrEmpty(request.Slug) && request.Slug != post.Slug)
+        {
+            await ReleaseRedirectAsync(request.Slug, cancellationToken);
+            // Nobody can have a link to a post that was never public.
+            if (post.PublishedAt != null)
+                await uow.PostSlugRedirects.AddAsync(new PostSlugRedirectEntity
+                {
+                    Slug = post.Slug,
+                    PostId = post.Id,
+                    CreatedAt = DateTime.UtcNow
+                }, cancellationToken);
+            post.Slug = request.Slug;
+        }
+        if (request.HasCoverMediaId) post.CoverMediaId = request.CoverMediaId > 0 ? request.CoverMediaId : null;
+        if (request.HasSeoTitle) post.SeoTitle = NullIfBlank(request.SeoTitle);
+        if (request.HasSeoDescription) post.SeoDescription = NullIfBlank(request.SeoDescription);
         if (request.HasSummary) post.Summary = string.IsNullOrEmpty(request.Summary) ? null : request.Summary;
         if (!string.IsNullOrEmpty(request.Content))
         {
@@ -157,12 +204,12 @@ public class PostService(
                 return ServiceResult<PostDetail>.Failure(
                     ServiceError.Validation("Unsupported post status", "status", "unsupported_post_status"));
 
-            if (status == "published" && post.PublishedAt == null)
-                post.PublishedAt = DateTime.UtcNow;
-            else if (status == "draft")
+            if (status == "draft")
                 post.PublishedAt = null;
             post.Status = status;
         }
+        if (post.Status == "published")
+            post.PublishedAt = PublicationTime(request.PublishAt?.ToDateTime(), post.PublishedAt);
         post.CategoryId = request.CategoryId > 0 ? request.CategoryId : null;
         post.IsFeatured = request.IsFeatured;
 
@@ -179,7 +226,7 @@ public class PostService(
         post.Series = series;
 
         post.UpdatedAt = DateTime.UtcNow;
-        await uow.Posts.UpdateAsync(post, cancellationToken);
+        await AddRevisionsAsync([(post, before)], currentUser?.UserId is > 0 ? currentUser.UserId : null, cancellationToken);
         try
         {
             await uow.SaveChangesAsync(cancellationToken);
@@ -229,6 +276,192 @@ public class PostService(
         });
     }
 
+    public async Task<ServiceResult<PostCatalog>> ListDeletedAsync(
+        DeletedPostsQuery request,
+        CancellationToken cancellationToken = default)
+    {
+        var limit = Math.Clamp(request.Limit > 0 ? request.Limit : 50, 1, 100);
+        var query = uow.Posts.Query().IgnoreQueryFilters().AsNoTracking().Where(post => post.DeletedAt != null);
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var search = request.Search.Trim().ToLower();
+            query = query.Where(post => post.Title.ToLower().Contains(search) || post.Slug.ToLower().Contains(search));
+        }
+        var response = new PostCatalog { TotalCount = await query.LongCountAsync(cancellationToken) };
+        var posts = await query.OrderByDescending(post => post.DeletedAt).ThenByDescending(post => post.Id)
+            .Take(limit).ToListAsync(cancellationToken);
+        foreach (var post in posts)
+        {
+            var message = ToMessage(post);
+            message.Content = string.Empty;
+            message.DeletedAt = post.DeletedAt!.Value.ToString("O");
+            response.Posts.Add(message);
+        }
+        await AddAuthorNamesAsync(response.Posts, cancellationToken);
+        return ServiceResult<PostCatalog>.Success(response);
+    }
+
+    private async Task AddAuthorNamesAsync(IReadOnlyCollection<PostDto> posts, CancellationToken cancellationToken)
+    {
+        var names = await relations.GetUserNamesAsync(posts.Select(post => post.AuthorId), cancellationToken);
+        foreach (var post in posts)
+        {
+            if (names.TryGetValue(post.AuthorId, out var name))
+                post.AuthorName = name;
+        }
+    }
+
+    public async Task<ServiceResult<PostDetail>> RestoreAsync(
+        PostLookup request,
+        CancellationToken cancellationToken = default)
+    {
+        var post = await uow.Posts.Query().IgnoreQueryFilters()
+            .FirstOrDefaultAsync(post => post.Id == request.Id && post.DeletedAt != null, cancellationToken);
+        if (post == null)
+            return ServiceResult<PostDetail>.Failure(
+                ServiceError.NotFound("Deleted post not found", "post_not_found"));
+        // Back as a draft, so that nothing goes online without somebody reading it again.
+        post.DeletedAt = null;
+        post.Status = "draft";
+        post.PublishedAt = null;
+        post.UpdatedAt = DateTime.UtcNow;
+        await uow.SaveChangesAsync(cancellationToken);
+        return ServiceResult<PostDetail>.Success(new PostDetail { Post = ToMessage(post) });
+    }
+
+    public async Task<ServiceResult<PostRevisionCatalog>> ListRevisionsAsync(
+        PostLookup request,
+        CancellationToken cancellationToken = default)
+    {
+        var revisions = await uow.PostRevisions.Query().AsNoTracking()
+            .Where(revision => revision.PostId == request.Id)
+            .OrderByDescending(revision => revision.RevisionNumber)
+            .Select(revision => new PostRevisionDto
+            {
+                Id = revision.Id,
+                PostId = revision.PostId,
+                RevisionNumber = revision.RevisionNumber,
+                EditorId = revision.EditorId ?? 0,
+                Title = revision.Title,
+                CreatedAt = revision.CreatedAt.ToString("O")
+            }).ToListAsync(cancellationToken);
+        var response = new PostRevisionCatalog();
+        response.Revisions.AddRange(revisions);
+        try
+        {
+            var names = await relations.GetUserNamesAsync(
+                revisions.Select(revision => revision.EditorId), cancellationToken);
+            foreach (var revision in revisions)
+                revision.EditorName = names.GetValueOrDefault(revision.EditorId) ?? string.Empty;
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // The history is still useful without names.
+        }
+        return ServiceResult<PostRevisionCatalog>.Success(response);
+    }
+
+    public async Task<ServiceResult<PostRevisionDetail>> GetRevisionAsync(
+        PostRevisionLookup request,
+        CancellationToken cancellationToken = default)
+    {
+        var revision = await uow.PostRevisions.Query().AsNoTracking().FirstOrDefaultAsync(
+            revision => revision.Id == request.Id && revision.PostId == request.PostId, cancellationToken);
+        return revision == null
+            ? ServiceResult<PostRevisionDetail>.Failure(
+                ServiceError.NotFound("Post revision not found", "post_revision_not_found"))
+            : ServiceResult<PostRevisionDetail>.Success(new PostRevisionDetail
+            {
+                Revision = new PostRevisionDto
+                {
+                    Id = revision.Id,
+                    PostId = revision.PostId,
+                    RevisionNumber = revision.RevisionNumber,
+                    EditorId = revision.EditorId ?? 0,
+                    Title = revision.Title,
+                    CreatedAt = revision.CreatedAt.ToString("O"),
+                    Summary = revision.Summary ?? string.Empty,
+                    Content = revision.Content,
+                    SeoTitle = revision.SeoTitle ?? string.Empty,
+                    SeoDescription = revision.SeoDescription ?? string.Empty
+                }
+            });
+    }
+
+    private static DateTime PublicationTime(DateTime? requested, DateTime? current)
+    {
+        var now = DateTime.UtcNow;
+        if (requested > now) return requested.Value;
+        // Asking for a moment that has passed publishes a scheduled post now, and leaves a public one where it is.
+        return current == null || requested != null && current > now ? now : current.Value;
+    }
+
+    private static string? NullIfBlank(string value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static ServiceError? ValidateSeo(string title, string description) =>
+        title.Trim().Length > 255
+            ? ServiceError.Validation("SEO title cannot exceed 255 characters.", "seoTitle", "seo_title_too_long")
+            : description.Trim().Length > 500
+                ? ServiceError.Validation(
+                    "SEO description cannot exceed 500 characters.", "seoDescription", "seo_description_too_long")
+                : null;
+
+    private async Task ReleaseRedirectAsync(string slug, CancellationToken cancellationToken)
+    {
+        if (await uow.PostSlugRedirects.Query().FirstOrDefaultAsync(item => item.Slug == slug, cancellationToken) is { } redirect)
+            await uow.PostSlugRedirects.DeleteAsync(redirect, cancellationToken);
+    }
+
+    private static PostRevisionEntity ToRevision(PostEntity post, int number, long? editorId, DateTime createdAt) => new()
+    {
+        Post = post,
+        EditorId = editorId,
+        RevisionNumber = number,
+        Title = post.Title,
+        Slug = post.Slug,
+        Summary = post.Summary,
+        Content = post.Content,
+        ContentType = post.ContentType,
+        Status = post.Status,
+        SeoTitle = post.SeoTitle,
+        SeoDescription = post.SeoDescription,
+        CreatedAt = createdAt
+    };
+
+    /// <summary>Keeps the new text of each post that changed, and the old text of a post that has no history yet.</summary>
+    private async Task AddRevisionsAsync(
+        IReadOnlyCollection<(PostEntity Post, PostRevisionEntity Before)> posts,
+        long? editorId,
+        CancellationToken cancellationToken)
+    {
+        var changed = posts.Where(item =>
+            item.Post.Title != item.Before.Title || item.Post.Summary != item.Before.Summary ||
+            item.Post.Content != item.Before.Content || item.Post.SeoTitle != item.Before.SeoTitle ||
+            item.Post.SeoDescription != item.Before.SeoDescription).ToArray();
+        if (changed.Length == 0) return;
+
+        var ids = changed.Select(item => item.Post.Id).ToArray();
+        var numbers = await uow.PostRevisions.Query().Where(revision => ids.Contains(revision.PostId))
+            .GroupBy(revision => revision.PostId)
+            .Select(group => new { PostId = group.Key, Last = group.Max(revision => revision.RevisionNumber) })
+            .ToDictionaryAsync(item => item.PostId, item => item.Last, cancellationToken);
+        foreach (var (post, before) in changed)
+        {
+            var last = numbers.GetValueOrDefault(post.Id);
+            if (last == 0)
+            {
+                before.RevisionNumber = last = 1;
+                await uow.PostRevisions.AddAsync(before, cancellationToken);
+            }
+            await uow.PostRevisions.AddAsync(ToRevision(post, last + 1, editorId, DateTime.UtcNow), cancellationToken);
+            var expired = await uow.PostRevisions.Query()
+                .Where(revision => revision.PostId == post.Id && revision.RevisionNumber <= last + 1 - KeptRevisions)
+                .ToListAsync(cancellationToken);
+            foreach (var revision in expired)
+                await uow.PostRevisions.DeleteAsync(revision, cancellationToken);
+        }
+    }
+
     public async Task<ServiceResult<PostCatalog>> ListAsync(
         PostParams request,
         CancellationToken cancellationToken = default)
@@ -261,14 +494,7 @@ public class PostService(
         var posts = result.Items.Select(ToMessage).ToArray();
         try
         {
-            var authorNames = await relations.GetUserNamesAsync(
-                posts.Select(post => post.AuthorId),
-                cancellationToken);
-            foreach (var post in posts)
-            {
-                if (authorNames.TryGetValue(post.AuthorId, out var authorName))
-                    post.AuthorName = authorName;
-            }
+            await AddAuthorNamesAsync(posts, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -517,6 +743,7 @@ public class PostService(
                 .ToListAsync(cancellationToken);
         var seriesBySlug = importedSeries.ToDictionary(series => series.Slug, StringComparer.OrdinalIgnoreCase);
         var newPosts = new List<PostEntity>();
+        var changedPosts = new List<(PostEntity Post, PostRevisionEntity Before)>();
 
         foreach (var row in request.Rows)
         {
@@ -539,6 +766,15 @@ public class PostService(
             {
                 ImportBatchProtocol.AddError(result, row.RowNumber, "post_deleted", "slug",
                     "A deleted post already uses this slug and cannot be restored by import.");
+                continue;
+            }
+
+            // The same rule as in the editor: without the publish permission, only posts of one's own.
+            if (!request.MayChangeStatus && request.Context.RequestedBy > 0 &&
+                (row.AuthorId != request.Context.RequestedBy ||
+                 post != null && post.AuthorId != request.Context.RequestedBy))
+            {
+                ImportBatchProtocol.AddError(result, row.RowNumber, OwnPostsOnly.Code, "author", OwnPostsOnly.Message);
                 continue;
             }
 
@@ -610,6 +846,8 @@ public class PostService(
                     ContentType = string.IsNullOrWhiteSpace(row.ContentType) ? "markdown" : row.ContentType.Trim(),
                     Status = status,
                     PublishedAt = status == "published" ? now : null,
+                    // Followers do not want one message for each row of a file.
+                    NotifiedAt = status == "published" ? now : null,
                     ReadingTimeMinutes = CalculateReadingTime(row.Content),
                     IsFeatured = row.HasIsFeatured && row.IsFeatured,
                     Tags = tags.ToList(),
@@ -623,6 +861,8 @@ public class PostService(
                 continue;
             }
 
+            if (post.Id > 0 && changedPosts.All(item => item.Post != post))
+                changedPosts.Add((post, ToRevision(post, 0, post.AuthorId, post.UpdatedAt)));
             post.AuthorId = row.AuthorId;
             if (categorySlug.Length > 0)
             {
@@ -635,7 +875,7 @@ public class PostService(
             if (!string.IsNullOrWhiteSpace(row.ContentType))
                 post.ContentType = row.ContentType.Trim();
             if (status == "published" && post.PublishedAt == null)
-                post.PublishedAt = now;
+                post.PublishedAt = post.NotifiedAt = now;
             else if (status == "draft")
                 post.PublishedAt = null;
             post.Status = status;
@@ -650,6 +890,8 @@ public class PostService(
 
         if (newPosts.Count > 0)
             await uow.Posts.AddRangeAsync(newPosts, cancellationToken);
+        await AddRevisionsAsync(
+            changedPosts, request.Context.RequestedBy > 0 ? request.Context.RequestedBy : null, cancellationToken);
     }
 
     private static void AddRelations<TEntity>(
@@ -838,7 +1080,9 @@ public class PostService(
             IsFeatured = post.IsFeatured,
             PublishedAt = post.PublishedAt?.ToString("O") ?? string.Empty,
             CreatedAt = post.CreatedAt.ToString("O"),
-            UpdatedAt = post.UpdatedAt.ToString("O")
+            UpdatedAt = post.UpdatedAt.ToString("O"),
+            SeoTitle = post.SeoTitle ?? string.Empty,
+            SeoDescription = post.SeoDescription ?? string.Empty
         };
 
         if (post.Category != null)

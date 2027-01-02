@@ -5,6 +5,7 @@ const sections = [
   { key: "users", vi: "Người dùng", en: "Users" },
   { key: "roles", vi: "Vai trò", en: "Roles" },
   { key: "permissions", vi: "Phân quyền", en: "Permissions" },
+  { key: "audit-logs", vi: "Nhật ký thao tác", en: "Audit log" },
 ] as const;
 
 export type SecuritySection = (typeof sections)[number]["key"];

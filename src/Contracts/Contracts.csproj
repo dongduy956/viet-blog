@@ -31,4 +31,7 @@
       <GrpcServices>Both</GrpcServices>
     </Protobuf>
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Tests" />
+  </ItemGroup>
 </Project>

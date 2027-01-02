@@ -16,6 +16,7 @@ import {
 import { AdminStatusBadge } from "@/components/admin/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { PostDto } from "@/libs/api";
+import { postState } from "@/services/postFormHelpers";
 import styles from "./posts.module.css";
 
 export function NewPostLink() {
@@ -97,15 +98,23 @@ export function Classification({ post }: { post: PostDto }) {
 
 export function PostStatus({ post }: { post: PostDto }) {
   const { dict, locale } = useLanguage();
-  const published = post.status?.toLowerCase() === "published";
+  const vi = locale === "vi";
+  const state = postState(post);
+  const badge = {
+    published: { tone: "success", label: vi ? "Đã xuất bản" : dict.admin.published },
+    scheduled: { tone: "info", label: vi ? "Đã lên lịch" : "Scheduled" },
+    archived: { tone: "neutral", label: vi ? "Đã lưu trữ" : "Archived" },
+    draft: { tone: "warning", label: dict.admin.draft },
+  } as const;
   const created = post.createdAt && new Date(post.createdAt);
   return (
     <div className={styles.status}>
-      <AdminStatusBadge
-        tone={published ? "success" : "warning"}
-        label={published ? (locale === "vi" ? "Đã xuất bản" : dict.admin.published) : dict.admin.draft}
-      />
-      {created && Number.isFinite(created.getTime()) && (
+      <AdminStatusBadge {...badge[state]} />
+      {state === "scheduled" && post.publishedAt ? (
+        <time dateTime={post.publishedAt}>
+          {vi ? "Đăng lúc " : "Appears "}{new Date(post.publishedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}
+        </time>
+      ) : created && Number.isFinite(created.getTime()) && (
         <time dateTime={post.createdAt} title={dict.adminPosts.colCreatedAt}>
           <span className="sr-only">{dict.adminPosts.colCreatedAt} </span>
           {created.toLocaleDateString(locale, { year: "numeric", month: "2-digit", day: "2-digit" })}
@@ -136,7 +145,7 @@ export function PostActions({
   onDelete: (id: number) => Promise<void>;
 }) {
   const { dict, locale } = useLanguage();
-  const isPublic = post.status?.toLowerCase() === "published" && post.slug;
+  const isPublic = postState(post) === "published" && post.slug;
   const view = isPublic ? dict.adminPosts.viewPublic : locale === "vi" ? "Xem chi tiết" : "View details";
   const path = `/admin/posts/${post.id}`;
   return (

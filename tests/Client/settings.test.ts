@@ -18,6 +18,18 @@ const setting = (key: string, value: string): SettingItem => ({
 });
 
 describe("public site settings", () => {
+    test("uses the moderation setting from the general settings page alongside Google sign-in", () => {
+        const settings = resolveSiteSettings([
+            setting("content.comments_require_approval", "true"),
+            setting("content.comments_enabled", "false"),
+            setting("auth.google_client_id", "example-client"),
+        ]);
+        expect(settings.commentApprovalRequired).toBe(true);
+        expect(settings.commentsEnabled).toBe(false);
+        expect(settings.googleClientId).toBe("example-client");
+        expect(DEFAULT_SITE_SETTINGS.commentApprovalRequired).toBe(false);
+    });
+
     test("uses public values returned by the API", () => {
         const resolved = resolveSiteSettings([
             setting("site.name", "Knowledge Hub"),

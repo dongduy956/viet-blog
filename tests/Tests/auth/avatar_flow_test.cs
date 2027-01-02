@@ -64,14 +64,7 @@ public class avatar_flow_test(host_auth host)
     }
 
     private static AuthService CreateAuthService(IServiceScope scope, IMediaGrpcClientService media)
-        => new(
-            scope.ServiceProvider.GetRequiredService<IAuthUnitOfWork>(),
-            scope.ServiceProvider.GetRequiredService<IJwtService>(),
-            scope.ServiceProvider.GetRequiredService<IMailEventPublisher>(),
-            scope.ServiceProvider.GetRequiredService<IPasswordResetStore>(),
-            scope.ServiceProvider.GetRequiredService<ILoginOtpStore>(),
-            scope.ServiceProvider.GetRequiredService<IConfiguration>(),
-            media);
+        => ActivatorUtilities.CreateInstance<AuthService>(scope.ServiceProvider, media);
 
     [Fact]
     public async Task update_avatar_persists_media_id_and_returns_media_url()
@@ -166,10 +159,7 @@ public class avatar_flow_test(host_auth host)
     }
 
     private static UserService CreateService(IServiceScope scope, FakeMediaClient media)
-        => new(
-            scope.ServiceProvider.GetRequiredService<IAuthUnitOfWork>(),
-            media,
-            scope.ServiceProvider.GetRequiredService<IUserSearchService>());
+        => ActivatorUtilities.CreateInstance<UserService>(scope.ServiceProvider, media);
 
     private static async Task<CreatedUser> CreateUserAsync(UserService service)
     {

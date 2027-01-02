@@ -33,7 +33,7 @@ GitHub: **Settings > Secrets and variables > Actions**, at repository level. Use
 1. Install Docker Engine and the Docker Compose plugin.
 2. Give `PROD_VPS_USER` permission to run `docker` without an interactive password.
 3. Create `PROD_DEPLOY_PATH` and place a production `.env` file there using `.env.example` as the baseline. The pipeline never uploads `.env`.
-   Set `IMPORT_ALLOWED_ORIGIN` to the public website origin.
+   Set `IMPORT_ALLOWED_ORIGIN` to the public website origin. Links in e-mails, the sitemap, the RSS feed and the addresses that search engines see use `SITE_URL`, which defaults to the same value.
    Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. The deployment stops if one is missing. See [Images and files](#images-and-files).
 4. Configure a reverse proxy to forward the public site to `127.0.0.1:3000`. Forward the realtime hostname to `127.0.0.1:5006` with WebSocket support.
 5. On GitLab, use a privileged runner for the Docker-in-Docker image build jobs. The shared runners of gitlab.com are privileged.
@@ -100,6 +100,25 @@ Exported files contain complete addresses based on `SHORT_LINK_PUBLIC_URL`, whic
 
 After deploying, create a link in `/admin/short-links`, open it in a private window and check that `/admin/short-links/{id}` counts the open. Each open is stored as a daily count per source and device. No IP address is stored.
 
+## Google sign-in
+
+The Google button appears on the sign-in pages only when `GOOGLE_CLIENT_ID` is set.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth client ID of type **Web application**. Add the website origin, such as `https://example.com`, under **Authorized JavaScript origins**. The client secret is not needed.
+2. Put the client ID in `GOOGLE_CLIENT_ID` in the VPS `.env` and deploy.
+
+The browser loads the button from `accounts.google.com`. Mention this in your privacy policy if your rules require it.
+
+## Two-step sign-in support
+
+Somebody who lost both the phone and the recovery codes cannot sign in. Check who is asking first, then switch two-step sign-in off for that account:
+
+```sh
+docker compose exec -T postgres psql -U postgres -d auth -c "DELETE FROM user_two_factor WHERE user_id = <user ID>"
+```
+
+The password is still needed afterwards.
+
 ## AI assistant
 
 The chat is off in production until you enable it. While it is off or has no key, `GET /api/assistant/status` reports `available: false` and the site shows no chat button.
@@ -154,6 +173,82 @@ After the deployment, put them into the volume:
 
 ```sh
 docker cp ./uploads-backup/. app-media-service-1:/app/uploads
+```
+
+## Backup and restore
+
+Run both scripts in the deployment directory. They use `docker compose`, so the `.env` file of the site must be there.
+
+```sh
+sh scripts/backup-postgres.sh /var/backups/vietblog
+```
+
+This writes one folder per run with a dump of the Auth, Post, Media, Notification and Jobs databases, and reads every dump back to check it. Folders older than 14 days are removed after a successful backup; change this with `BACKUP_KEEP_DAYS`. The site stays online. The databases are dumped one after another, so changes made during those seconds can be in one dump and not in another.
+
+Run it every night with cron, for example `crontab -e` of the deployment user:
+
+```cron
+30 2 * * * cd /opt/blogs && sh scripts/backup-postgres.sh /var/backups/vietblog >> /var/log/vietblog-backup.log 2>&1
+```
+
+- **Copy the folders to another machine.** A backup on the same disk does not survive the loss of the server.
+- The dumps contain e-mail addresses, password hashes and two-step sign-in keys. Keep them as private as the server.
+- Images are not in the databases. Copy them with `docker compose cp media-service:/app/uploads ./uploads-backup`.
+- Keep a copy of `.env` in a safe place. Changing the JWT keys signs everybody out, and the other keys are needed for links that were already sent.
+
+To restore:
+
+```sh
+sh scripts/restore-postgres.sh /var/backups/vietblog/20270102T023000Z --yes
+```
+
+The script loads the whole backup next to the current databases first. If that works, it stops the site and replaces them. Everything written since the backup is lost, including newly created accounts, and accounts deleted since then come back: delete them again. E-mails and Telegram messages still waiting to be sent are lost too.
+
+Search and reports are copies of these databases, so the script empties Kafka, Elasticsearch and the Reporting database. Start the release again to fill them:
+
+```sh
+APP_IMAGE_PREFIX=<registry image prefix> APP_VERSION=<deployed tag> sh scripts/deploy-production.sh
+```
+
+Then put the images back if needed: `docker compose cp ./uploads-backup/. media-service:/app/uploads`. Try a restore on another machine now and then. That is the only proof that the backups work.
+
+## Database upgrades
+
+A deployment does not change the databases of a running site, and the services do not run Auth, Post or Notification migrations. New databases get everything from `_init_db.sh`.
+
+The release that adds reader notifications, two-step sign-in and the audit log needs new tables and columns, and its services do not work without them. Upgrade an existing site **before** deploying. The previous release keeps working on the upgraded databases.
+
+Copy the new `_init_db.sh` and `scripts/backup-postgres.sh` to the server first. Run these commands from the project root before starting the new services. The temporary defaults mark existing content as already announced. New posts and comments still start with an empty notification timestamp.
+
+```sh
+sh scripts/backup-postgres.sh
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --single-transaction -U postgres -d post -f - <<'SQL'
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ DEFAULT now();
+ALTER TABLE posts ALTER COLUMN notified_at DROP DEFAULT;
+UPDATE posts SET notified_at = NULL WHERE status <> 'published' AND notified_at = now();
+ALTER TABLE comments ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ DEFAULT now();
+ALTER TABLE comments ALTER COLUMN notified_at DROP DEFAULT;
+ALTER TABLE comments ADD COLUMN IF NOT EXISTS edited_at TIMESTAMPTZ;
+SQL
+
+for database in auth post notification; do
+    sed -n "/^-- Reader features ($database): start/,/^-- Reader features ($database): end/p" _init_db.sh |
+        docker compose exec -T postgres psql -v ON_ERROR_STOP=1 --single-transaction -U postgres -d "$database" -f -
+done
+```
+
+Only sites with replies nested more than one level deep need this additional step. Attach those replies to the first comment of each thread so readers can still see them.
+
+```sh
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U postgres -d post <<'SQL'
+WITH RECURSIVE threads AS (
+    SELECT id, id AS root_id FROM comments WHERE parent_id IS NULL
+    UNION ALL
+    SELECT c.id, t.root_id FROM comments c JOIN threads t ON c.parent_id = t.id
+)
+UPDATE comments c SET parent_id = t.root_id FROM threads t
+WHERE c.id = t.id AND c.parent_id <> t.root_id;
+SQL
 ```
 
 ## Release

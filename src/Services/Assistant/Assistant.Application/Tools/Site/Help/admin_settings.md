@@ -22,12 +22,12 @@ Social networks
 Members and comments
 - "Cho phép đăng ký" (Allow registration), `content.registration_enabled`: when off, the sign-up buttons are hidden and new sign-ups are refused. Existing users can sign in, and staff can still create users in `/admin/users`.
 - "Cho phép bình luận" (Allow comments), `content.comments_enabled`: when off, nobody can add a comment. Existing comments stay visible.
-- "Duyệt bình luận trước khi hiện" (Approve comments first), `content.comments_require_approval`: new comments wait as pending in `/admin/comments`. Comments by people with comments update appear at once.
+- "Duyệt bình luận trước khi hiện" (Approve comments first), `content.comments_require_approval`: new and edited comments wait as pending in `/admin/comments`. Comments by people with comments update appear at once.
 - "Mục tiêu đọc mỗi tháng" (Monthly reading goal), `reader.monthly_goal`, 1 to 1,000: the progress ring at `/bai-viet-cua-toi`.
 
 Search and sharing
 - "Tiêu đề mặc định" (Default title), `seo.default_title`, up to 200: browser title of the home page. Empty means the site name.
-- "Mô tả mặc định" (Default description), `seo.default_description`, up to 500: description for search engines. Empty means the website description.
+- "Mô tả mặc định" (Default description), `seo.default_description`, up to 500: description for search engines. Empty means the website description. Posts, categories, authors and series have their own titles and descriptions.
 - "Ảnh khi chia sẻ" (Sharing image), `seo.share_image_url`: picture shown when a link to the site is shared.
 - "Cho công cụ tìm kiếm lập chỉ mục" (Let search engines index the site), `seo.indexing_enabled`: when off, pages ask search engines not to list them. Pages already listed can take days or weeks to disappear.
 
@@ -37,7 +37,7 @@ When changes appear
 The bottom of the page shows when the settings were last changed and by whom. There is no history of older values.
 
 Not managed here
-- E-mail server, Telegram bot, AI assistant limits, storage and upload limits: these belong to the server configuration.
+- E-mail server, Telegram bot, Google sign-in, the public site address, AI assistant limits, storage and upload limits: these belong to the server configuration.
 - Colours, menus, and the texts of the terms or privacy pages: these are part of the application.
 
 Your own name, avatar and bio are at `/admin/settings/profile`.

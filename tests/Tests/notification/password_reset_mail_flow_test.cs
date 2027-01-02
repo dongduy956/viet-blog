@@ -186,7 +186,9 @@ public class password_reset_mail_flow_test(host_notification host)
         Assert.Contains("{{ content_is_already_rendered }}", message.HtmlBody);
         Assert.Contains("/open.gif", message.HtmlBody);
         Assert.NotNull(message.TextBody);
-        Assert.Equal("Xin chào Subscriber", message.TextBody.Trim());
+        Assert.StartsWith("Xin chào Subscriber", message.TextBody);
+        Assert.Contains("/newsletter/unsubscribe?token=", message.TextBody);
+        Assert.Contains("/newsletter/unsubscribe?token=", message.Headers["List-Unsubscribe"]);
     }
 
     [Fact]

@@ -10,8 +10,10 @@ import {
 import { App } from "antd";
 import { PublicHeader } from "@/components/public/PublicHeader";
 import { PublicFooter } from "@/components/public/PublicFooter";
-import { getLocalReturnUrl, useLogin, useRegister } from "@/services/authService";
-import { getApiErrorMessage } from "@/libs/api";
+import { GoogleSignIn } from "@/components/auth/GoogleSignIn";
+import { TwoFactorForm } from "@/components/auth/TwoFactorForm";
+import { getLocalReturnUrl, useLogin, useRegister, type LoginResult } from "@/services/authService";
+import { accountErrorText } from "@/libs/accountMessages";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useSiteSettings } from "@/services/settingsService";
 
@@ -41,6 +43,7 @@ function AccountForm() {
   const [error, setError] = useState("");
   const [registered, setRegistered] = useState(false);
   const [invalid, setInvalid] = useState("");
+  const [ticket, setTicket] = useState("");
 
   function switchMode(next: boolean, success = false) {
     const url = new URL(window.location.href);
@@ -52,6 +55,16 @@ function AccountForm() {
     setInvalid("");
     setError("");
     setRegistered(success);
+  }
+
+  function signedIn() {
+    message.success(a.loginSuccess);
+    router.push(returnUrl);
+  }
+
+  function continueLogin(result: LoginResult) {
+    if (result.twoFactorTicket) setTicket(result.twoFactorTicket);
+    else signedIn();
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -78,14 +91,19 @@ function AccountForm() {
         await register.register({ username: name.trim(), displayName: name.trim(), email: email.trim(), password });
         switchMode(false, true);
       } else {
-        await login.login({ username: email.trim(), password }, remember);
-        message.success(a.loginSuccess);
-        router.push(returnUrl);
+        continueLogin(await login.login({ username: email.trim(), password }, remember));
       }
     } catch (failure) {
-      setError(getApiErrorMessage(failure, registering ? t("Không thể tạo tài khoản. Vui lòng thử lại.", "Could not create account. Please try again.") : a.loginFailed));
+      setError(accountErrorText(failure, locale, registering ? t("Không thể tạo tài khoản. Vui lòng thử lại.", "Could not create account. Please try again.") : a.loginFailed));
     }
   }
+
+  if (ticket)
+    return (
+      <div className="min-w-0 self-center p-5 sm:p-9 lg:p-10 xl:px-12">
+        <TwoFactorForm ticket={ticket} remember={remember} onDone={signedIn} onBack={() => { setTicket(""); setPassword(""); }} />
+      </div>
+    );
 
   const passwordAction = visible ? t("Ẩn mật khẩu", "Hide password") : t("Hiện mật khẩu", "Show password");
   return (
@@ -109,7 +127,7 @@ function AccountForm() {
         {registering ? t("Tạo thư viện riêng và theo dõi tác giả bạn yêu thích.", "Build your library and follow your favorite authors.") : t("Đăng nhập để đọc tiếp những bài bạn đã lưu.", "Sign in to pick up where you left off.")}
       </p>
       {registered && <div role="status" className="mt-4 flex items-center gap-2 rounded-xl bg-(--primary-light) p-3 text-sm text-primary-ink">
-        <CheckCircleOutlined aria-hidden />{a.registerSuccess}
+        <CheckCircleOutlined aria-hidden />{a.registerSuccess} {t("Hãy mở email chúng tôi vừa gửi để xác nhận địa chỉ của bạn.", "Open the e-mail we just sent to confirm your address.")}
       </div>}
       <form noValidate onSubmit={submit} className="mt-6 space-y-4" onInput={() => { setError(""); setInvalid(""); }}>
         {registering && (
@@ -160,6 +178,7 @@ function AccountForm() {
           {busy ? <><LoadingOutlined aria-hidden />{a.processing}</> : <>{registering ? a.createAccountBtn : a.loginBtn}<ArrowRightOutlined aria-hidden /></>}
         </button>
       </form>
+      <GoogleSignIn remember={remember} onResult={continueLogin} />
       <p className="mt-5 text-center text-[13px] leading-relaxed text-text-secondary">
         {a.termsAgreementPre} <Link href="/terms" className="font-medium text-primary-ink! underline-offset-2 hover:underline">{a.terms}</Link>{" "}
         {a.and} <Link href="/privacy" className="font-medium text-primary-ink! underline-offset-2 hover:underline">{a.privacy}</Link> {a.termsAgreementPost}

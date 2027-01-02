@@ -8,7 +8,7 @@ export function ReadingGuide({ headings }: { headings: ArticleHeading[] }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState("");
   const [progress, setProgress] = useState(0);
-  const firstLevel = Math.min(3, ...headings.map(heading => heading.level));
+  const firstLevel = Math.min(...headings.map(heading => heading.level));
 
   useEffect(() => {
     const body = document.getElementById("article-content");

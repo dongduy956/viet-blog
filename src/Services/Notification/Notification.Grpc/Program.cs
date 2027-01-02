@@ -19,7 +19,12 @@ var telegramPollingEnabled = builder.Configuration.GetValue(
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplicationServices();
-builder.Services.AddGrpc(options => options.Interceptors.Add<JwtValidationInterceptor>());
+builder.Services.AddGrpc(options =>
+{
+    options.Interceptors.Add<JwtValidationInterceptor>();
+    options.Interceptors.Add<AuditInterceptor>();
+});
+builder.Services.AddRemoteAuditTrail(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.Configure<GrpcOptions>(builder.Configuration.GetSection(GrpcOptions.SectionName));

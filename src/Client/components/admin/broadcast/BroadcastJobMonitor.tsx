@@ -68,6 +68,7 @@ export function BroadcastJobMonitor({
     Processing: { tone: "info", label: t.monitorStatusProcessing },
     Completed: { tone: "success", label: t.monitorStatusCompleted },
     Failed: { tone: "danger", label: t.monitorStatusFailed },
+    Cancelled: { tone: "neutral", label: t.monitorStatusCancelled },
   };
 
   const result = useMemo(

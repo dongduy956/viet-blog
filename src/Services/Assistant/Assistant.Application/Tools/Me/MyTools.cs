@@ -35,6 +35,7 @@ public sealed class MyTools(
     UserGrpcService.UserGrpcServiceClient users,
     PostGrpcService.PostGrpcServiceClient posts,
     NotificationGrpcService.NotificationGrpcServiceClient notifications,
+    TimeProvider time,
     ToolContext context)
 {
     private static readonly (long Bit, string Name)[] Actions =
@@ -202,7 +203,7 @@ public sealed class MyTools(
         var overview = await ToolCall.RunAsync(posts.GetContentOverviewAsync(
             new ContentOverviewQuery { AuthorId = context.User.UserId }, cancellationToken: cancellationToken));
         var items = catalog.Posts.Select(post => new MyPost(
-            post.Title, post.Status == "published" ? SiteLookup.PostUrl(post.Slug) : $"/admin/posts/{post.Id}", post.Status,
+            post.Title, PostState.Of(post, time) == "published" ? SiteLookup.PostUrl(post.Slug) : $"/admin/posts/{post.Id}", PostState.Of(post, time),
             post.Category?.Name ?? string.Empty, VietnamTime.Text(post.PublishedAt), VietnamTime.Text(post.UpdatedAt),
             post.ViewCount, post.SaveCount)).ToList();
         return new(items, items.Select(item => new ToolReference(item.Title, item.Url, ToolText.Views(item.Views, "all", context.Culture))).ToList())

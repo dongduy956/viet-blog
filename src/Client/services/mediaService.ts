@@ -51,6 +51,8 @@ export interface UploadMediaResponse {
     fileSize: number;
 }
 
+export { IMAGE_TYPES, isUploadableImage } from "@/libs/imageUpload";
+
 export const getMediaUrls = createPublicBatch<string>(async ids => {
     const query = new URLSearchParams({ ids: ids.join(",") });
     const response = await publicApi.get<{ urls?: Record<number, string> }>(`/api/media/urls?${query}`);

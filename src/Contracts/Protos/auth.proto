@@ -19,7 +19,98 @@ service AuthGrpcService {
     rpc ListPublicSettings (SettingParams) returns (SettingCatalog);
     rpc GetSettings (SettingParams) returns (SettingCatalog);
     rpc UpdateSettings (SettingUpdate) returns (UpdateSettingResult);
+    rpc LoginWithGoogle (GoogleCredential) returns (AuthToken);
+    rpc ConfirmEmail (EmailConfirmation) returns (AccountActionResult);
+    rpc ResendEmailConfirmation (AccountActionRequest) returns (AccountActionResult);
+    rpc ChangePassword (PasswordChange) returns (AuthToken);
+    rpc DeleteAccount (PasswordProof) returns (AccountActionResult);
+    rpc GetTwoFactor (AccountActionRequest) returns (TwoFactorStatus);
+    rpc BeginTwoFactor (PasswordProof) returns (TwoFactorSetup);
+    rpc EnableTwoFactor (TwoFactorCode) returns (TwoFactorRecoveryCodes);
+    rpc DisableTwoFactor (PasswordProof) returns (AccountActionResult);
+    rpc ListAuditLogs (AuditLogQuery) returns (AuditLogCatalog);
 }
+
+message AccountActionRequest {}
+message AccountActionResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+message GoogleCredential {
+    string id_token = 1;
+    string ip_address = 2;
+}
+message EmailConfirmation { string token = 1; }
+message PasswordChange {
+    string current_password = 1;
+    string new_password = 2;
+    string ip_address = 3;
+}
+message PasswordProof { string password = 1; }
+message TwoFactorStatus {
+    common.ResponseResult result = 2047;
+    bool enabled = 1;
+    int32 recovery_codes_left = 2;
+}
+message TwoFactorSetup {
+    common.ResponseResult result = 2047;
+    string secret = 1;
+    string uri = 2;
+}
+message TwoFactorCode { string code = 1; }
+message TwoFactorRecoveryCodes {
+    common.ResponseResult result = 2047;
+    repeated string codes = 1;
+}
+
+message AuditLogQuery {
+    int64 actor_id = 1;
+    string module = 2;
+    string action = 3;
+    string from = 4;
+    string to = 5;
+    // Only entries older than this one.
+    int64 before_id = 6;
+    int32 limit = 7;
+    int64 entity_id = 8;
+}
+message AuditLogMessage {
+    int64 id = 1;
+    int64 actor_id = 2;
+    string actor_name = 3;
+    string actor_username = 4;
+    string action = 5;
+    string module = 6;
+    int64 entity_id = 7;
+    // The request as JSON, without passwords and files.
+    string details = 8;
+    string ip_address = 9;
+    string user_agent = 10;
+    string created_at = 11;
+}
+message AuditLogCatalog {
+    common.ResponseResult result = 2047;
+    repeated AuditLogMessage logs = 1;
+    bool has_more = 2;
+}
+
+// For other services, with the service key.
+service AuditGrpcService {
+    rpc RecordAuditEntries (AuditEntryBatch) returns (AuditReceipt);
+}
+message AuditEntry {
+    string event_id = 1;
+    int64 actor_id = 2;
+    string action = 3;
+    string module = 4;
+    int64 entity_id = 5;
+    string details = 6;
+    string ip_address = 7;
+    string user_agent = 8;
+    google.protobuf.Timestamp created_at = 9;
+}
+message AuditEntryBatch { repeated AuditEntry entries = 1; }
+message AuditReceipt { int32 recorded = 1; }
 
 message AccountIdentity { string email = 1; }
 message LoginOtpTarget { string email = 1; }
@@ -46,8 +137,10 @@ message LoginCredential {
     string username = 1;
     string password = 2;
     string ip_address = 3;
+    // password (default), otp or two_factor
     string mode = 4;
     string code = 5;
+    string two_factor_ticket = 6;
 }
 
 message AuthToken {
@@ -55,6 +148,8 @@ message AuthToken {
     string access_token = 1;
     string refresh_token = 2;
     int64 expires_in = 3;
+    // Set instead of the tokens when the account also needs a code from the authenticator app.
+    string two_factor_ticket = 4;
 }
 
 message Registration {
@@ -254,6 +349,19 @@ message AdminIdentityDashboard {
 
 service UserExportGrpcService {
     rpc StreamUsers (UserParams) returns (stream UserProfileMessage);
+}
+
+// For other services, with the service key.
+service FollowerExportGrpcService {
+    rpc StreamFollowerIds (FollowerExportQuery) returns (stream FollowerIdBatch);
+}
+
+message FollowerExportQuery {
+    int64 user_id = 1;
+}
+
+message FollowerIdBatch {
+    repeated int64 user_ids = 1;
 }
 
 message UserLookup {

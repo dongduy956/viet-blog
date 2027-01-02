@@ -129,6 +129,6 @@ public sealed class ExportJobRepository(JobsDbContext db) : Repository<JobEntity
     }
 
     private IQueryable<JobEntity> Expired(DateTime completedBefore) => db.Jobs.Where(job =>
-        (job.Status == JobStatus.Completed || job.Status == JobStatus.Failed) &&
+        (job.Status == JobStatus.Completed || job.Status == JobStatus.Failed || job.Status == JobStatus.Cancelled) &&
         job.CompletedAt != null && job.CompletedAt <= completedBefore);
 }

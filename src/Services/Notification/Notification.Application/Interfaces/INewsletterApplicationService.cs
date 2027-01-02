@@ -28,5 +28,8 @@ public interface INewsletterApplicationService
     Task<ServiceResult<SubscriptionBatchDeletionResult>> DeleteManyAsync(
         SubscriptionBatchDeletion request,
         CancellationToken cancellationToken = default);
+    Task<ServiceResult<NewsletterLinkResult>> ConfirmAsync(NewsletterLink request, CancellationToken ct = default);
+    Task<ServiceResult<NewsletterLinkResult>> UnsubscribeAsync(NewsletterLink request, CancellationToken ct = default);
+    Task<ServiceResult<NewsletterActionResult>> UnsubscribeOwnAsync(
+        string? confirmedEmail, CancellationToken ct = default);
 }
-

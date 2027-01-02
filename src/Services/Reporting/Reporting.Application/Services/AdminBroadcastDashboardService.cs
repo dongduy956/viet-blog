@@ -130,6 +130,7 @@ public sealed class AdminBroadcastDashboardService(
         "processing" => "Processing",
         "completed" => "Completed",
         "failed" => "Failed",
+        "cancelled" => "Cancelled",
         _ => status
     };
 }

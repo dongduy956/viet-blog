@@ -19,6 +19,10 @@ public class PostDbContext : DbContext
     public DbSet<PostViewEntity> PostViews => Set<PostViewEntity>();
     public DbSet<ShortLinkEntity> ShortLinks => Set<ShortLinkEntity>();
     public DbSet<ShortLinkClickEntity> ShortLinkClicks => Set<ShortLinkClickEntity>();
+    public DbSet<PostRevisionEntity> PostRevisions => Set<PostRevisionEntity>();
+    public DbSet<PostSlugRedirectEntity> PostSlugRedirects => Set<PostSlugRedirectEntity>();
+    public DbSet<CommentLikeEntity> CommentLikes => Set<CommentLikeEntity>();
+    public DbSet<CommentReportEntity> CommentReports => Set<CommentReportEntity>();
     public DbSet<ImportBatchReceiptEntity> ImportBatchReceipts => Set<ImportBatchReceiptEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -47,6 +51,12 @@ public class PostDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
             entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+            entity.Property(e => e.NotifiedAt).HasColumnName("notified_at");
+            entity.HasIndex(e => e.PublishedAt)
+                .HasFilter("status = 'published' AND notified_at IS NULL AND deleted_at IS NULL")
+                .HasDatabaseName("idx_posts_to_notify");
+            entity.HasIndex(e => e.DeletedAt).IsDescending()
+                .HasFilter("deleted_at IS NOT NULL").HasDatabaseName("idx_posts_deleted");
             entity.HasQueryFilter(e => e.DeletedAt == null);
             entity.HasIndex(e => e.Slug).IsUnique();
             entity.HasIndex(e => new { e.PublishedAt, e.Id }).IsDescending()
@@ -130,6 +140,11 @@ public class PostDbContext : DbContext
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
             entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+            entity.Property(e => e.EditedAt).HasColumnName("edited_at");
+            entity.Property(e => e.NotifiedAt).HasColumnName("notified_at");
+            entity.HasIndex(e => e.CreatedAt)
+                .HasFilter("status = 'approved' AND notified_at IS NULL AND deleted_at IS NULL")
+                .HasDatabaseName("idx_comments_to_notify");
             entity.HasQueryFilter(e => e.DeletedAt == null);
             entity.HasIndex(e => new { e.PostId, e.CreatedAt, e.Id })
                 .HasFilter("status = 'approved' AND deleted_at IS NULL")
@@ -266,6 +281,64 @@ public class PostDbContext : DbContext
             entity.Property(e => e.Device).HasColumnName("device").HasMaxLength(10);
             entity.Property(e => e.Clicks).HasColumnName("clicks");
             entity.HasOne<ShortLinkEntity>().WithMany().HasForeignKey(e => e.LinkId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PostRevisionEntity>(entity =>
+        {
+            entity.ToTable("post_revisions");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.PostId).HasColumnName("post_id");
+            entity.Property(e => e.EditorId).HasColumnName("editor_id");
+            entity.Property(e => e.RevisionNumber).HasColumnName("revision_number");
+            entity.Property(e => e.Title).HasColumnName("title").HasMaxLength(255);
+            entity.Property(e => e.Slug).HasColumnName("slug").HasMaxLength(280);
+            entity.Property(e => e.Summary).HasColumnName("summary");
+            entity.Property(e => e.Content).HasColumnName("content");
+            entity.Property(e => e.ContentType).HasColumnName("content_type").HasMaxLength(50);
+            entity.Property(e => e.Status).HasColumnName("status").HasMaxLength(50);
+            entity.Property(e => e.SeoTitle).HasColumnName("seo_title").HasMaxLength(255);
+            entity.Property(e => e.SeoDescription).HasColumnName("seo_description");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasOne(e => e.Post).WithMany(e => e.Revisions).HasForeignKey(e => e.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => new { e.PostId, e.RevisionNumber }).IsUnique()
+                .HasDatabaseName("ux_post_revisions_post_number");
+        });
+
+        modelBuilder.Entity<PostSlugRedirectEntity>(entity =>
+        {
+            entity.ToTable("post_slug_redirects");
+            entity.HasKey(e => e.Slug);
+            entity.Property(e => e.Slug).HasColumnName("slug").HasMaxLength(280);
+            entity.Property(e => e.PostId).HasColumnName("post_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasOne(e => e.Post).WithMany().HasForeignKey(e => e.PostId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CommentLikeEntity>(entity =>
+        {
+            entity.ToTable("comment_likes");
+            entity.HasKey(e => new { e.CommentId, e.UserId });
+            entity.Property(e => e.CommentId).HasColumnName("comment_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasOne(e => e.Comment).WithMany(e => e.Likes).HasForeignKey(e => e.CommentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.UserId).HasDatabaseName("idx_comment_likes_user");
+        });
+
+        modelBuilder.Entity<CommentReportEntity>(entity =>
+        {
+            entity.ToTable("comment_reports");
+            entity.HasKey(e => new { e.CommentId, e.UserId });
+            entity.Property(e => e.CommentId).HasColumnName("comment_id");
+            entity.Property(e => e.UserId).HasColumnName("user_id");
+            entity.Property(e => e.Reason).HasColumnName("reason").HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasOne(e => e.Comment).WithMany(e => e.Reports).HasForeignKey(e => e.CommentId)
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(e => e.UserId).HasDatabaseName("idx_comment_reports_user");
         });
 
         modelBuilder.Entity<ImportBatchReceiptEntity>(entity =>

@@ -34,6 +34,8 @@ export interface SiteSettings {
     monthlyReadingGoal: number;
     defaultTitle: string;
     defaultDescription: string;
+    googleClientId: string;
+    commentApprovalRequired: boolean;
     shareImageUrl: string;
     indexingEnabled: boolean;
 }
@@ -72,6 +74,8 @@ export function resolveSiteSettings(
         defaultDescription: text("seo.default_description") || description,
         shareImageUrl: text("seo.share_image_url"),
         indexingEnabled: enabled("seo.indexing_enabled"),
+        googleClientId: text("auth.google_client_id"),
+        commentApprovalRequired: text("content.comments_require_approval").toLowerCase() === "true",
     };
 }
 

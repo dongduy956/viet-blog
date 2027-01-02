@@ -13,18 +13,62 @@ public class AuthGrpcServiceImpl : AuthGrpcService.AuthGrpcServiceBase
     private readonly ISettingService _settingService;
     private readonly IJwtService _jwtService;
     private readonly ICurrentUser _currentUser;
+    private readonly IAccountSecurityService _accountService;
+    private readonly IAuditLogService _auditLogService;
 
     public AuthGrpcServiceImpl(
         IAuthService authService,
         ISettingService settingService,
         IJwtService jwtService,
-        ICurrentUser currentUser)
+        ICurrentUser currentUser,
+        IAccountSecurityService accountService,
+        IAuditLogService auditLogService)
     {
         _authService = authService;
         _settingService = settingService;
         _jwtService = jwtService;
         _currentUser = currentUser;
+        _accountService = accountService;
+        _auditLogService = auditLogService;
     }
+
+    public override async Task<AuthToken> LoginWithGoogle(GoogleCredential request, ServerCallContext context) =>
+        (await _authService.LoginWithGoogleAsync(request, context.CancellationToken)).ToGrpcResponse(response => response);
+
+    public override async Task<AccountActionResult> ConfirmEmail(EmailConfirmation request, ServerCallContext context) =>
+        (await _accountService.ConfirmEmailAsync(request, context.CancellationToken)).ToGrpcResponse(response => response);
+
+    public override async Task<AccountActionResult> ResendEmailConfirmation(
+        AccountActionRequest request, ServerCallContext context) =>
+        (await _accountService.ResendEmailConfirmationAsync(_currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AuthToken> ChangePassword(PasswordChange request, ServerCallContext context) =>
+        (await _accountService.ChangePasswordAsync(request, _currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AccountActionResult> DeleteAccount(PasswordProof request, ServerCallContext context) =>
+        (await _accountService.DeleteAccountAsync(request, _currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<TwoFactorStatus> GetTwoFactor(AccountActionRequest request, ServerCallContext context) =>
+        (await _accountService.GetTwoFactorAsync(_currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<TwoFactorSetup> BeginTwoFactor(PasswordProof request, ServerCallContext context) =>
+        (await _accountService.BeginTwoFactorAsync(request, _currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<TwoFactorRecoveryCodes> EnableTwoFactor(TwoFactorCode request, ServerCallContext context) =>
+        (await _accountService.EnableTwoFactorAsync(request, _currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AccountActionResult> DisableTwoFactor(PasswordProof request, ServerCallContext context) =>
+        (await _accountService.DisableTwoFactorAsync(request, _currentUser.UserId, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AuditLogCatalog> ListAuditLogs(AuditLogQuery request, ServerCallContext context) =>
+        (await _auditLogService.ListAsync(request, context.CancellationToken)).ToGrpcResponse(response => response);
 
     public override async Task<AuthToken> Login(LoginCredential request, ServerCallContext context)
     {

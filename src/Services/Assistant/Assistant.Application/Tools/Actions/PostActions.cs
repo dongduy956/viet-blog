@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using Assistant.Application.Tools.Admin;
 using Contracts.Protos.Post;
+using Google.Protobuf.WellKnownTypes;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
 
@@ -85,13 +86,13 @@ public sealed partial class PostActions(
         string status = "keep",
         [Description("true to feature, false to stop featuring")] bool? featured = null,
         [Description("New title, for one post only")] string? title = null,
-        [Description("New slug, for one post only. Old links stop working.")] string? slug = null,
+        [Description("New slug, for one post only. Old links lead to the new address.")] string? slug = null,
         [Description("New summary, for one post only")] string? summary = null,
         [Description("To correct the text of one post: the exact words that are in it now, as short as possible")] string? findText = null,
         [Description("What to write instead of findText. Empty to only remove it.")] string? replaceWith = null,
         [Description("Markdown to add below the text of one post")] string? appendText = null,
         [Description("Only when the person asks to rewrite the whole post or gives the complete new text: the new text in Markdown. All of the " +
-            "old text, images and links are lost. Use findText or appendText for everything smaller.")] string? content = null,
+            "old text, images and links are replaced. Use findText or appendText for everything smaller.")] string? content = null,
         [Description("Name of the new category")] string? category = null,
         [Description("Names of tags to add")] string[]? addTags = null,
         [Description("Names of tags to take off")] string[]? removeTags = null,
@@ -101,7 +102,7 @@ public sealed partial class PostActions(
     {
         var newStatus = ToolInput.OneOf(status, "status", "keep", "published", "draft", "archived") == "keep" ? null : status;
         var found = await FindAsync(posts, cancellationToken);
-        if (newStatus != null && found.Any(post => post.Status != newStatus)) context.Require("posts", 16);
+        if (newStatus != null && found.Any(post => PostState.Of(post, time) != newStatus)) context.Require("posts", 16);
         var single = new[] { title, slug, summary, findText, appendText, content }.Any(value => !string.IsNullOrWhiteSpace(value));
         if (single && found.Count > 1) throw new McpException("title, slug, summary and text can only be changed for one post at a time.");
         var newTitle = ToolInput.Optional(title, "title", 255);
@@ -127,7 +128,7 @@ public sealed partial class PostActions(
         List<string?> changes =
         [
             newStatus == null ? null : Proposal.Change(
-                context.Pick("Trạng thái", "Status"), one == null ? null : StatusName(one.Status), StatusName(newStatus)),
+                context.Pick("Trạng thái", "Status"), one == null ? null : StatusName(PostState.Of(one, time)), StatusName(newStatus)),
             featured switch
             {
                 true => context.Pick("Đặt làm bài nổi bật", "Feature"),
@@ -169,8 +170,8 @@ public sealed partial class PostActions(
             found.Count == 1 ? context.Pick($"Xóa bài: {found[0].Title}", $"Delete post: {found[0].Title}")
                 : context.Pick($"Xóa {Count(found.Count)}", $"Delete {Count(found.Count)}"),
             [
-                .. found.Select(post => $"{post.Title} ({StatusName(post.Status)})"),
-                context.Pick("Không khôi phục được trong trang quản trị.", "This cannot be undone in the admin area.")
+                .. found.Select(post => $"{post.Title} ({StatusName(PostState.Of(post, time))})"),
+                context.Pick("Bài được chuyển vào Thùng rác và khôi phục được từ đó.", "Deleted posts go to the trash and can be restored from there.")
             ],
             new DeletePosts(found.Select(post => post.Id).ToArray()), dangerous: true);
     }
@@ -247,6 +248,8 @@ public sealed partial class PostActions(
             SeriesIds = { current.Series.Select(item => item.Id).Except(command.RemoveSeriesIds).Union(command.AddSeriesIds) }
         };
         if (command.Summary != null) request.Summary = command.Summary;
+        // Without a time a scheduled post would keep waiting.
+        if (command.Status == "published" && PostState.Of(current, time) == PostState.Scheduled) request.PublishAt = time.GetUtcNow().ToTimestamp();
         return (await ToolCall.RunAsync(posts.UpdatePostAsync(request, cancellationToken: cancellationToken))).Post;
     }
 
@@ -282,8 +285,8 @@ public sealed partial class PostActions(
             return
             [
                 context.Pick(
-                    $"Toàn bộ nội dung cũ sẽ mất, không khôi phục được: {current.Length} ký tự, {Images().Count(current)} ảnh, {Links().Count(current)} liên kết.",
-                    $"All of the old text is lost for good: {current.Length} characters, {Images().Count(current)} images, {Links().Count(current)} links."),
+                    $"Toàn bộ nội dung cũ được thay. Bản cũ còn trong Lịch sử phiên bản: {current.Length} ký tự, {Images().Count(current)} ảnh, {Links().Count(current)} liên kết.",
+                    $"All of the old text is replaced. It stays in the version history: {current.Length} characters, {Images().Count(current)} images, {Links().Count(current)} links."),
                 Proposal.Line(context.Pick($"Nội dung mới ({newText.Length} ký tự)", $"New text ({newText.Length} characters)"), Proposal.Cut(newText, 1500))
             ];
         var places = find == null ? 0 : Words(find).Count(current);
@@ -337,13 +340,7 @@ public sealed partial class PostActions(
 
     private string Count(long count) => ToolText.Count(count, "bài viết", count == 1 ? "post" : "posts", context.Culture);
 
-    private string StatusName(string status) => status switch
-    {
-        "draft" => context.Pick("Bản nháp", "Draft"),
-        "published" => context.Pick("Đã xuất bản", "Published"),
-        "archived" => context.Pick("Đã lưu trữ", "Archived"),
-        _ => status
-    };
+    private string StatusName(string status) => PostState.Name(status, context.Culture);
 
     private static ToolReference Link(PostDto post) => new(post.Title, $"/admin/posts/{post.Id}", string.Empty);
 

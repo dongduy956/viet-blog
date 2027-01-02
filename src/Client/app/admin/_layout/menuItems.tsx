@@ -338,6 +338,20 @@ export function getAdminCommandItems(
       keywords: "permissions phan quyen matrix rbac bao mat security",
     },
     {
+      key: "page-audit-logs",
+      label: isVi ? "Nhật ký thao tác" : "Audit log",
+      group: pagesGroup,
+      href: "/admin/audit-logs",
+      keywords: "audit log nhat ky thao tac lich su ai da sua history bao mat security",
+    },
+    {
+      key: "page-trash",
+      label: isVi ? "Thùng rác bài viết" : "Deleted posts",
+      group: pagesGroup,
+      href: "/admin/posts/trash",
+      keywords: "trash deleted posts thung rac bai viet da xoa khoi phuc restore",
+    },
+    {
       key: "page-settings-general",
       label: isVi ? "Cài đặt chung" : "General Settings",
       group: pagesGroup,

@@ -70,7 +70,7 @@ describe("admin menu permission filtering", () => {
     expect(keys).toContain("/admin/users");
     expect(keys).not.toContain("/admin/roles");
     expect(keys).not.toContain("/admin/permissions");
-    expect(securitySections(access, "vi").map(item => item.label)).toEqual(["Người dùng", "Vai trò", "Phân quyền"]);
+    expect(securitySections(access, "vi").map(item => item.label)).toEqual(["Người dùng", "Vai trò", "Phân quyền", "Nhật ký thao tác"]);
     expect(keys).toContain("/admin/newsletter-subscriptions");
     expect(keys).not.toContain("/admin/telegram-subscriptions");
     expect(keys).toContain("/admin/settings/general");

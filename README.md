@@ -12,9 +12,11 @@ VietBlog is a complete blog platform. Readers read and save articles, editors wr
 
 ### Readers
 
-- Browse articles by category, author or tag, and search with filters.
+- Browse articles by category, author, tag or series, and search with filters.
 - Save articles, see your reading history and continue where you stopped.
-- Comment, follow authors, and get the newsletter by email or Telegram.
+- Comment, reply, like and report comments. Follow authors, and see new articles and replies under the bell.
+- Get the newsletter by email or Telegram, and stop it at any time.
+- Sign in with a password or Google, turn on two-step sign-in, change your password and delete your account yourself.
 - Switch between Vietnamese and English, and between light and dark, at the top right.
 
 | Reading | Search |
@@ -24,11 +26,11 @@ VietBlog is a complete blog platform. Readers read and save articles, editors wr
 ### Editors and administrators
 
 - See what needs attention on the overview, then open a report on posts, comments, members, broadcasts, files or the system.
-- Write posts in Markdown, save drafts and publish.
-- Moderate comments and manage categories, tags, series and the media library.
+- Write posts in Markdown with a cover image and search engine details. Save drafts, publish, schedule, look at older versions and restore deleted posts.
+- Moderate comments and reader reports, and manage categories, tags, series and the media library.
 - Send messages by email or Telegram, now or on a schedule, then see how they performed.
 - Create short links such as `/s/summer-sale`, with a QR code and an optional password or expiry date, then see how often they are opened.
-- Manage users and control access by role.
+- Manage users, control access by role and see who changed what.
 - Import and export data as Excel or CSV.
 
 | Overview | Posts |
@@ -82,9 +84,10 @@ The site runs with this configuration as it is. Four features need real values i
 | To use | Fill in |
 | --- | --- |
 | Image CDN | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, free from [Cloudinary](https://cloudinary.com). Without them, images stay in a Docker volume |
-| Email | `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail with an app password) |
+| Email, including newsletter confirmation | `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail with an app password) |
 | Telegram bot | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and set `TELEGRAM_POLLING_ENABLED=true` |
 | AI assistant | `AI_API_KEY`, free from [Google AI Studio](https://aistudio.google.com/apikey) |
+| Google sign-in | `GOOGLE_CLIENT_ID`, see [how to create one](DEPLOYMENT.md#google-sign-in) |
 
 ### Step 2. Start the backend
 
@@ -131,16 +134,19 @@ Open **http://localhost:3000**. Sample articles, authors and comments are alread
 | Find an article | Open `/tim-kiem` or press `Ctrl+K` |
 | See saved articles and reading history | Open `/bai-viet-cua-toi` |
 | Edit your profile, connect Telegram | Open `/ca-nhan` |
+| Change your password, turn on two-step sign-in, delete your account | Open `/ca-nhan/bao-mat` |
 | See what needs attention | Open `/admin` |
 | See detailed figures | Open **Reports** in the admin menu and pick a subject. **Download CSV** saves the daily figures |
 | Check whether a service is down | Open `/admin/reports/system` |
-| Write a post | Open `/admin/posts/new`, enter a title and content, press **Publish** |
-| Moderate comments | Open `/admin/comments` |
+| Write a post | Open `/admin/posts/new`, enter a title and content, press **Publish**. To publish later, set **Publication time** and press **Schedule** |
+| Get a deleted post back | Open `/admin/posts/trash` and press **Restore** |
+| Moderate comments | Open `/admin/comments`. To approve comments before they are shown, switch that on in `/admin/settings/general` |
 | Message subscribers | Open `/admin/newsletter-subscriptions/broadcast` |
 | Shorten a URL in chat | Ask the assistant to shorten `https://example.org/news` and confirm the card. Copy the link or download its QR code. |
 | Compare link activity across periods | Open `/admin/reports/short-links` or ask the assistant for opens by day, device, source or campaign. |
 | Create a short link or see its opens | Open `/admin/short-links` |
 | Let someone else write | Open `/admin/permissions`, pick the user and assign a role |
+| See who changed what | Open `/admin/audit-logs` |
 | Import or export Excel | Press **Import** or **Export Excel** on a list page |
 | Change the site name ("App" by default), logo, contact and social links, comment rules or SEO | Open `/admin/settings/general` |
 
@@ -176,6 +182,7 @@ flowchart LR
 | The site opens but has no articles | The sample data is still loading. Wait a moment and reload. |
 | `/admin` shows 403 | The account has no permission yet. Do Step 4, then sign out and in again. |
 | Short links or their search fail after an upgrade | Follow [Deployment](DEPLOYMENT.md#short-links) to add the tables and permissions and rerun the CDC and Elasticsearch setup. Use Git Bash on Windows. Search updates can take a few seconds. |
+| Errors after updating the code while keeping the data | The databases need the [upgrade commands](DEPLOYMENT.md#database-upgrades). |
 | No AI assistant button | `AI_API_KEY` is empty. Fill it in and repeat Step 2. |
 
 For anything else, run `docker compose ps -a` to find a service that is not `Up`, then read its errors with `docker compose logs --tail 50 <service-name>`. `cdc-init` and `elasticsearch-init` showing `Exited (0)` is normal.

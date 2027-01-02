@@ -17,6 +17,7 @@ import {
   CloseCircleOutlined,
   CommentOutlined,
   DeleteOutlined,
+  FlagOutlined,
   ClockCircleOutlined,
   ReloadOutlined,
   StopOutlined,
@@ -57,7 +58,7 @@ import {
 } from "./CommentItems";
 import styles from "./comments.module.css";
 
-type StatusFilter = "all" | CommentStatus;
+type StatusFilter = "all" | "reported" | CommentStatus;
 type DateRange = [Dayjs | null, Dayjs | null] | null;
 type PendingAction =
   | { type: "status" | "delete"; id: number }
@@ -69,6 +70,7 @@ const PAGE_SIZE = 50;
 
 const statusIcons = {
   all: <CommentOutlined />,
+  reported: <FlagOutlined />,
   pending: <ClockCircleOutlined />,
   approved: <CheckCircleOutlined />,
   spam: <StopOutlined />,
@@ -92,6 +94,7 @@ export default function CommentsPage() {
   const statusOptions: { value: StatusFilter; label: string }[] = [
     { value: "all", label: dict.adminComments.filterAll },
     { value: "pending", label: dict.adminComments.filterPending },
+    { value: "reported", label: isVi ? "Bị báo cáo" : "Reported" },
     { value: "approved", label: dict.adminComments.filterApproved },
     { value: "spam", label: dict.adminComments.filterSpam },
     { value: "rejected", label: dict.adminComments.filterRejected },
@@ -122,7 +125,8 @@ export default function CommentsPage() {
       after,
       limit: PAGE_SIZE,
       search: search || undefined,
-      status: status === "all" ? undefined : status,
+      status: status === "all" || status === "reported" ? undefined : status,
+      reported: status === "reported" || undefined,
       postId: postId ?? undefined,
       createdAtFrom: dateRange?.[0]?.startOf("day").toISOString(),
       createdAtTo: dateRange?.[1]?.endOf("day").toISOString(),
@@ -383,7 +387,7 @@ export default function CommentsPage() {
       title: dict.adminComments.colStatus,
       key: "status",
       width: 132,
-      render: (_, row) => <CommentBadge status={row.status} />,
+      render: (_, row) => <CommentBadge status={row.status} reports={row.reportCount} />,
     },
     {
       title: dict.adminComments.colActions,
@@ -641,7 +645,7 @@ export default function CommentsPage() {
           <div className="space-y-3">
             {renderPreview(comment)}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CommentBadge status={comment.status} />
+              <CommentBadge status={comment.status} reports={comment.reportCount} />
               {renderActions(comment)}
             </div>
           </div>

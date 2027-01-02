@@ -24,7 +24,8 @@ public sealed class SqlIndexModelTests
             "idx_users_admin_cursor", "idx_roles_admin_cursor",
             "idx_refresh_tokens_expires_at", "idx_refresh_tokens_session_cursor",
             "idx_modules_sort_not_deleted", "idx_actions_sort_not_deleted",
-            "idx_user_follows_followers", "idx_user_follows_following");
+            "idx_user_follows_followers", "idx_user_follows_following", "idx_external_logins_user",
+            "idx_audit_logs_admin_cursor", "idx_audit_logs_actor_cursor", "idx_audit_logs_entity_cursor");
         AssertIndex(model.FindEntityType(typeof(RoleEntity))!, "idx_roles_admin_cursor",
             [nameof(RoleEntity.CreatedAt), nameof(RoleEntity.Id)], "deleted_at IS NULL", [true, true]);
         AssertUnique(model.FindEntityType(typeof(UserEntity))!, nameof(UserEntity.Email));
@@ -48,7 +49,9 @@ public sealed class SqlIndexModelTests
             "idx_comments_parent_public", "idx_series_admin_cursor",
             "idx_post_series_series_sort", "idx_post_series_post_series",
             "idx_saved_posts_user_cursor", "idx_post_views_user_history", "idx_post_views_viewed_at",
-            "idx_short_links_admin_cursor", "idx_short_links_clicks_cursor");
+            "idx_short_links_admin_cursor", "idx_short_links_clicks_cursor",
+            "idx_posts_to_notify", "idx_posts_deleted", "idx_comments_to_notify",
+            "idx_comment_likes_user", "idx_comment_reports_user");
         AssertIndex(model.FindEntityType(typeof(Post.Domain.Entities.PostEntity))!,
             "idx_posts_public_cursor", ["PublishedAt", "Id"],
             "status = 'published' AND deleted_at IS NULL", [true, true]);
@@ -91,7 +94,8 @@ public sealed class SqlIndexModelTests
         AssertIndexes(model,
             "idx_telegram_subscriptions_active_cursor",
             "idx_telegram_connect_tokens_user_cursor", "idx_telegram_connect_tokens_available",
-            "idx_newsletter_subscriptions_active_cursor");
+            "idx_newsletter_subscriptions_active_cursor",
+            "idx_user_notifications_recipient", "idx_user_notifications_unread");
         AssertIndex(model.FindEntityType(typeof(TelegramSubscriptionEntity))!,
             "idx_telegram_subscriptions_active_cursor", ["IsActive", "SubscribedAt", "Id"],
             null, [false, true, true]);

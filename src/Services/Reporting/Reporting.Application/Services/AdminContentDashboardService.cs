@@ -178,7 +178,10 @@ public sealed class AdminContentDashboardService(
             .ToDictionaryAsync(item => item.Status, item => item.Count, cancellationToken);
 
         response.TotalPosts = statusCounts.Values.Sum();
-        response.PublishedPosts = statusCounts.GetValueOrDefault("published");
+        // A scheduled post has the same status, but nobody can read it yet.
+        response.PublishedPosts = await Posts.LongCountAsync(
+            post => post.Status == "published" && (post.PublishedAt == null || post.PublishedAt <= DateTime.UtcNow),
+            cancellationToken);
         response.DraftPosts = statusCounts.GetValueOrDefault("draft");
         response.ArchivedPosts = statusCounts.GetValueOrDefault("archived");
         response.FeaturedPosts = await Posts.LongCountAsync(post => post.IsFeatured, cancellationToken);

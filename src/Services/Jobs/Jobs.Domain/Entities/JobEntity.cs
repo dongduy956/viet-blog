@@ -20,7 +20,9 @@ public enum JobStatus
     Pending,
     Processing,
     Completed,
-    Failed
+    Failed,
+    /// <summary>A broadcast that somebody stopped before it was sent.</summary>
+    Cancelled
 }
 
 public sealed class JobEntity

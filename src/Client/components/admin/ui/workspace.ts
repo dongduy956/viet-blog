@@ -59,6 +59,7 @@ const ROUTE_LABELS: Record<string, { vi: string; en: string }> = {
   roles: { vi: "Vai trò", en: "Roles" },
   permissions: { vi: "Phân quyền", en: "Permissions" },
   settings: { vi: "Cài đặt", en: "Settings" },
+  "audit-logs": { vi: "Nhật ký thao tác", en: "Audit log" },
   general: { vi: "Cài đặt chung", en: "General Settings" },
   profile: { vi: "Hồ sơ cá nhân", en: "My Profile" },
 };
@@ -111,6 +112,8 @@ export function buildAdminBreadcrumbs(
     });
     if (second === "new") {
       items.push({ label: isVi ? "Viết bài mới" : "New Post" });
+    } else if (second === "trash") {
+      items.push({ label: isVi ? "Thùng rác" : "Trash" });
     } else if (second) {
       const action = canEditPosts
         ? (isVi ? "Chỉnh sửa" : "Edit")

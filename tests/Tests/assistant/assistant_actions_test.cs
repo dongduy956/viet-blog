@@ -683,6 +683,31 @@ public class assistant_actions_test(host_assistant host) : IAsyncLifetime
         Assert.Equal(Article.Replace("Dokcer", "Docker") + "\n\nHết.", host.Backend.Sent<PostUpdate>().Content);
     }
 
+    // Stored as published, but readers do not see it before its time.
+    [Theory]
+    [InlineData("published", true)]
+    [InlineData("keep", false)]
+    public async Task a_scheduled_post_goes_online_only_when_asked(string status, bool now)
+    {
+        var post = new PostDto
+        {
+            Id = 7, Title = "Docker", Slug = "docker", Status = "published",
+            PublishedAt = host.Time.Now.AddDays(1).ToString("O")
+        };
+        host.Backend.On("ListPosts", new PostCatalog { Posts = { post } });
+        host.Backend.On("GetPost", new PostDetail { Post = post });
+        host.Backend.On("UpdatePost", new PostDetail { Post = post });
+
+        var action = await PrepareAsync("admin_posts_update", new()
+        {
+            ["posts"] = new[] { "Docker" }, ["status"] = status, ["featured"] = true
+        });
+        await RunAsync(action, Admin);
+
+        Assert.Equal(now, action.Details.Any(line => line.Contains("Đã lên lịch") && line.Contains("Đã xuất bản")));
+        Assert.Equal(now ? host.Time.Now : null, host.Backend.Sent<PostUpdate>().PublishAt?.ToDateTimeOffset());
+    }
+
     // The model reads posts without line breaks.
     [Fact]
     public async Task words_are_found_across_a_line_break()
@@ -698,14 +723,14 @@ public class assistant_actions_test(host_assistant host) : IAsyncLifetime
     }
 
     [Fact]
-    public async Task replacing_the_whole_text_says_what_is_lost()
+    public async Task replacing_the_whole_text_says_what_is_replaced()
     {
         GivenPost(Article);
 
         var action = await PrepareAsync("admin_posts_update", new() { ["posts"] = new[] { "Docker cơ bản" }, ["content"] = "Mới" });
 
         Assert.True(action.Dangerous);
-        Assert.Contains(action.Details, line => line.Contains($"{Article.Length} ký tự, 1 ảnh, 1 liên kết") && line.Contains("sẽ mất"));
+        Assert.Contains(action.Details, line => line.Contains($"{Article.Length} ký tự, 1 ảnh, 1 liên kết") && line.Contains("Lịch sử phiên bản"));
     }
 
     [Fact]

@@ -116,6 +116,21 @@ public class site_tools_test(host_assistant host) : IAsyncLifetime
         Assert.Contains("last 30 days, not the calendar month", (await CallAsync(tool, new() { [parameter] = "30d" })).GetProperty("note").GetString());
 
     [Fact]
+    public async Task a_post_waiting_for_its_time_is_not_called_published()
+    {
+        host.Backend.On("ListPosts", new PostCatalog
+        {
+            Posts = { new PostDto { Id = 5, Title = "Mai đăng", Slug = "mai-dang", Status = "published", PublishedAt = host.Time.Now.AddDays(1).ToString("O") } }
+        });
+
+        foreach (var tool in new[] { "admin_posts", "my_posts" })
+        {
+            var post = (await CallAsync(tool, [], "posts:1")).GetProperty("data")[0];
+            Assert.Equal(("scheduled", "/admin/posts/5"), (post.GetProperty("status").GetString(), post.GetProperty("url").GetString()));
+        }
+    }
+
+    [Fact]
     public async Task unknown_name_is_answered_with_the_ones_that_exist()
     {
         GivenSite();

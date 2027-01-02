@@ -44,7 +44,8 @@ public class GrpcDispatcher
         Dictionary<string, object?> args,
         string? bearerToken = null,
         CancellationToken cancellationToken = default,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        Metadata? clientHeaders = null)
     {
         var service = GetService(serviceName);
         var methodName = NormalizeMethodName(grpcMethod);
@@ -53,7 +54,7 @@ public class GrpcDispatcher
         var client = Activator.CreateInstance(service.ClientType, channel)!;
         var method = GetClientMethod(service.ClientType, methodName, requestType);
 
-        using var call = (IDisposable)method.Invoke(client, [request, CreateCallOptions(bearerToken, cancellationToken, timeout)])!;
+        using var call = (IDisposable)method.Invoke(client, [request, CreateCallOptions(bearerToken, cancellationToken, timeout, clientHeaders)])!;
         dynamic response = await ((dynamic)call).ResponseAsync;
         var message = (IMessage)response;
 
@@ -67,7 +68,8 @@ public class GrpcDispatcher
         Dictionary<string, object?> args,
         string? bearerToken = null,
         CancellationToken cancellationToken = default,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        Metadata? clientHeaders = null)
     {
         var service = GetService(serviceName);
         var methodName = NormalizeMethodName(grpcMethod);
@@ -78,7 +80,7 @@ public class GrpcDispatcher
         var request = CreateValidatedRequest(requestType, args);
         var client = Activator.CreateInstance(service.ClientType, channel)!;
         return (AsyncServerStreamingCall<ExportFileChunk>)method.Invoke(client,
-            [request, CreateCallOptions(bearerToken, cancellationToken, timeout)])!;
+            [request, CreateCallOptions(bearerToken, cancellationToken, timeout, clientHeaders)])!;
     }
 
     /// <summary>Calls an RPC that streams messages of any type.</summary>
@@ -89,7 +91,8 @@ public class GrpcDispatcher
         Dictionary<string, object?> args,
         string? bearerToken = null,
         CancellationToken cancellationToken = default,
-        TimeSpan? timeout = null)
+        TimeSpan? timeout = null,
+        Metadata? clientHeaders = null)
     {
         var service = GetService(serviceName);
         var methodName = NormalizeMethodName(grpcMethod);
@@ -97,7 +100,7 @@ public class GrpcDispatcher
         var method = GetClientMethod(service.ClientType, methodName, requestType, serverStreaming: true);
         var client = Activator.CreateInstance(service.ClientType, channel)!;
         var call = method.Invoke(client,
-            [CreateRequest(requestType, args), CreateCallOptions(bearerToken, cancellationToken, timeout)])!;
+            [CreateRequest(requestType, args), CreateCallOptions(bearerToken, cancellationToken, timeout, clientHeaders)])!;
         return (IAsyncEnumerable<IMessage>)typeof(GrpcDispatcher)
             .GetMethod(nameof(ReadMessagesAsync), BindingFlags.NonPublic | BindingFlags.Static)!
             .MakeGenericMethod(method.ReturnType.GetGenericArguments()[0])
@@ -183,9 +186,10 @@ public class GrpcDispatcher
             CopyToReadOnlyRepeatedField(request, property, value);
     }
 
-    private static CallOptions CreateCallOptions(string? bearerToken, CancellationToken cancellationToken, TimeSpan? timeout)
+    private static CallOptions CreateCallOptions(
+        string? bearerToken, CancellationToken cancellationToken, TimeSpan? timeout, Metadata? clientHeaders)
     {
-        var headers = new Metadata();
+        var headers = clientHeaders ?? [];
         if (!string.IsNullOrWhiteSpace(bearerToken))
             headers.Add("Authorization", $"Bearer {bearerToken}");
 

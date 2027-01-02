@@ -151,6 +151,16 @@ export async function subscribeNewsletter(
     return response.data;
 }
 
+/** The link in a newsletter mail works without signing in. */
+export async function openNewsletterLink(action: "confirm" | "unsubscribe", token: string) {
+    const response = await publicApi.post<{ success: boolean; email?: string }>(`/api/newsletter/${action}`, { token });
+    return response.data.email ?? "";
+}
+
+export async function unsubscribeMyNewsletter() {
+    await privateApi.delete("/api/newsletter/me");
+}
+
 function subscriptionsKey(params: SubscriberParams) {
     const query = new URLSearchParams();
     if (params.before) query.set("before", params.before);

@@ -171,6 +171,10 @@ describe("postFormHelpers - mapPostToFormValues", () => {
       tagIds: [1, 2],
       seriesIds: [10, 20],
       isFeatured: true,
+      coverMediaId: undefined,
+      seoTitle: "",
+      seoDescription: "",
+      publishAt: undefined,
       contentType: "markdown",
     });
   });
@@ -224,6 +228,10 @@ describe("postFormHelpers - mapFormValuesToCreatePayload & UpdatePayload", () =>
       categoryId: 7,
       isFeatured: true,
       contentType: "markdown",
+      coverMediaId: 0,
+      seoTitle: "",
+      seoDescription: "",
+      publishAt: undefined,
       tagIds: [1, 2, 3],
       seriesIds: [10, 20],
     });
@@ -253,6 +261,11 @@ describe("postFormHelpers - mapFormValuesToCreatePayload & UpdatePayload", () =>
       status: "published",
       categoryId: 9,
       isFeatured: false,
+      // Zero and empty text clear the fields on the server.
+      coverMediaId: 0,
+      seoTitle: "",
+      seoDescription: "",
+      publishAt: undefined,
       tagIds: [1, 5],
       seriesIds: [10, 30],
     });

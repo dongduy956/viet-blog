@@ -2,6 +2,7 @@
 set -eu
 
 CONNECT_URL="${CONNECT_URL:-http://connect:8083}"
+REGISTRY_URL="${REGISTRY_URL:-http://schema-registry:8080}"
 CONNECTOR_NAME="${CONNECTOR_NAME:-auth-cdc}"
 POSTGRES_PASSWORD="${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
 
@@ -14,6 +15,12 @@ POSTGRES_PASSWORD_JSON="$(printf '%s' "${POSTGRES_PASSWORD}" | sed 's/\\/\\\\/g;
 
 until curl --fail --silent "${CONNECT_URL}/connector-plugins" >/dev/null; do
     echo "Waiting for Kafka Connect at ${CONNECT_URL}..."
+    sleep 3
+done
+
+# A connector that cannot reach the registry fails for good, and then search and reports stay empty.
+until curl --fail --silent "${REGISTRY_URL}/apis/registry/v3/system/info" >/dev/null; do
+    echo "Waiting for the schema registry at ${REGISTRY_URL}..."
     sleep 3
 done
 

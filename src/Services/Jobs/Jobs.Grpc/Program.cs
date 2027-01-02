@@ -18,7 +18,8 @@ builder.AddAppObservability("app-jobs", enableGrpcHealthChecks: true);
 
 builder.Services.AddApplicationServices(builder.Configuration);
 builder.Services.AddInfrastructure(builder.Configuration);
-builder.Services.AddGrpc();
+builder.Services.AddGrpc(options => options.Interceptors.Add<AuditInterceptor>());
+builder.Services.AddRemoteAuditTrail(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));

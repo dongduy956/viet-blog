@@ -4,6 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   Alert,
+  App,
   Button,
   Card,
   Segmented,
@@ -35,6 +36,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useSiteSettings } from "@/services/settingsService";
 import {
   applyBroadcastJobSocketMessage,
+  cancelBroadcast,
   parseBroadcastJobResult,
   useBroadcastDetail,
   type BroadcastJobSocketMessage,
@@ -70,6 +72,7 @@ export default function BroadcastDetailPage() {
   const english = locale === "en";
   const text = (vi: string, en: string) => (english ? en : vi);
   const canCreate = hasPermission(access, "notifications", ACTION_BITS.update);
+  const { message, modal } = App.useApp();
   const [previewDevice, setPreviewDevice] = useState<"desktop" | "mobile">(
     "desktop",
   );
@@ -218,6 +221,32 @@ export default function BroadcastDetailPage() {
     );
   }
 
+  const askToCancel = () => {
+    modal.confirm({
+      title: text("Hủy lịch gửi chiến dịch này?", "Cancel this scheduled campaign?"),
+      content: text(
+        `Không tin nào được gửi tới ${broadcast.recipientCount} người nhận. Bạn không thể mở lại chiến dịch đã hủy.`,
+        `Nothing is sent to the ${broadcast.recipientCount} recipients. A cancelled campaign cannot be started again.`,
+      ),
+      okText: text("Hủy lịch gửi", "Cancel campaign"),
+      cancelText: text("Giữ lịch gửi", "Keep it"),
+      okButtonProps: { danger: true },
+      onOk: async () => {
+        try {
+          await cancelBroadcast(id);
+          message.success(text("Đã hủy lịch gửi.", "The campaign was cancelled."));
+        } catch {
+          message.error(text(
+            "Không hủy được. Có thể chiến dịch đã bắt đầu gửi.",
+            "Could not cancel. Sending may have started already.",
+          ));
+        }
+        setRealtimeUpdate(undefined);
+        await mutate().catch(() => undefined);
+      },
+    });
+  };
+
   const progress = processedPercent(broadcast);
   const facts = [
     [text("Người tạo", "Created by"), broadcast.requestedByName || `Admin #${broadcast.requestedBy}`],
@@ -268,6 +297,18 @@ export default function BroadcastDetailPage() {
             `Tin nhắn sẽ tự động bắt đầu gửi vào lúc ${formatDate(broadcast.scheduledAt, english)}.`,
             `Messages will automatically start sending at ${formatDate(broadcast.scheduledAt, english)}.`,
           )}
+          action={canCreate && (
+            <Button danger onClick={askToCancel}>{text("Hủy lịch gửi", "Cancel campaign")}</Button>
+          )}
+          className="rounded-xl"
+        />
+      )}
+      {broadcast.status === "Cancelled" && (
+        <Alert
+          showIcon
+          type="warning"
+          title={text("Chiến dịch đã bị hủy", "Campaign cancelled")}
+          description={text("Không có tin nhắn nào được gửi.", "No message was sent.")}
           className="rounded-xl"
         />
       )}

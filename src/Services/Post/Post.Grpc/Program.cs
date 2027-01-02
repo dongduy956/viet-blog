@@ -4,6 +4,7 @@ using Kafka.Sink;
 using Post.Infrastructure.Sinks;
 using Contracts.Configurations;
 using Post.Application;
+using Post.Application.Services;
 using Post.Grpc.Services;
 using Post.Infrastructure;
 using Observability;
@@ -14,7 +15,12 @@ builder.AddAppObservability("app-post", enableGrpcHealthChecks: true);
 
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddApplicationServices();
-builder.Services.AddGrpc(options => options.Interceptors.Add<JwtValidationInterceptor>());
+builder.Services.AddGrpc(options =>
+{
+    options.Interceptors.Add<JwtValidationInterceptor>();
+    options.Interceptors.Add<AuditInterceptor>();
+});
+builder.Services.AddRemoteAuditTrail(builder.Configuration);
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.Configure<GrpcOptions>(builder.Configuration.GetSection(GrpcOptions.SectionName));
@@ -29,6 +35,8 @@ builder.Services.AddOptions<ExportSourceOptions>()
 
 if (builder.Configuration.GetValue<bool>("Worker"))
 {
+    builder.Services.AddScoped<ReaderNotificationService>();
+    builder.Services.AddHostedService<ReaderNotificationWorker>();
     builder.Services.AddDbSinkServices<PostKafka>();
     builder.Services.AddDbSinkServices<CommentKafka>();
     builder.Services.AddDbSinkServices<PostViewKafka>();

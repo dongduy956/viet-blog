@@ -95,6 +95,8 @@ export function formatPublishedDate(post: Pick<PostDto, "publishedAt" | "created
         day: "2-digit",
         month: "2-digit",
         year: "numeric",
+        // The same day on the server and in every browser.
+        timeZone: "Asia/Ho_Chi_Minh",
     }).format(date);
 }
 

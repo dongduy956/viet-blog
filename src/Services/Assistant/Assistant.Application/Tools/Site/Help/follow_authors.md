@@ -14,8 +14,9 @@ Where to see them
 - Your own follower count is on `/ca-nhan`.
 
 What following does
+- When the author publishes an article, you get a notification under the bell at the top of the page. It can take a minute or two.
 - It keeps a list of authors so their pages are easy to reach.
-- It does not send e-mail, Telegram messages or any other alert when the author publishes. Open the author's page `/authors/<username>` to check for new articles, or use `/posts` sorted by newest.
+- It does not send e-mail or Telegram messages.
 
 Rules and limits
 - You cannot follow yourself.

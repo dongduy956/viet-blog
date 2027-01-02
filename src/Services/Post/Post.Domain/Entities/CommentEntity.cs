@@ -15,9 +15,14 @@ public class CommentEntity
     public string? UserAgent { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
+    public DateTime? EditedAt { get; set; }
+    /// <summary>When the people concerned were told about this comment.</summary>
+    public DateTime? NotifiedAt { get; set; }
     public DateTime? DeletedAt { get; set; }
 
     public PostEntity Post { get; set; } = null!;
     public CommentEntity? Parent { get; set; }
     public ICollection<CommentEntity> Children { get; set; } = [];
+    public ICollection<CommentLikeEntity> Likes { get; set; } = [];
+    public ICollection<CommentReportEntity> Reports { get; set; } = [];
 }

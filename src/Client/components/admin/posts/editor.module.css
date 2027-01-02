@@ -184,6 +184,7 @@
   .actions { width: 100%; gap: 6px; }
   .actions a, .actions :global(.ant-btn) { min-height: 44px; min-width: 44px; padding-inline: 10px; }
   .actions :global(.ant-btn) { flex: 1; }
+  .actions .more:global(.ant-btn) { flex: none; }
   .actions :global(.ant-btn):has(.previewLabel) { flex: none; padding-inline: 0; gap: 0; }
   .previewLabel { display: none; }
   .writing, .card { padding: 15px; }
@@ -193,7 +194,7 @@
   .previewBody, .previewBody .article, .previewBody[data-device="mobile"] .article { padding: 12px; }
 }
 @media (max-width: 410px) {
-  .actions :global(.ant-btn):not(:has(.previewLabel)) :global(.ant-btn-icon) { display: none; }
+  .actions :global(.ant-btn):not(:has(.previewLabel)):not(.more) :global(.ant-btn-icon) { display: none; }
   .actions :global(.ant-btn) { padding-inline: 6px; font-size: 13px; }
 }
 @media (max-height: 560px) {

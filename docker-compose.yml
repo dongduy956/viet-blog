@@ -180,10 +180,14 @@ services:
             - "ConnectionStrings__AuthDb=Host=postgres;Port=5432;Database=auth;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
             - "Jwt__PrivateKey=${JWT_PRIVATE_KEY:?Set JWT_PRIVATE_KEY}"
             - Grpc__Media=http://media-service:5003
+            - Grpc__Post=http://post-service:5002
+            - Grpc__Notification=http://notification-service:5004
             - Kafka__BootstrapServers=kafka:29092
             - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
             - RoleSearch__ElasticSearch=http://elasticsearch:9200
-            - PasswordResetUrl=http://localhost:3000/reset-password
+            - "PasswordResetUrl=${SITE_URL:-${IMPORT_ALLOWED_ORIGIN:-http://localhost:3000}}/reset-password"
+            - "EmailConfirmationUrl=${SITE_URL:-${IMPORT_ALLOWED_ORIGIN:-http://localhost:3000}}/confirm-email"
+            - "Google__ClientId=${GOOGLE_CLIENT_ID:-}"
             - Redis__ConnectionString=redis:6379
             - "MediaUploadAuthorization__ServiceKey=${MEDIA_UPLOAD_SERVICE_KEY:?Set MEDIA_UPLOAD_SERVICE_KEY}"
             - "Exports__ServiceKey=${EXPORT_SERVICE_KEY:?Set EXPORT_SERVICE_KEY}"
@@ -266,6 +270,8 @@ services:
             - "Storage__Cloudinary__CloudName=${CLOUDINARY_CLOUD_NAME:-}"
             - "Storage__Cloudinary__ApiKey=${CLOUDINARY_API_KEY:-}"
             - "Storage__Cloudinary__ApiSecret=${CLOUDINARY_API_SECRET:-}"
+            - Grpc__Auth=http://auth-service:5001
+            - "Exports__ServiceKey=${EXPORT_SERVICE_KEY:?Set EXPORT_SERVICE_KEY}"
             - OTEL_SERVICE_NAME=media
             - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
             - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
@@ -297,6 +303,7 @@ services:
             - Grpc__Auth=http://auth-service:5001
             - Kafka__BootstrapServers=kafka:29092
             - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
+            - "SiteUrl=${SITE_URL:-${IMPORT_ALLOWED_ORIGIN:-http://localhost:3000}}"
             - NewsletterSubscriptionSearch__ElasticSearch=http://elasticsearch:9200
             - TelegramSubscriptionSearch__ElasticSearch=http://elasticsearch:9200
             - "Telegram__BotToken=${TELEGRAM_BOT_TOKEN:?Set TELEGRAM_BOT_TOKEN}"

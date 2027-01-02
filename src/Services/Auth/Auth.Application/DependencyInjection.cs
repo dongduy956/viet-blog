@@ -17,6 +17,11 @@ public static class DependencyInjection
         services.AddScoped<IRoleService, RoleService>();
         services.AddScoped<ISettingService, SettingService>();
         services.AddScoped<AccessGuard>();
+        services.AddScoped<SessionIssuer>();
+        services.AddScoped<CredentialGuard>();
+        services.AddScoped<EmailConfirmationSender>();
+        services.AddScoped<IAccountSecurityService, AccountSecurityService>();
+        services.AddScoped<IAuditLogService, AuditLogService>();
 
         return services;
     }

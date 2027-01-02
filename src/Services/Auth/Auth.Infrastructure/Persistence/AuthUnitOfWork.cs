@@ -17,6 +17,9 @@ public class AuthUnitOfWork : UnitOfWork<AuthDbContext>, IAuthUnitOfWork
         IModuleActionRepository moduleActions,
         IUserFollowRepository userFollows,
         ISettingRepository settings,
+        ITwoFactorRepository twoFactors,
+        IExternalLoginRepository externalLogins,
+        IAuditLogRepository auditLogs,
         IImportBatchReceiptRepository importBatchReceipts)
         : base(context)
     {
@@ -28,6 +31,9 @@ public class AuthUnitOfWork : UnitOfWork<AuthDbContext>, IAuthUnitOfWork
         ModuleActions = moduleActions;
         UserFollows = userFollows;
         Settings = settings;
+        TwoFactors = twoFactors;
+        ExternalLogins = externalLogins;
+        AuditLogs = auditLogs;
         ImportBatchReceipts = importBatchReceipts;
     }
 
@@ -39,5 +45,8 @@ public class AuthUnitOfWork : UnitOfWork<AuthDbContext>, IAuthUnitOfWork
     public IModuleActionRepository ModuleActions { get; }
     public IUserFollowRepository UserFollows { get; }
     public ISettingRepository Settings { get; }
+    public ITwoFactorRepository TwoFactors { get; }
+    public IExternalLoginRepository ExternalLogins { get; }
+    public IAuditLogRepository AuditLogs { get; }
     public IImportBatchReceiptRepository ImportBatchReceipts { get; }
 }

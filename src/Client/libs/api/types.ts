@@ -7,8 +7,9 @@
 export interface LoginCredential {
     username: string;
     password?: string;
-    mode?: "password" | "otp";
+    mode?: "password" | "otp" | "two_factor";
     code?: string;
+    twoFactorTicket?: string;
 }
 
 export interface LoginOtpTarget {
@@ -22,6 +23,18 @@ export interface AuthToken {
     accessToken: string;
     refreshToken: string;
     expiresIn: number;
+    /** Set instead of the tokens when the account also needs a code. */
+    twoFactorTicket?: string;
+}
+
+export interface TwoFactorStatus {
+    enabled?: boolean;
+    recoveryCodesLeft?: number;
+}
+
+export interface TwoFactorSetup {
+    secret: string;
+    uri: string;
 }
 
 export interface AccountIdentity {
@@ -132,6 +145,7 @@ export interface CurrentUserProfile {
     avatarUrl: string | null;
     bio: string | null;
     isActive: boolean;
+    isEmailConfirmed?: boolean;
     createdAt: string;
     roles?: Array<{ id: number; name: string }>;
 }
@@ -338,6 +352,24 @@ export interface PostDto {
     category?: CategoryProfileMessage;
     tags: TagProfileMessage[];
     series: SeriesProfileMessage[];
+    seoTitle?: string;
+    seoDescription?: string;
+    /** Only in the list of deleted posts. */
+    deletedAt?: string;
+}
+
+export interface PostRevision {
+    id: number;
+    postId: number;
+    revisionNumber: number;
+    editorId?: number;
+    editorName?: string;
+    title: string;
+    createdAt: string;
+    summary?: string;
+    content?: string;
+    seoTitle?: string;
+    seoDescription?: string;
 }
 
 export interface PostLookup {
@@ -419,6 +451,10 @@ export interface PostCreation {
     tagIds?: number[];
     isFeatured?: boolean;
     seriesIds?: number[];
+    coverMediaId?: number;
+    seoTitle?: string;
+    seoDescription?: string;
+    publishAt?: string;
 }
 export type CreatePostRequest = PostCreation;
 export type CreatePostResponse = PostDetail;
@@ -434,6 +470,10 @@ export interface PostUpdate {
     tagIds?: number[];
     isFeatured?: boolean;
     seriesIds?: number[];
+    coverMediaId?: number;
+    seoTitle?: string;
+    seoDescription?: string;
+    publishAt?: string;
 }
 export type UpdatePostRequest = PostUpdate;
 export type UpdatePostResponse = PostDetail;
@@ -480,6 +520,19 @@ export interface CommentDto {
     postTitle?: string;
     postSlug?: string;
     updatedAt?: string;
+    likeCount?: number;
+    liked?: boolean;
+    editedAt?: string;
+    replies?: CommentDto[];
+    isRemoved?: boolean;
+    /** Only for moderators. */
+    reportCount?: number;
+    reportReasons?: string[];
+}
+
+export interface CommentLikeResult {
+    likeCount?: number;
+    liked?: boolean;
 }
 
 export interface CommentCreation {
@@ -494,7 +547,8 @@ export interface CreatedComment {
     id: number;
     content: string;
     createdAt: string;
-    status?: string;
+    /** "pending" when comments need approval first. */
+    status?: CommentStatus;
 }
 export type CreateCommentResponse = CreatedComment;
 
@@ -520,6 +574,7 @@ export interface AdminCommentParams {
     limit?: number;
     search?: string;
     status?: CommentStatus;
+    reported?: boolean;
     postId?: number;
     createdAtFrom?: string;
     createdAtTo?: string;
@@ -696,6 +751,8 @@ export interface SeriesProfileMessage {
     coverMediaId: number;
     isActive: boolean;
     createdAt: string;
+    /** Public posts only. */
+    postCount?: number;
 }
 
 export interface SeriesLookup {
@@ -856,6 +913,7 @@ export interface NewsletterSubscriptionResult {
     success: boolean;
     alreadySubscribed: boolean;
     subscribedAt: string;
+    confirmationSent?: boolean;
 }
 
 export interface NewsletterUnsubscriptionRequest {

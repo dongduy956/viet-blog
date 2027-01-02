@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { MailOutlined, CheckCircleFilled, SafetyOutlined } from "@ant-design/icons";
-import { message } from "antd";
 import { getApiErrorMessage } from "@/libs/api";
 import { subscribeNewsletter } from "@/services/notificationService";
 import { useSiteSettings } from "@/services/settingsService";
@@ -14,31 +13,33 @@ interface NewsletterWidgetProps {
 
 export const NewsletterWidget: React.FC<NewsletterWidgetProps> = ({ className = "" }) => {
   const { siteName } = useSiteSettings();
-  const { dict } = useLanguage();
+  const { dict, locale } = useLanguage();
+  const t = (vi: string, en: string) => locale === "en" ? en : vi;
+  const errorId = useId();
   const [email, setEmail] = useState("");
-  const [subscribed, setSubscribed] = useState(false);
+  const [done, setDone] = useState("");
+  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const normalizedEmail = email.trim();
     if (!normalizedEmail || !normalizedEmail.includes("@")) {
-      message.error(dict.widgets.invalidEmail);
+      setError(dict.widgets.invalidEmail);
       return;
     }
 
     setSubmitting(true);
+    setError("");
     try {
       const result = await subscribeNewsletter(normalizedEmail);
-      setSubscribed(true);
-      message.success(
-        result.alreadySubscribed
-          ? dict.widgets.newsletterAlready
-          : dict.widgets.newsletterSuccess,
-      );
+      setDone(result.confirmationSent
+        ? t(`Đã gửi email xác nhận tới ${normalizedEmail}. Hãy mở email và bấm liên kết để hoàn tất đăng ký.`,
+          `We sent a confirmation to ${normalizedEmail}. Open it and follow the link to finish.`)
+        : result.alreadySubscribed ? dict.widgets.newsletterAlready : dict.widgets.newsletterThanks);
       setEmail("");
     } catch (error) {
-      message.error(getApiErrorMessage(error, dict.widgets.subscribeFailed));
+      setError(getApiErrorMessage(error, dict.widgets.subscribeFailed));
     } finally {
       setSubmitting(false);
     }
@@ -79,10 +80,10 @@ export const NewsletterWidget: React.FC<NewsletterWidgetProps> = ({ className = 
           {dict.widgets.newsletterDesc} {siteName}.
         </p>
 
-        {subscribed ? (
-          <div className="flex items-center gap-2 p-3 bg-[#eef5f3] dark:bg-[#17202c] rounded-xl text-[#235c52] dark:text-[#34d399] text-xs font-medium">
-            <CheckCircleFilled className="text-[#235c52] dark:text-[#34d399] text-sm" />
-            <span>{dict.widgets.newsletterThanks}</span>
+        {done ? (
+          <div role="status" className="flex items-start gap-2 p-3 bg-[#eef5f3] dark:bg-[#17202c] rounded-xl text-[#235c52] dark:text-[#34d399] text-sm leading-relaxed font-medium wrap-anywhere">
+            <CheckCircleFilled aria-hidden className="mt-1 text-sm" />
+            <span className="min-w-0">{done}</span>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-2.5">
@@ -91,12 +92,15 @@ export const NewsletterWidget: React.FC<NewsletterWidgetProps> = ({ className = 
               aria-label={dict.widgets.newsletterPlaceholder}
               placeholder={dict.widgets.newsletterPlaceholder}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); setError(""); }}
+              aria-invalid={!!error || undefined}
+              aria-describedby={error ? errorId : undefined}
               disabled={submitting}
               autoComplete="email"
               className="min-h-11 w-full rounded-xl border border-(--border-subtle) bg-(--surface-card) px-3.5 py-2.5 text-base text-foreground placeholder:text-text-secondary focus-visible:outline-primary-ink sm:text-sm"
               required
             />
+            {error && <p id={errorId} role="alert" className="text-sm font-medium text-red-700 dark:text-red-300">{error}</p>}
             <button
               type="submit"
               disabled={submitting}

@@ -7,6 +7,7 @@ import {
   Alert,
   App,
   Button,
+  Dropdown,
   Form,
   Input,
   Segmented,
@@ -21,10 +22,16 @@ import {
   BranchesOutlined,
   ClockCircleOutlined,
   EditOutlined,
+  EllipsisOutlined,
   ExportOutlined,
   EyeOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
+  HistoryOutlined,
+  InboxOutlined,
+  PictureOutlined,
+  ScheduleOutlined,
+  SearchOutlined,
   RollbackOutlined,
   SettingOutlined,
   SyncOutlined,
@@ -36,10 +43,13 @@ import { MarkdownEditor } from "@/components/admin/MarkdownEditor";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import { AdminStatusBadge } from "@/components/admin/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { ACTION_BITS, hasPermission } from "@/app/admin/_layout/permissions";
+import { ACTION_BITS, canManagePost, hasPermission } from "@/app/admin/_layout/permissions";
 import { useCurrentAdminAccess } from "@/app/admin/_layout/useAdminAccess";
 import { taxonomySections } from "@/app/admin/_layout/taxonomy";
+import type { PostRevision } from "@/libs/api";
 import { ApiError, getApiErrorMessage } from "@/libs/api/base";
+import { plainExcerpt } from "@/libs/seo";
+import { readDraft, removeDraft, storeDraft, type StoredDraft } from "@/services/postDrafts";
 import {
   useAdminPostById,
   useCreatePost,
@@ -56,6 +66,8 @@ import {
   mapFormValuesToCreatePayload,
   mapFormValuesToUpdatePayload,
   mapPostToFormValues,
+  postState,
+  publicationTime,
   resolveSeriesDisplayLabel,
   resolveTagDisplayLabel,
   slugifyTitle,
@@ -64,7 +76,10 @@ import {
   type PostSaveAction,
 } from "@/services/postFormHelpers";
 
+import { CoverField } from "./CoverField";
 import { ArticleContent, PostPreview } from "./PostPreview";
+import { RevisionsDrawer } from "./RevisionsDrawer";
+import { ScheduleField } from "./ScheduleField";
 import styles from "./editor.module.css";
 
 export interface PostEditorWorkspaceProps {
@@ -82,7 +97,11 @@ const DEFAULT_CREATE_VALUES: PostFormValues = {
   tagIds: [],
   seriesIds: [],
   isFeatured: false,
+  seoTitle: "",
+  seoDescription: "",
 };
+
+const AUTOSAVE_DELAY_MS = 1500;
 
 const PROPERTY_FIELD_NAMES = new Set([
   "slug",
@@ -90,24 +109,38 @@ const PROPERTY_FIELD_NAMES = new Set([
   "seriesIds",
   "tagIds",
   "isFeatured",
+  "coverMediaId",
+  "seoTitle",
+  "seoDescription",
+  "publishAt",
 ]);
+
+function MoreActions({ disabled, onHistory, onArchive }: { disabled: boolean; onHistory: () => void; onArchive?: () => void }) {
+  const vi = useLanguage().locale === "vi";
+  return (
+    <Dropdown trigger={["click"]} placement="bottomRight" disabled={disabled} menu={{ items: [
+      { key: "history", icon: <HistoryOutlined />, label: vi ? "Lịch sử phiên bản" : "Version history", onClick: onHistory },
+      ...(onArchive ? [{ key: "archive", icon: <InboxOutlined />, label: vi ? "Lưu trữ bài viết" : "Archive post", onClick: onArchive }] : []),
+    ] }}>
+      <Button className={styles.more} icon={<EllipsisOutlined />} aria-label={vi ? "Thao tác khác" : "More actions"} />
+    </Dropdown>
+  );
+}
 
 export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) {
   const router = useRouter();
   const { message, modal } = App.useApp();
   const { dict, locale } = useLanguage();
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const access = useCurrentAdminAccess();
 
-  const canEdit =
-    mode === "create"
-      ? hasPermission(access, "posts", ACTION_BITS.create)
-      : hasPermission(access, "posts", ACTION_BITS.update);
-  const isReadOnly = !canEdit;
   const canPublish = hasPermission(access, "posts", ACTION_BITS.publish);
   const canUploadImages = hasPermission(access, "media", ACTION_BITS.create);
   // Saving waits for uploads, otherwise the saved post would miss the images.
-  const { upload: uploadImages, uploading: uploadingImages } = useImageUpload();
+  const { upload: uploadImages, uploading: uploadingContent } = useImageUpload();
+  const [uploadingCover, setUploadingCover] = useState(false);
+  const uploadingImages = uploadingContent || uploadingCover;
 
   const {
     data: postData,
@@ -116,6 +149,11 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
     mutate,
   } = useAdminPostById(mode === "edit" ? postId : null);
   const post = postData?.post ?? null;
+  const canEdit =
+    mode === "create"
+      ? hasPermission(access, "posts", ACTION_BITS.create)
+      : canManagePost(access, post ?? {}, ACTION_BITS.update);
+  const isReadOnly = !canEdit;
 
   const taxonomyTarget = taxonomySections(access, locale)[0]?.href;
   const pickerConfig = { revalidateOnFocus: canEdit && !!taxonomyTarget };
@@ -136,6 +174,10 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
   const [mobileTab, setMobileTab] = useState<"content" | "properties">("content");
   const [submittingMode, setSubmittingMode] = useState<PostSaveAction | null>(null);
   const hydratedKeyRef = useRef<string | null>(null);
+  const userId = access?.userId ?? 0;
+  // Read once: what is typed from now on replaces the stored copy, but the person can still bring this one back.
+  const [earlierDraft, setEarlierDraft] = useState<StoredDraft | null>(() => readDraft(userId, postId));
+  const [autosave, setAutosave] = useState<{ at: number } | "failed" | null>(null);
 
   const isEditReady = mode === "create" || Boolean(post);
 
@@ -181,6 +223,32 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
     setInitialSnapshot(mapped);
     setSlugManuallyEdited(true);
   }, [mode, post, form, initialSnapshot, currentValues]);
+
+  // Keep the text in this browser, in case the tab or the connection is lost before it is saved.
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const timer = setTimeout(() => {
+      const at = Date.now();
+      const stored = storeDraft(userId, postId, { values: currentValues, savedAt: at, baseUpdatedAt: post?.updatedAt ?? "" });
+      setAutosave(stored ? { at } : "failed");
+    }, AUTOSAVE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [hasUnsavedChanges, currentValues, userId, postId, post?.updatedAt]);
+
+  const forgetDraft = useCallback(() => {
+    removeDraft(userId, postId);
+    setEarlierDraft(null);
+    setAutosave(null);
+  }, [userId, postId]);
+
+  const recovery = earlierDraft && isEditReady && canEdit &&
+    hasPostEditorUnsavedChanges(initialSnapshot, { ...initialSnapshot, ...earlierDraft.values }) ? earlierDraft : null;
+  const restoreDraft = () => {
+    if (!recovery) return;
+    form.setFieldsValue(recovery.values);
+    setSlugManuallyEdited(true);
+    setEarlierDraft(null);
+  };
 
   // Warn browser tab close/refresh when unsaved changes exist
   useEffect(() => {
@@ -237,12 +305,15 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
         okText: dict.admin.discardChanges,
         cancelText: dict.admin.stayOnPage,
         okButtonProps: { danger: true },
-        onOk: () => router.push("/admin/posts"),
+        onOk: () => {
+          forgetDraft();
+          router.push("/admin/posts");
+        },
       });
       return;
     }
     router.push("/admin/posts");
-  }, [hasUnsavedChanges, modal, dict, router]);
+  }, [hasUnsavedChanges, modal, dict, router, forgetDraft]);
 
   const handleSave = useCallback(
     async (action: PostSaveAction) => {
@@ -253,6 +324,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
         const payloadValues: PostFormValues = {
           ...validated,
           status: statusAfterSave(action, initialSnapshot.status),
+          publishAt: publicationTime(action, validated.publishAt, post ? postState(post) : "draft"),
         };
 
         if (mode === "edit" && postId) {
@@ -267,6 +339,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
           }
           setInitialSnapshot(nextSnapshot);
           form.setFieldsValue(nextSnapshot);
+          forgetDraft();
           message.success(dict.adminPosts.updateSuccess);
           if (result?.post) {
             void mutate(result, { revalidate: false });
@@ -278,6 +351,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
             mapFormValuesToCreatePayload(payloadValues),
           );
           setInitialSnapshot(payloadValues);
+          forgetDraft();
           message.success(dict.adminPosts.createSuccess);
           if (result?.post?.id) {
             router.replace(`/admin/posts/${result.post.id}`);
@@ -322,6 +396,8 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
       isReadOnly,
       submittingMode,
       initialSnapshot.status,
+      post,
+      forgetDraft,
       form,
       mode,
       postId,
@@ -388,13 +464,41 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
     );
   }
 
-  const isCurrentPublished = initialSnapshot.status === "published";
+  const state = post ? postState(post) : "draft";
+  const isCurrentPublished = state === "published" || state === "scheduled";
+  const scheduling = state !== "published" && !!currentValues.publishAt;
   const isMutating = creating || updating || submittingMode !== null;
   const locked = isReadOnly || isMutating;
   const t = dict.adminPosts;
   const vi = locale === "vi";
   const category = categoryOptions.find(item => item.value === Number(currentValues.categoryId))?.label;
   const article = { values: currentValues, category: isReadOnly ? post?.category?.name : category, author: post?.authorName };
+  const states = {
+    draft: { tone: "warning", label: dict.admin.draft },
+    scheduled: { tone: "info", label: vi ? "Đã lên lịch" : "Scheduled" },
+    published: { tone: "success", label: vi ? "Đã xuất bản" : "Published" },
+    archived: { tone: "neutral", label: vi ? "Đã lưu trữ" : "Archived" },
+  } as const;
+  const publishLabel = state === "published" ? t.saveChanges
+    : !scheduling ? t.publishNow
+    : state === "scheduled" ? t.saveChanges : vi ? "Lên lịch đăng" : "Schedule";
+  const askToArchive = () => modal.confirm({
+    title: vi ? "Lưu trữ bài viết này?" : "Archive this post?",
+    content: vi
+      ? "Các thay đổi sẽ được lưu. Độc giả không xem được bài, nhưng bài vẫn còn trong danh sách để bạn xuất bản lại."
+      : "Your changes will be saved. Readers cannot see the post, and you can publish it again at any time.",
+    okText: vi ? "Lưu trữ" : "Archive",
+    cancelText: dict.common.cancel,
+    onOk: () => handleSave("archive"),
+  });
+  const applyRevision = (revision: PostRevision) => {
+    form.setFieldsValue({
+      title: revision.title, summary: revision.summary ?? "", content: revision.content ?? "",
+      seoTitle: revision.seoTitle ?? "", seoDescription: revision.seoDescription ?? "",
+    });
+    setHistoryOpen(false);
+    message.info(vi ? "Đã nạp phiên bản cũ vào trình soạn. Hãy lưu để áp dụng." : "The old version is in the editor. Save to apply it.");
+  };
   const saveDraft = () => {
     if (!isCurrentPublished) {
       void handleSave("draft");
@@ -422,15 +526,20 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
         <div className={styles.heading}>
           <h1>{mode === "create" ? t.createTitle : isReadOnly ? (vi ? "Chi tiết bài viết" : "Post details") : t.editTitle}</h1>
           <AdminStatusBadge
-            tone={isCurrentPublished ? "success" : "warning"}
-            label={isCurrentPublished ? (vi ? "Đã xuất bản" : "Published") : dict.admin.draft}
+            tone={states[state].tone}
+            label={states[state].label}
           />
           {hasUnsavedChanges && (
-            <span className={styles.unsaved}>{vi ? "Chưa lưu" : "Unsaved"}</span>
+            <span className={styles.unsaved}>
+              {vi ? "Chưa lưu" : "Unsaved"}
+              {autosave === "failed"
+                ? (vi ? " · không giữ được bản tạm trên trình duyệt" : " · this browser could not keep a copy")
+                : autosave && ` · ${vi ? "bản tạm trên trình duyệt lúc" : "copy in this browser at"} ${new Date(autosave.at).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}`}
+            </span>
           )}
         </div>
         <div className={styles.actions}>
-          {isCurrentPublished && post?.slug && (
+          {state === "published" && post?.slug && (
             <Tooltip title={t.viewPublic}>
               <Link href={`/posts/${post.slug}`} target="_blank" rel="noopener noreferrer" aria-label={t.viewPublic}>
                 <ExportOutlined />
@@ -455,12 +564,12 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
               {canPublish ? (
                 <Button
                   type="primary"
-                  icon={isCurrentPublished ? <SaveOutlined /> : <SendOutlined />}
+                  icon={publishLabel === t.saveChanges ? <SaveOutlined /> : scheduling ? <ScheduleOutlined /> : <SendOutlined />}
                   disabled={locked || uploadingImages}
                   loading={submittingMode === "publish"}
                   onClick={() => void handleSave("publish")}
                 >
-                  {isCurrentPublished ? t.saveChanges : t.publishNow}
+                  {publishLabel}
                 </Button>
               ) : (
                 <Button
@@ -475,10 +584,36 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
               )}
             </>
           )}
+          {mode === "edit" && (
+            <MoreActions disabled={isMutating || uploadingImages} onHistory={() => setHistoryOpen(true)}
+              onArchive={canEdit && canPublish && state !== "archived" ? askToArchive : undefined} />
+          )}
         </div>
       </header>
 
-      {isReadOnly && <Alert showIcon type="info" title={dict.admin.readOnlyNotice} />}
+      {isReadOnly && (
+        <Alert showIcon type="info" title={dict.admin.readOnlyNotice}
+          description={hasPermission(access, "posts", ACTION_BITS.update)
+            ? (vi ? "Bạn chỉ sửa được bài do mình viết." : "You can only edit posts that you wrote.") : undefined} />
+      )}
+      {recovery && (
+        <Alert
+          showIcon
+          type="warning"
+          title={vi
+            ? `Có bản chưa lưu từ ${new Date(recovery.savedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}`
+            : `There is an unsaved copy from ${new Date(recovery.savedAt).toLocaleString(locale, { dateStyle: "short", timeStyle: "short" })}`}
+          description={<>
+            <p className="m-0 mb-3">{post && recovery.baseUpdatedAt && recovery.baseUpdatedAt !== post.updatedAt
+            ? (vi ? "Bài viết đã được sửa sau đó. Khôi phục sẽ thay nội dung mới hơn trong trình soạn." : "The post was changed after that. Restoring replaces the newer text in the editor.")
+            : (vi ? "Bản này chỉ nằm trên trình duyệt của bạn." : "This copy exists only in your browser.")}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button type="primary" onClick={restoreDraft}>{vi ? "Khôi phục" : "Restore"}</Button>
+              <Button onClick={forgetDraft}>{vi ? "Bỏ bản này" : "Discard"}</Button>
+            </div>
+          </>}
+        />
+      )}
       <Segmented<"content" | "properties">
         className={styles.mobileTabs}
         block
@@ -560,6 +695,32 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
               </section>
             ) : (
               <>
+                <section className={styles.card}>
+                  <div className={styles.sectionHeading}>
+                    <h2><PictureOutlined /> {vi ? "Ảnh bìa" : "Cover image"}</h2>
+                  </div>
+                  <Form.Item name="coverMediaId">
+                    <CoverField disabled={locked} onUploadingChange={setUploadingCover} />
+                  </Form.Item>
+                </section>
+                {canPublish && state !== "published" && (
+                  <section className={styles.card}>
+                    <div className={styles.sectionHeading}>
+                      <h2><ScheduleOutlined /> {vi ? "Lịch đăng" : "Schedule"}</h2>
+                    </div>
+                    <Form.Item
+                      name="publishAt"
+                      label={vi ? "Thời điểm đăng" : "Publication time"}
+                      rules={[{
+                        validator: (_, value?: string) => !value || new Date(value).getTime() > Date.now()
+                          ? Promise.resolve()
+                          : Promise.reject(new Error(vi ? "Hãy chọn một thời điểm trong tương lai, hoặc xóa để đăng ngay." : "Choose a moment in the future, or clear the field to publish now.")),
+                      }]}
+                    >
+                      <ScheduleField disabled={locked} />
+                    </Form.Item>
+                  </section>
+                )}
                 <section className={styles.card}>
                   <div className={styles.sectionHeading}>
                     <h2><SettingOutlined /> {t.tabProperties}</h2>
@@ -708,11 +869,32 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
                     />
                   </Form.Item>
                 </section>
+
+                <section className={styles.card}>
+                  <div className={styles.sectionHeading}>
+                    <h2><SearchOutlined /> {vi ? "Hiển thị trên Google" : "Search appearance"}</h2>
+                  </div>
+                  <Form.Item name="seoTitle" label={vi ? "Tiêu đề SEO" : "SEO title"}
+                    extra={vi ? "Nên dưới 60 ký tự. Để trống để dùng tiêu đề bài." : "Best below 60 characters. Leave empty to use the title."}>
+                    <Input maxLength={255} showCount placeholder={currentValues.title} />
+                  </Form.Item>
+                  <Form.Item name="seoDescription" label={vi ? "Mô tả SEO" : "SEO description"}
+                    extra={`${vi ? "Nên dưới 160 ký tự. Để trống để dùng tóm tắt." : "Best below 160 characters. Leave empty to use the summary."} (${(currentValues.seoDescription ?? "").length}/500)`}>
+                    <Input.TextArea maxLength={500} autoSize={{ minRows: 3, maxRows: 8 }} placeholder={currentValues.summary} />
+                  </Form.Item>
+                  <div className="rounded-xl bg-(--surface-muted) p-3.5 text-[13px] leading-relaxed wrap-anywhere">
+                    <span className="sr-only">{vi ? "Xem trước kết quả tìm kiếm: " : "Preview of the search result: "}</span>
+                    <span className="block text-text-secondary">/posts/{currentValues.slug || "…"}</span>
+                    <strong className="block text-[15px] text-primary-ink">{currentValues.seoTitle?.trim() || currentValues.title?.trim() || (vi ? "Bài viết chưa có tiêu đề" : "Untitled post")}</strong>
+                    <span className="line-clamp-3">{currentValues.seoDescription?.trim() || currentValues.summary?.trim() || plainExcerpt(currentValues.content ?? "") || "…"}</span>
+                  </div>
+                </section>
               </>
             )}
           </aside>
         </div>
       </Form>
+      {historyOpen && postId && <RevisionsDrawer postId={postId} onClose={() => setHistoryOpen(false)} onUse={isReadOnly ? undefined : applyRevision} />}
       {previewOpen && <PostPreview open onClose={() => setPreviewOpen(false)} {...article} />}
     </div>
   );

@@ -9,7 +9,8 @@ public interface IJwtService
         Dictionary<string, long> permissionMasks,
         bool grantAllPermissions = false,
         string? displayName = null,
-        IReadOnlyCollection<string>? roleNames = null);
+        IReadOnlyCollection<string>? roleNames = null,
+        bool emailConfirmed = false);
     JwtValidationResult ValidateAccessToken(string accessToken);
 }
 

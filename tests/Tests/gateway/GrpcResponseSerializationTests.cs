@@ -30,6 +30,8 @@ public class GrpcResponseSerializationTests
 
     public static IEnumerable<object[]> UnaryMethods() => Contracts
         .SelectMany(contract => contract.Services)
+        // Only the other services send entries to the audit log. The Gateway does not know it.
+        .Where(service => service != AuditGrpcService.Descriptor)
         .SelectMany(service => service.Methods
             .Where(method => !method.IsServerStreaming && !method.IsClientStreaming)
             .Select(method => new object[] { ServiceName(service), method.Name }));
@@ -107,6 +109,7 @@ public class GrpcResponseSerializationTests
     {
         foreach (var field in message.Descriptor.Fields.InFieldNumberOrder())
         {
+            if (HoldsItsOwnType(field)) continue;
             if (field.IsMap)
             {
                 ((IDictionary)field.Accessor.GetValue(message)).Add(
@@ -122,6 +125,10 @@ public class GrpcResponseSerializationTests
                 field.Accessor.SetValue(message, value);
         }
     }
+
+    // Replies are comments too: filling them would never end, so they stay empty.
+    private static bool HoldsItsOwnType(FieldDescriptor field) =>
+        field.FieldType == FieldType.Message && field.MessageType == field.ContainingType;
 
     private static object SampleValue(FieldDescriptor field) => field.FieldType switch
     {
@@ -153,7 +160,7 @@ public class GrpcResponseSerializationTests
         Assert.Equal(JsonValueKind.Object, json.ValueKind);
         foreach (var field in descriptor.Fields.InFieldNumberOrder())
         {
-            if (field.Name == "result")
+            if (field.Name == "result" || HoldsItsOwnType(field))
             {
                 Assert.False(json.TryGetProperty(field.JsonName, out _));
                 continue;

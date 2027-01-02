@@ -33,5 +33,11 @@ Delete (users delete)
 Find users
 - Search by username, name, e-mail, bio or role. Filter by status "Hoạt động" (Active) or "Tạm khóa" (Inactive), role and creation date. 50 per page. The list can be exported, and users can be imported.
 
+Who changed an account
+- `/admin/audit-logs` (audit_logs read) shows who created, changed or deleted an account or its roles, and when.
+
+Accounts deleted by their owner
+- A person can delete their own account at `/ca-nhan/bao-mat`. The name, e-mail and other details are removed and cannot be brought back. Posts and comments stay without the name.
+
 Not recorded
-- Sign-in history (only the last sign-in), devices, IP addresses, or who changed an account.
+- Sign-in history (only the last sign-in).

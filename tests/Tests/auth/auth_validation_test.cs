@@ -154,14 +154,7 @@ public class auth_validation_test(host_auth host)
     }
 
     private static AuthService CreateAuthService(IServiceScope scope, IMailEventPublisher publisher)
-        => new(
-            scope.ServiceProvider.GetRequiredService<IAuthUnitOfWork>(),
-            scope.ServiceProvider.GetRequiredService<IJwtService>(),
-            publisher,
-            scope.ServiceProvider.GetRequiredService<IPasswordResetStore>(),
-            scope.ServiceProvider.GetRequiredService<ILoginOtpStore>(),
-            scope.ServiceProvider.GetRequiredService<IConfiguration>(),
-            scope.ServiceProvider.GetRequiredService<IMediaGrpcClientService>());
+        => ActivatorUtilities.CreateInstance<AuthService>(scope.ServiceProvider, publisher);
 
     private static string GetQueryValue(string url, string key)
     {

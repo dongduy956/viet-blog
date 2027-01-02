@@ -27,15 +27,16 @@ public sealed class ContentTools(
     MediaGrpcService.MediaGrpcServiceClient media,
     StaffLookup staffLookup,
     SiteLookup lookup,
+    TimeProvider time,
     ToolContext context)
 {
     [McpServerTool(Name = "admin_posts", ReadOnly = true, UseStructuredContent = true)]
     [RequirePermission("posts", 1)]
     [Description("Lists posts as staff see them, including drafts and archived posts, newest first. Use for \"which drafts are waiting\" " +
         "(\"bài nháp\", \"chưa đăng\", \"đã lưu trữ\") and to list posts by status, author, category or date. total is the number of matches. " +
-        "The text of unpublished posts is not available.")]
+        "Status scheduled means published later, at publishedAt. The text of unpublished posts is not available.")]
     public async Task<ToolResult<StaffPost>> PostsAsync(
-        [Description("any, draft, published or archived")]
+        [Description("any, draft, published (also scheduled ones) or archived")]
         [AllowedValues("any", "draft", "published", "archived")]
         string status = "any",
         [Description("Keyword in the title. Leave out to list all.")] string? search = null,
@@ -63,11 +64,11 @@ public sealed class ContentTools(
         var catalog = await ToolCall.RunAsync(posts.ListPostsAsync(request, cancellationToken: cancellationToken));
         var names = await lookup.NamesAsync(catalog.Posts.Select(post => post.AuthorId), cancellationToken);
         var items = catalog.Posts.Select(post => new StaffPost(
-            post.Title, $"/admin/posts/{post.Id}", post.Status, names.GetValueOrDefault(post.AuthorId, string.Empty),
+            post.Title, $"/admin/posts/{post.Id}", PostState.Of(post, time), names.GetValueOrDefault(post.AuthorId, string.Empty),
             post.Category?.Name ?? string.Empty, post.Tags.Select(tag => tag.Name).ToList(), PersonalData.Redact(post.Summary, 300),
             post.IsFeatured, VietnamTime.Text(post.CreatedAt), VietnamTime.Text(post.PublishedAt), VietnamTime.Text(post.UpdatedAt),
             post.ViewCount, post.SaveCount)).ToList();
-        return new(items, items.Select(item => new ToolReference(item.Title, item.Url, StatusLabel(item.Status))).ToList())
+        return new(items, items.Select(item => new ToolReference(item.Title, item.Url, PostState.Name(item.Status, context.Culture))).ToList())
         {
             Total = catalog.TotalCount,
             Note = ToolText.Filters(("author", by == null ? null : SiteLookup.NameOf(by)), ("category", inCategory?.Name))
@@ -204,14 +205,6 @@ public sealed class ContentTools(
     }
 
     internal static string? More(bool hasMore) => hasMore ? "There are more than the ones listed. Use admin_report or a filter for exact numbers." : null;
-
-    private string StatusLabel(string status) => status switch
-    {
-        "draft" => ToolText.Pick("Bản nháp", "Draft", context.Culture),
-        "published" => ToolText.Pick("Đã xuất bản", "Published", context.Culture),
-        "archived" => ToolText.Pick("Đã lưu trữ", "Archived", context.Culture),
-        _ => status
-    };
 
     private static string SizeOf(long bytes) => bytes switch
     {

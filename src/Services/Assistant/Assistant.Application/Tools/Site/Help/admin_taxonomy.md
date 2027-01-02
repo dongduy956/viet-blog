@@ -29,6 +29,6 @@ Delete
 
 Public visibility
 - Categories: `/categories` and `/categories/<slug>`. Tags: the search page `/tim-kiem`.
-- Series have no public page or menu.
+- Series: `/series` in the menu "Chuỗi bài" and `/series/<slug>`, where the published posts are numbered from the oldest to the newest. Inactive series are hidden.
 
 Search covers name, slug and description, with a status filter. Lists can be exported and imported.

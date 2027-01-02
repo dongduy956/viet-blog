@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.RegularExpressions;
 using Auth.Application.Interfaces;
 using Auth.Domain.Entities;
 using Auth.Domain.Interfaces;
@@ -11,20 +12,27 @@ using Microsoft.Extensions.Configuration;
 
 namespace Auth.Application.Services;
 
-public class AuthService(
+public partial class AuthService(
     IAuthUnitOfWork uow,
-    IJwtService jwtService,
+    SessionIssuer sessions,
+    CredentialGuard credentials,
+    EmailConfirmationSender confirmations,
+    IOneTimeTokenStore tokens,
+    IGoogleTokenVerifier google,
     IMailEventPublisher mailEventPublisher,
     IPasswordResetStore passwordResetStore,
     ILoginOtpStore loginOtpStore,
     IConfiguration configuration,
     IMediaGrpcClientService mediaClient) : IAuthService
 {
+    private const string TwoFactorTicket = "two-factor-ticket";
+
     public async Task<ServiceResult<AuthToken>> LoginAsync(
         LoginCredential request,
         CancellationToken cancellationToken = default)
     {
         var mode = string.IsNullOrWhiteSpace(request.Mode) ? "password" : request.Mode.ToLowerInvariant();
+        if (mode == "two_factor") return await FinishTwoFactorAsync(request, cancellationToken);
         if (mode != "password" && mode != "otp")
             return ServiceResult<AuthToken>.Failure(
                 ServiceError.Unauthorized("Invalid credentials", "invalid_credentials"));
@@ -40,48 +48,141 @@ public class AuthService(
         if (user is null && mode == "password" && identifier.Contains('@'))
             user = await uow.Users.GetByEmailAsync(identifier, cancellationToken);
         if (user == null)
-            return ServiceResult<AuthToken>.Failure(
-                ServiceError.Unauthorized("Invalid credentials", "invalid_credentials"));
+            return ServiceResult<AuthToken>.Failure(mode == "password"
+                ? (await credentials.CheckPasswordAsync(null, identifier, request.Password, cancellationToken))!
+                : ServiceError.Unauthorized("Invalid credentials", "invalid_credentials"));
 
         if (!user.IsActive || user.DeletedAt != null)
             return ServiceResult<AuthToken>.Failure(
                 ServiceError.Unauthorized("Account is disabled", "account_disabled"));
 
-        if (mode == "password" && !PasswordHasher.Verify(request.Password, user.PasswordHash))
-            return ServiceResult<AuthToken>.Failure(
-                ServiceError.Unauthorized("Invalid credentials", "invalid_credentials"));
+        if (mode == "password" && await credentials.CheckPasswordAsync(
+                user, identifier, request.Password, cancellationToken) is { } error)
+            return ServiceResult<AuthToken>.Failure(error);
         if (mode == "otp" && (request.Code.Length != 6 || !request.Code.All(char.IsAsciiDigit) ||
             !await loginOtpStore.ConsumeAsync(user.Id, request.Code, cancellationToken)))
             return ServiceResult<AuthToken>.Failure(
                 ServiceError.Unauthorized("Invalid credentials", "invalid_credentials"));
 
-        user.LastLoginAt = DateTime.UtcNow;
-
-        var permissions = await uow.RolePermissions.GetPermissionMaskByUserIdAsync(user.Id, cancellationToken);
-        var hasGrantAll = await uow.RolePermissions.HasFullAccessAsync(user.Id, cancellationToken);
-        var roleNames = await GetRoleNamesAsync(user.Id, cancellationToken);
-        var accessToken = jwtService.GenerateAccessToken(
-            user.Id, user.Username, user.Email, permissions, hasGrantAll, user.DisplayName, roleNames);
-
-        var refreshTokenStr = TokenGenerator.GenerateRefreshToken();
-        var refreshToken = new RefreshTokenEntity
-        {
-            UserId = user.Id,
-            TokenHash = TokenGenerator.HashToken(refreshTokenStr),
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            CreatedAt = DateTime.UtcNow,
-            CreatedByIp = request.IpAddress
-        };
-        await uow.RefreshTokens.AddAsync(refreshToken, cancellationToken);
-        await uow.SaveChangesAsync(cancellationToken);
-
-        return ServiceResult<AuthToken>.Success(new AuthToken
-        {
-            AccessToken = accessToken,
-            RefreshToken = refreshTokenStr,
-            ExpiresIn = 900
-        });
+        return await CompleteAsync(user, request.IpAddress, cancellationToken);
     }
+
+    /// <summary>Starts the session, or asks for the code of the authenticator app first.</summary>
+    private async Task<ServiceResult<AuthToken>> CompleteAsync(
+        UserEntity user, string ipAddress, CancellationToken cancellationToken)
+    {
+        if (await uow.TwoFactors.Query().AnyAsync(
+                item => item.UserId == user.Id && item.EnabledAt != null, cancellationToken))
+            return ServiceResult<AuthToken>.Success(new AuthToken
+            {
+                TwoFactorTicket = await tokens.CreateAsync(
+                    TwoFactorTicket, user.Id.ToString(), TimeSpan.FromMinutes(5), cancellationToken)
+            });
+        return ServiceResult<AuthToken>.Success(await sessions.StartAsync(user, ipAddress, cancellationToken));
+    }
+
+    private async Task<ServiceResult<AuthToken>> FinishTwoFactorAsync(
+        LoginCredential request, CancellationToken cancellationToken)
+    {
+        var expired = ServiceResult<AuthToken>.Failure(
+            ServiceError.Unauthorized("The sign-in has expired. Start again.", "two_factor_ticket_expired"));
+        // Consumed only after the right code, so that a typing mistake does not mean starting again.
+        if (!long.TryParse(await tokens.ReadAsync(TwoFactorTicket, request.TwoFactorTicket, cancellationToken), out var userId))
+            return expired;
+        var user = await uow.Users.GetByIdAsync(userId, cancellationToken);
+        var twoFactor = await uow.TwoFactors.Query().AsNoTracking().FirstOrDefaultAsync(
+            item => item.UserId == userId && item.EnabledAt != null, cancellationToken);
+        if (user is not { IsActive: true, DeletedAt: null } || twoFactor == null) return expired;
+        if (await credentials.CheckTwoFactorAsync(twoFactor, request.Code, cancellationToken) is { } error)
+            return ServiceResult<AuthToken>.Failure(error);
+        if (await tokens.ConsumeAsync(TwoFactorTicket, request.TwoFactorTicket, cancellationToken) == null) return expired;
+        return ServiceResult<AuthToken>.Success(await sessions.StartAsync(user, request.IpAddress, cancellationToken));
+    }
+
+    public async Task<ServiceResult<AuthToken>> LoginWithGoogleAsync(
+        GoogleCredential request,
+        CancellationToken cancellationToken = default)
+    {
+        if (await google.VerifyAsync(request.IdToken, cancellationToken) is not { } identity)
+            return ServiceResult<AuthToken>.Failure(
+                ServiceError.Unauthorized("Google did not confirm this account", "invalid_google_token"));
+
+        var login = await uow.ExternalLogins.Query().AsNoTracking().FirstOrDefaultAsync(
+            item => item.Provider == ExternalLoginEntity.Google && item.Subject == identity.Subject, cancellationToken);
+        // Deleted accounts too: their address is still taken.
+        var user = login != null
+            ? await uow.Users.Query().IgnoreQueryFilters().FirstOrDefaultAsync(item => item.Id == login.UserId, cancellationToken)
+            : await uow.Users.Query().IgnoreQueryFilters()
+                .FirstOrDefaultAsync(item => item.Email.ToLower() == identity.Email, cancellationToken);
+        if (user is { IsActive: false } or { DeletedAt: not null })
+            return ServiceResult<AuthToken>.Failure(
+                ServiceError.Unauthorized("Account is disabled", "account_disabled"));
+
+        if (user == null)
+        {
+            if (await IsRegistrationClosedAsync(cancellationToken))
+                return ServiceResult<AuthToken>.Failure(
+                    ServiceError.Forbidden("Registration is currently disabled", "registration_disabled"));
+            if (identity.Email.Length > 50)
+                return ServiceResult<AuthToken>.Failure(
+                    ServiceError.Validation("The e-mail address is too long", "email", "email_too_long"));
+            user = await uow.Users.AddAsync(new UserEntity
+            {
+                Email = identity.Email,
+                Username = await FreeUsernameAsync(identity.Email, cancellationToken),
+                DisplayName = identity.Name.Length == 0
+                    ? identity.Email.Split('@')[0]
+                    : identity.Name[..Math.Min(identity.Name.Length, 150)],
+                // Nobody knows it. The person can set one with "forgot password".
+                PasswordHash = PasswordHasher.Hash(TokenGenerator.GenerateRefreshToken()),
+                IsActive = true,
+                IsEmailConfirmed = true,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            }, cancellationToken);
+            await uow.SaveChangesAsync(cancellationToken);
+        }
+        else if (login == null && !user.IsEmailConfirmed)
+        {
+            // Somebody else may have registered with this address and wait for its owner to come.
+            user.PasswordHash = PasswordHasher.Hash(TokenGenerator.GenerateRefreshToken());
+            user.IsEmailConfirmed = true;
+            user.UpdatedAt = DateTime.UtcNow;
+            await uow.RefreshTokens.RevokeAllAsync(user.Id, cancellationToken);
+            await uow.TwoFactors.Query().Where(item => item.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+            await uow.ExternalLogins.Query().Where(item => item.UserId == user.Id).ExecuteDeleteAsync(cancellationToken);
+        }
+
+        if (login == null)
+        {
+            await uow.ExternalLogins.AddAsync(new ExternalLoginEntity
+            {
+                Provider = ExternalLoginEntity.Google,
+                Subject = identity.Subject,
+                UserId = user.Id,
+                CreatedAt = DateTime.UtcNow
+            }, cancellationToken);
+            await uow.SaveChangesAsync(cancellationToken);
+        }
+        return await CompleteAsync(user, request.IpAddress, cancellationToken);
+    }
+
+    private async Task<string> FreeUsernameAsync(string email, CancellationToken cancellationToken)
+    {
+        var name = NotInUsername().Replace(email.Split('@')[0], string.Empty);
+        name = name.Length == 0 ? "reader" : name[..Math.Min(name.Length, 20)];
+        var candidate = name;
+        while (await uow.Users.Query().IgnoreQueryFilters().AnyAsync(user => user.Username == candidate, cancellationToken))
+            candidate = $"{name}{RandomNumberGenerator.GetInt32(1_000, 10_000_000)}";
+        return candidate;
+    }
+
+    [GeneratedRegex("[^a-z0-9._-]")]
+    private static partial Regex NotInUsername();
+
+    private async Task<bool> IsRegistrationClosedAsync(CancellationToken cancellationToken) =>
+        bool.TryParse((await uow.Settings.GetByKeyAsync(SettingKeys.RegistrationEnabled, cancellationToken))?.Value,
+            out var enabled) && !enabled;
 
     public async Task<ServiceResult<LoginOtpChallenge>> RequestLoginOtpAsync(
         LoginOtpTarget request,
@@ -115,12 +216,7 @@ public class AuthService(
             return ServiceResult<RegisteredUser>.Failure(
                 ServiceError.Validation("Password must contain at least 8 characters", "password", "weak_password"));
 
-        var registrationSetting = await uow.Settings.GetByKeyAsync(
-            SettingKeys.RegistrationEnabled,
-            cancellationToken);
-        if (registrationSetting != null &&
-            bool.TryParse(registrationSetting.Value, out var registrationEnabled) &&
-            !registrationEnabled)
+        if (await IsRegistrationClosedAsync(cancellationToken))
         {
             return ServiceResult<RegisteredUser>.Failure(
                 ServiceError.Forbidden("Registration is currently disabled", "registration_disabled"));
@@ -178,6 +274,8 @@ public class AuthService(
                 // Registration has already persisted; report the failed optional avatar separately.
             }
         }
+
+        await confirmations.TrySendAsync(user, cancellationToken);
 
         return ServiceResult<RegisteredUser>.Success(new RegisteredUser
         {
@@ -249,6 +347,7 @@ public class AuthService(
         // Whoever knew the old password may still be signed in.
         await uow.RefreshTokens.RevokeAllAsync(user.Id, cancellationToken);
         await uow.SaveChangesAsync(cancellationToken);
+        await credentials.ForgetPasswordAttemptsAsync(user.Id, cancellationToken);
         return ServiceResult<PasswordResetChallenge>.Success(new PasswordResetChallenge { Success = true });
     }
 
@@ -278,32 +377,8 @@ public class AuthService(
 
         await uow.RefreshTokens.RevokeAsync(storedToken, request.IpAddress, newRefreshTokenHash);
 
-        // Create new refresh token
-        var newToken = new RefreshTokenEntity
-        {
-            UserId = storedToken.UserId,
-            TokenHash = newRefreshTokenHash,
-            ExpiresAt = DateTime.UtcNow.AddDays(7),
-            CreatedAt = DateTime.UtcNow,
-            CreatedByIp = request.IpAddress
-        };
-        await uow.RefreshTokens.AddAsync(newToken, cancellationToken);
-
-        // Get user permissions for new access token
-        var permissions = await uow.RolePermissions.GetPermissionMaskByUserIdAsync(user.Id, cancellationToken);
-        var hasGrantAll = await uow.RolePermissions.HasFullAccessAsync(user.Id, cancellationToken);
-        var roleNames = await GetRoleNamesAsync(user.Id, cancellationToken);
-        var accessToken = jwtService.GenerateAccessToken(
-            user.Id, user.Username, user.Email, permissions, hasGrantAll, user.DisplayName, roleNames);
-
-        await uow.SaveChangesAsync(cancellationToken);
-
-        return ServiceResult<AuthToken>.Success(new AuthToken
-        {
-            AccessToken = accessToken,
-            RefreshToken = newRefreshTokenStr,
-            ExpiresIn = 900
-        });
+        return ServiceResult<AuthToken>.Success(
+            await sessions.IssueAsync(user, newRefreshTokenStr, request.IpAddress, cancellationToken));
     }
 
     public async Task<ServiceResult<LogoutResult>> LogoutAsync(
@@ -319,13 +394,4 @@ public class AuthService(
         }
         return ServiceResult<LogoutResult>.Success(new LogoutResult { Success = true });
     }
-
-    private async Task<List<string>> GetRoleNamesAsync(long userId, CancellationToken cancellationToken) =>
-        await uow.Users.Query().AsNoTracking()
-            .Where(user => user.Id == userId)
-            .SelectMany(user => user.UserRoles)
-            .Where(userRole => userRole.Role.IsActive && userRole.Role.DeletedAt == null)
-            .Select(userRole => userRole.Role.Name)
-            .Distinct()
-            .ToListAsync(cancellationToken);
 }

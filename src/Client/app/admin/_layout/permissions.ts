@@ -1,4 +1,4 @@
-import { readJwtPayload, type JwtPayload } from "@/libs/jwt";
+import { readJwtPayload, tokenUserId, type JwtPayload } from "@/libs/jwt";
 
 export const ACTION_BITS = {
   read: 1,
@@ -13,6 +13,7 @@ export interface AdminAccess {
   permissionMasks: Record<string, number>;
   username: string;
   roles: string[];
+  userId?: number;
 }
 
 const ADMIN_ROUTE_PERMISSIONS = [
@@ -32,6 +33,7 @@ const ADMIN_ROUTE_PERMISSIONS = [
     actionBit: ACTION_BITS.read,
   },
   { path: "/admin/posts/new", module: "posts", actionBit: ACTION_BITS.create },
+  { path: "/admin/posts/trash", module: "posts", actionBit: ACTION_BITS.delete },
   { path: "/admin/posts", module: "posts", actionBit: ACTION_BITS.read },
   { path: "/admin/comments", module: "comments", actionBit: ACTION_BITS.read },
   { path: "/admin/categories", module: "categories", actionBit: ACTION_BITS.read },
@@ -42,6 +44,7 @@ const ADMIN_ROUTE_PERMISSIONS = [
   { path: "/admin/users", module: "users", actionBit: ACTION_BITS.read },
   { path: "/admin/roles", module: "roles", actionBit: ACTION_BITS.read },
   { path: "/admin/permissions", module: "roles", actionBit: ACTION_BITS.read },
+  { path: "/admin/audit-logs", module: "audit_logs", actionBit: ACTION_BITS.read },
   {
     path: "/admin/newsletter-subscriptions",
     module: "notifications",
@@ -88,6 +91,7 @@ export function parseAdminAccessToken(token: string): AdminAccess | null {
     permissionMasks,
     username: String(payload.unique_name ?? payload.name ?? payload["http://schemas.xmlsoap.org/ws/2005/05/identity/claims/name"] ?? ""),
     roles: [payload.role ?? payload["http://schemas.microsoft.com/ws/2008/06/identity/claims/role"] ?? []].flat().filter((value): value is string => typeof value === "string"),
+    userId: Number(tokenUserId(token)) || undefined,
   };
 }
 
@@ -101,6 +105,12 @@ export function hasPermission(
 
   const mask = access.permissionMasks[moduleKey.toLowerCase()] ?? 0;
   return (mask & actionBit) === actionBit;
+}
+
+/** Authors work on their own posts. The publish right covers the posts of everybody. */
+export function canManagePost(access: AdminAccess | null, post: { authorId?: number }, actionBit: number) {
+  return hasPermission(access, "posts", actionBit) &&
+    (hasPermission(access, "posts", ACTION_BITS.publish) || (!!access?.userId && access.userId === post.authorId));
 }
 
 /** Giving a role changes the account as well, so the server asks for both update rights. */

@@ -12,9 +12,31 @@ public class NotificationDbContext : DbContext
     public DbSet<NewsletterSubscriptionEntity> NewsletterSubscriptions => Set<NewsletterSubscriptionEntity>();
     public DbSet<BroadcastDelivery> BroadcastDeliveries => Set<BroadcastDelivery>();
     public DbSet<BroadcastInteraction> BroadcastInteractions => Set<BroadcastInteraction>();
+    public DbSet<UserNotificationEntity> UserNotifications => Set<UserNotificationEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<UserNotificationEntity>(entity =>
+        {
+            entity.ToTable("user_notifications");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.RecipientId).HasColumnName("recipient_id");
+            entity.Property(e => e.EventId).HasColumnName("event_id").HasMaxLength(100);
+            entity.Property(e => e.Kind).HasColumnName("kind").HasMaxLength(30);
+            entity.Property(e => e.ActorName).HasColumnName("actor_name").HasMaxLength(150);
+            entity.Property(e => e.Title).HasColumnName("title").HasMaxLength(255);
+            entity.Property(e => e.Url).HasColumnName("url").HasMaxLength(500);
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.ReadAt).HasColumnName("read_at");
+            entity.HasIndex(e => new { e.RecipientId, e.EventId }).IsUnique()
+                .HasDatabaseName("ux_user_notifications_event");
+            entity.HasIndex(e => new { e.RecipientId, e.Id }).IsDescending(false, true)
+                .HasDatabaseName("idx_user_notifications_recipient");
+            entity.HasIndex(e => e.RecipientId).HasFilter("read_at IS NULL")
+                .HasDatabaseName("idx_user_notifications_unread");
+        });
+
         modelBuilder.Entity<BroadcastDelivery>(entity =>
         {
             entity.ToTable("broadcast_deliveries");

@@ -6,7 +6,7 @@ import { MediaImage } from "@/components/common/MediaImage";
 import {
   ArrowRightOutlined, BookOutlined, CalendarOutlined, CameraOutlined,
   DashboardOutlined, EditOutlined, HistoryOutlined, MailOutlined,
-  RightOutlined, TeamOutlined, UserOutlined,
+  RightOutlined, SafetyCertificateOutlined, TeamOutlined, UserOutlined,
 } from "@ant-design/icons";
 import { useSiteSettings } from "@/services/settingsService";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -82,11 +82,13 @@ function Identity({ user }: { user: CurrentUserProfile }) {
         </div>
         {user.bio && <p className="max-w-xl text-[15px] leading-relaxed whitespace-pre-line">{user.bio}</p>}
         <div className="flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13px] text-text-secondary sm:justify-start">
-          {user.email && <span className="inline-flex min-w-0 items-center gap-2"><MailOutlined aria-hidden />{user.email}</span>}
+          {user.email && <span className="inline-flex min-w-0 flex-wrap items-center gap-2"><MailOutlined aria-hidden />{user.email}
+            {!user.isEmailConfirmed && <Link href="/ca-nhan/bao-mat" className="font-semibold text-primary-ink! hover:underline">{locale === "en" ? "Confirm address" : "Xác nhận email"}</Link>}</span>}
           {!Number.isNaN(joined.getTime()) && <span className="inline-flex items-center gap-2"><CalendarOutlined aria-hidden />{dict.profile.joinedFrom} {joined.toLocaleDateString(locale, { month: "long", year: "numeric" })}</span>}
         </div>
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1 pt-1 sm:justify-start">
           <Link href="/ca-nhan/edit" className={action}><EditOutlined aria-hidden />{dict.profile.editProfile}</Link>
+          <Link href="/ca-nhan/bao-mat" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-ink! hover:underline"><SafetyCertificateOutlined aria-hidden />{locale === "en" ? "Security and account" : "Bảo mật và tài khoản"}</Link>
           {admin && <Link href="/admin" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-primary-ink! hover:underline"><DashboardOutlined aria-hidden />{dict.profile.systemAdmin}</Link>}
         </div>
       </div>

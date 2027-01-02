@@ -59,7 +59,9 @@ tar -czf "$work_dir/release.tar.gz" \
     _register_cdc.sh \
     _init_elasticsearch.sh \
     observability \
-    scripts/deploy-production.sh
+    scripts/deploy-production.sh \
+    scripts/backup-postgres.sh \
+    scripts/restore-postgres.sh
 
 on_vps "mkdir -p '$deploy_path' && tar -xzf - -C '$deploy_path'" < "$work_dir/release.tar.gz"
 printf '%s' "$REGISTRY_PASSWORD" |

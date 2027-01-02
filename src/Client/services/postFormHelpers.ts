@@ -133,6 +133,8 @@ function arraysEqual(a: number[], b: number[]): boolean {
   return a.every((val, idx) => val === b[idx]);
 }
 
+const time = (value?: string | null) => value ? new Date(value).getTime() : 0;
+
 export function hasPostEditorUnsavedChanges(
   initial: PostFormValues,
   current: PostFormValues
@@ -144,6 +146,11 @@ export function hasPostEditorUnsavedChanges(
   if ((initial.status ?? "draft").toLowerCase() !== (current.status ?? "draft").toLowerCase()) {
     return true;
   }
+
+  if (Number(initial.coverMediaId ?? 0) !== Number(current.coverMediaId ?? 0)) return true;
+  if ((initial.seoTitle ?? "") !== (current.seoTitle ?? "")) return true;
+  if ((initial.seoDescription ?? "") !== (current.seoDescription ?? "")) return true;
+  if (time(initial.publishAt) !== time(current.publishAt)) return true;
 
   const initialCategory = initial.categoryId ? Number(initial.categoryId) : undefined;
   const currentCategory = current.categoryId ? Number(current.categoryId) : undefined;
@@ -161,11 +168,31 @@ export function hasPostEditorUnsavedChanges(
   return false;
 }
 
-export type PostSaveAction = "draft" | "publish" | "keep";
+export type PostSaveAction = "draft" | "publish" | "keep" | "archive";
 
 /** People without the publish permission save with "keep", because the server refuses a new status. */
 export function statusAfterSave(action: PostSaveAction, current?: string) {
-  return action === "keep" ? current : action === "draft" ? "draft" : "published";
+  return action === "keep" ? current : action === "draft" ? "draft" : action === "archive" ? "archived" : "published";
+}
+
+export type PostState = "draft" | "scheduled" | "published" | "archived";
+
+/** A scheduled post is a published one whose moment has not come yet. */
+export function postState(post: { status?: string; publishedAt?: string | null }, now = Date.now()): PostState {
+  const status = post.status?.toLowerCase();
+  if (status === "archived") return "archived";
+  if (status !== "published") return "draft";
+  return time(post.publishedAt) > now ? "scheduled" : "published";
+}
+
+/** The server publishes at once when it is asked for a moment that has passed. */
+const PUBLISH_NOW = new Date(0).toISOString();
+
+/** What to send as the publication time. Nothing keeps the time that the post has. */
+export function publicationTime(action: PostSaveAction, chosen: string | null | undefined, before: PostState) {
+  if (action !== "publish") return undefined;
+  if (chosen) return chosen;
+  return before === "scheduled" ? PUBLISH_NOW : undefined;
 }
 
 export function mapPostToFormValues(post: PostDto) {
@@ -180,6 +207,10 @@ export function mapPostToFormValues(post: PostDto) {
     tagIds: post.tags?.map((tag) => Number(tag.id)) || [],
     seriesIds: post.series?.map((s) => Number(s.id)) || [],
     isFeatured: post.isFeatured ?? false,
+    coverMediaId: post.coverMediaId || undefined,
+    seoTitle: post.seoTitle ?? "",
+    seoDescription: post.seoDescription ?? "",
+    publishAt: postState(post) === "scheduled" ? post.publishedAt ?? undefined : undefined,
     contentType: "markdown",
   };
 }
@@ -194,6 +225,11 @@ export interface PostFormValues {
   tagIds?: Array<number | string>;
   seriesIds?: Array<number | string>;
   isFeatured?: boolean;
+  coverMediaId?: number | null;
+  seoTitle?: string;
+  seoDescription?: string;
+  /** Moment in the future at which the post appears. */
+  publishAt?: string | null;
 }
 
 export function mapFormValuesToCreatePayload(values: PostFormValues): CreatePostRequest & { status: string } {
@@ -206,6 +242,10 @@ export function mapFormValuesToCreatePayload(values: PostFormValues): CreatePost
     categoryId: values.categoryId ? Number(values.categoryId) : 0,
     isFeatured: values.isFeatured ?? false,
     contentType: "markdown",
+    coverMediaId: Number(values.coverMediaId ?? 0),
+    seoTitle: values.seoTitle?.trim() ?? "",
+    seoDescription: values.seoDescription?.trim() ?? "",
+    publishAt: values.publishAt ?? undefined,
     tagIds: Array.isArray(values.tagIds) ? values.tagIds.map(Number) : [],
     seriesIds: Array.isArray(values.seriesIds) ? values.seriesIds.map(Number) : [],
   };
@@ -224,6 +264,11 @@ export function mapFormValuesToUpdatePayload(
     status: values.status,
     categoryId: values.categoryId ? Number(values.categoryId) : undefined,
     isFeatured: values.isFeatured,
+    // Zero and empty text clear the field on the server.
+    coverMediaId: Number(values.coverMediaId ?? 0),
+    seoTitle: values.seoTitle?.trim() ?? "",
+    seoDescription: values.seoDescription?.trim() ?? "",
+    publishAt: values.publishAt ?? undefined,
     tagIds: Array.isArray(values.tagIds) ? values.tagIds.map(Number) : [],
     seriesIds: Array.isArray(values.seriesIds) ? values.seriesIds.map(Number) : [],
   };

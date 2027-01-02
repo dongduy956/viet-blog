@@ -12,6 +12,8 @@ public static class MailEventActions
     public const string ResetPassword = "reset_password";
     public const string LoginOtp = "login_otp";
     public const string Broadcast = "broadcast";
+    public const string ConfirmEmail = "confirm_email";
+    public const string ConfirmNewsletter = "confirm_newsletter";
 }
 
 public sealed record MailEvent(
@@ -26,7 +28,13 @@ public sealed record MailEvent(
 [JsonDerivedType(typeof(LoginOtpMailData), MailEventActions.LoginOtp)]
 [JsonDerivedType(typeof(ResetPasswordMailData), MailEventActions.ResetPassword)]
 [JsonDerivedType(typeof(BroadcastMailData), MailEventActions.Broadcast)]
+[JsonDerivedType(typeof(ConfirmEmailMailData), MailEventActions.ConfirmEmail)]
+[JsonDerivedType(typeof(ConfirmNewsletterMailData), MailEventActions.ConfirmNewsletter)]
 public abstract record MailEventData;
+
+public sealed record ConfirmEmailMailData(string ConfirmUrl, int ExpiresInHours) : MailEventData;
+
+public sealed record ConfirmNewsletterMailData(string ConfirmUrl) : MailEventData;
 
 public sealed record LoginOtpMailData(
     string OtpCode,
