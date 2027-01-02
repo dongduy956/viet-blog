@@ -14,6 +14,8 @@ $schemas = @(
     @('Post', 'category_search.avsc'),
     @('Post', 'tag_search.avsc'),
     @('Post', 'series_search.avsc'),
+    @('Post', 'short_link_search.avsc'),
+    @('Post', 'short_link_click.avsc'),
     @('Media', 'media_file_search.avsc'),
     @('Notification', 'newsletter_subscription.avsc'),
     @('Notification', 'telegram_subscription.avsc'),

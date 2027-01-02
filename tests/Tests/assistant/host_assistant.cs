@@ -117,7 +117,7 @@ public class host_assistant : IDisposable
 
     public static readonly string[] AllPermissions =
     [
-        "posts:31", "categories:15", "tags:15", "series:15", "media:15", "comments:15", "users:15", "roles:15",
+        "short_links:15", "posts:31", "categories:15", "tags:15", "series:15", "media:15", "comments:15", "users:15", "roles:15",
         "notifications:15", "settings:15"
     ];
 
@@ -165,6 +165,7 @@ public class host_assistant : IDisposable
         app.MapGrpcService<FakeCategories>();
         app.MapGrpcService<FakeTags>();
         app.MapGrpcService<FakeSeries>();
+        app.MapGrpcService<FakeShortLinks>();
         app.MapGrpcService<FakeMedia>();
         app.MapGrpcService<FakeNotifications>();
         app.MapGrpcService<FakeJobs>();
@@ -207,6 +208,7 @@ internal class AssistantWeb(
                 nameof(RoleGrpcService.RoleGrpcServiceClient), nameof(PermissionGrpcService.PermissionGrpcServiceClient),
                 nameof(PostGrpcService.PostGrpcServiceClient), nameof(CategoryGrpcService.CategoryGrpcServiceClient),
                 nameof(TagGrpcService.TagGrpcServiceClient), nameof(SeriesGrpcService.SeriesGrpcServiceClient),
+                nameof(ShortLinkGrpcService.ShortLinkGrpcServiceClient),
                 nameof(MediaGrpcService.MediaGrpcServiceClient), nameof(NotificationGrpcService.NotificationGrpcServiceClient),
                 nameof(JobGrpcService.JobGrpcServiceClient), nameof(ReportingGrpcService.ReportingGrpcServiceClient),
                 .. SystemTools.CheckedServices.Select(SystemTools.HealthClientName)
@@ -345,6 +347,7 @@ public sealed class FakeRoles : RoleGrpcService.RoleGrpcServiceBase;
 public sealed class FakePermissions : PermissionGrpcService.PermissionGrpcServiceBase;
 public sealed class FakeCategories : CategoryGrpcService.CategoryGrpcServiceBase;
 public sealed class FakeTags : TagGrpcService.TagGrpcServiceBase;
+public sealed class FakeShortLinks : ShortLinkGrpcService.ShortLinkGrpcServiceBase;
 public sealed class FakeSeries : SeriesGrpcService.SeriesGrpcServiceBase;
 public sealed class FakeMedia : MediaGrpcService.MediaGrpcServiceBase;
 public sealed class FakeNotifications : NotificationGrpcService.NotificationGrpcServiceBase;

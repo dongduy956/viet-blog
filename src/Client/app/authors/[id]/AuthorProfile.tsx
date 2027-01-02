@@ -11,6 +11,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import type { PublicUserProfileMessage } from "@/libs/api";
 import { AVATAR_PLACEHOLDER } from "@/libs/publicContent";
+import { copyText, shareUrl } from "@/libs/shareLink";
 import { useFollowingUserIds, useFollowUser, useUnfollowUser } from "@/services/userService";
 import type { PublicContentOverview } from "@/services/publicContentService";
 
@@ -88,7 +89,7 @@ export function AuthorProfile({ author, overview, refresh }: {
 
   async function copyProfile() {
     try {
-      await navigator.clipboard.writeText(window.location.origin + window.location.pathname);
+      await copyText(shareUrl({ authorId: author.id }, window.location.origin + window.location.pathname));
       message.success(dict.authors.profileCopied);
     } catch {
       message.error(dict.common.copyLinkError);

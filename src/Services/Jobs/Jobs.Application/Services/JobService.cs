@@ -207,6 +207,33 @@ public sealed class JobService(
             "tags", grpcRequest, request.Format, cancellationToken);
     }
 
+    public async Task<ServiceResult<JobRecord>> CreateShortLinkExportAsync(
+        ShortLinkExportParams request, CancellationToken cancellationToken = default)
+    {
+        var permissionError = GetReadPermissionError("short_links", out var userId);
+        if (permissionError != null)
+            return ServiceResult<JobRecord>.Failure(permissionError);
+
+        var search = NormalizeSearch(request.Search);
+        var format = NormalizeFormat(request.Format);
+        var validationError = ValidateExport(search, format, null, null)
+            ?? (request.Status is not ("" or "active" or "disabled" or "expired") ? "Invalid link status." :
+                request.TargetType is not ("" or "post" or "author" or "url") ? "Invalid link target type." :
+                request.Origin is not ("" or "admin" or "share") ? "Invalid link origin." : null);
+        if (validationError != null) return InvalidExport(validationError);
+
+        var grpcRequest = new ShortLinkParams
+        {
+            Search = search ?? string.Empty,
+            Status = request.Status,
+            TargetType = request.TargetType,
+            Origin = request.Origin
+        };
+        if (request.HasHasPassword) grpcRequest.HasPassword = request.HasPassword;
+        return await AddExportResponseAsync(
+            "short_links", format, options.Value.PostSourceUrl, grpcRequest, userId, cancellationToken);
+    }
+
     public async Task<ServiceResult<JobRecord>> CreateNewsletterSubscriptionExportAsync(
         NewsletterSubscriptionExportParams request,
         CancellationToken cancellationToken = default)

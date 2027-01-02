@@ -4,6 +4,7 @@ import type {
   AdminContentDashboard,
   AdminIdentityDashboard,
   AdminMediaDashboard,
+  AdminShortLinkDashboard,
   AdminNotificationDashboard,
   SystemHealth,
   TransferSummary,
@@ -193,6 +194,19 @@ export function broadcastsVerdict(
     text: vi
       ? `Có ${formatNumber(receiving, locale)} lượt đăng ký đang nhận tin, không có đợt gửi nào lỗi.`
       : `${formatNumber(receiving, locale)} active subscriptions, no failed broadcasts.`,
+  };
+}
+
+export function shortLinksVerdict(data: AdminShortLinkDashboard, days: number, locale: Locale): Verdict {
+  const vi = locale === "vi";
+  if (!data.totalLinks) return { tone: "info", text: vi ? "Chưa có link rút gọn." : "No short links yet." };
+  const active = formatNumber(data.activeLinks, locale);
+  const opens = formatNumber(data.opensInPeriod, locale);
+  return {
+    tone: data.activeLinks ? "good" : "info",
+    text: vi
+      ? `${active} link đang bật và còn hạn. Có ${opens} lượt mở trong ${days} ngày qua.`
+      : `${active} active links. ${opens} opens over the last ${days} days.`,
   };
 }
 

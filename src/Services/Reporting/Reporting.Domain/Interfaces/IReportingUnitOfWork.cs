@@ -12,6 +12,8 @@ public interface IReportingUnitOfWork : IUnitOfWork
     IRepository<ReportPostViewEntity> PostViews { get; }
     IRepository<ReportCategoryEntity> Categories { get; }
     IRepository<ReportTagEntity> Tags { get; }
+    IRepository<ReportShortLinkClickEntity> ShortLinkClicks { get; }
+    IRepository<ReportShortLinkEntity> ShortLinks { get; }
     IRepository<ReportSeriesEntity> Series { get; }
     IRepository<ReportMediaFileEntity> MediaFiles { get; }
     IRepository<ReportNewsletterSubscriptionEntity> NewsletterSubscriptions { get; }

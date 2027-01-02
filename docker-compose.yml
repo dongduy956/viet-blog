@@ -221,6 +221,7 @@ services:
             - Kafka__BootstrapServers=kafka:29092
             - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
             - PostSearch__ElasticSearch=http://elasticsearch:9200
+            - "ShortLinks__PublicUrl=${SHORT_LINK_PUBLIC_URL:-${IMPORT_ALLOWED_ORIGIN:-}}"
             - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5002
             - OTEL_SERVICE_NAME=post
             - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317

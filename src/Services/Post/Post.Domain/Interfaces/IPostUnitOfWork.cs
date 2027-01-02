@@ -12,5 +12,6 @@ public interface IPostUnitOfWork : IUnitOfWork
     ISeriesRepository Series { get; }
     ISavedPostRepository SavedPosts { get; }
     IPostViewRepository PostViews { get; }
+    IShortLinkRepository ShortLinks { get; }
     IImportBatchReceiptRepository ImportBatchReceipts { get; }
 }

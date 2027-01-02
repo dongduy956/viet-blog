@@ -1,0 +1,35 @@
+{
+  "namespace": "Post.Infrastructure.Sinks.Avro",
+  "name": "ShortLinkSearch",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "Code", "type": "string" },
+    { "name": "TargetType", "type": "string" },
+    { "name": "TargetId", "type": ["null", "long"], "default": null },
+    { "name": "TargetUrl", "type": ["null", "string"], "default": null },
+    { "name": "TargetLabel", "type": ["null", "string"], "default": null },
+    { "name": "TargetSlug", "type": ["null", "string"], "default": null },
+    { "name": "IsShared", "type": "boolean" },
+    { "name": "Note", "type": ["null", "string"], "default": null },
+    { "name": "UtmSource", "type": ["null", "string"], "default": null },
+    { "name": "UtmMedium", "type": ["null", "string"], "default": null },
+    { "name": "UtmCampaign", "type": ["null", "string"], "default": null },
+    { "name": "HasPassword", "type": "boolean" },
+    { "name": "ExpiresAt", "type": ["null", "long"], "default": null },
+    { "name": "IsActive", "type": "boolean" },
+    { "name": "ClickCount", "type": "long" },
+    { "name": "CreatedBy", "type": ["null", "long"], "default": null },
+    { "name": "CreatedAt", "type": "long" },
+    { "name": "UpdatedAt", "type": "long" },
+    {
+      "name": "ActionType",
+      "type": {
+        "type": "enum",
+        "name": "ShortLinkActionType",
+        "symbols": ["Create", "Update", "Init"],
+        "default": "Update"
+      }
+    }
+  ]
+}

@@ -42,6 +42,16 @@ describe("admin menu permission filtering", () => {
     expect(keys).not.toContain("/admin/permissions");
     expect(keys).not.toContain("/admin/newsletter-subscriptions");
     expect(keys).not.toContain("/admin/telegram-subscriptions");
+    expect(keys).not.toContain("/admin/short-links");
+  });
+
+  test("short links need their own permission and stay selected on a detail page", () => {
+    const access = { grantAllPermissions: false, permissionMasks: { short_links: 1 } } as unknown as AdminAccess;
+
+    expect(collectKeys(getMenuItems(access))).toContain("/admin/short-links");
+    expect(collectKeys(getRailMenuItems(access))).toContain("/admin/short-links");
+    expect(getAdminCommandItems(access).map((item) => item.href)).toContain("/admin/short-links");
+    expect(resolveSelectedMenuKey("/admin/short-links/12")).toBe("/admin/short-links");
   });
 
   test("grant-all access sees all permission-controlled menu entries", () => {
@@ -113,11 +123,13 @@ describe("admin menu permission filtering", () => {
   });
 
   test("each report is offered only to people who can read its data", () => {
-    const all = ["posts", "comments", "members", "broadcasts", "media", "system"].map(key => "/admin/reports/" + key);
+    const all = ["posts", "comments", "members", "broadcasts", "short-links", "media", "system"].map(key => "/admin/reports/" + key);
     for (const [masks, hrefs] of [
       [{ posts: 1, comments: 2 }, ["/admin/reports/posts"]],
       [{ users: 1, settings: 1 }, ["/admin/reports/members", "/admin/reports/system"]],
-      [{ posts: 1, comments: 1, users: 1, notifications: 1, media: 1, settings: 1 }, all],
+      [{ posts: 1, comments: 1, users: 1, notifications: 1, short_links: 1, media: 1, settings: 1 }, all],
+      [{ short_links: 1 }, ["/admin/reports/short-links"]],
+      [{ short_links: 2 }, []],
       [{ tags: 1 }, []],
     ] as const) {
       const access: AdminAccess = { grantAllPermissions: false, permissionMasks: masks, username: "reader", roles: [] };

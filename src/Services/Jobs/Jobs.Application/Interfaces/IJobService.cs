@@ -21,6 +21,8 @@ public interface IJobService
         SeriesExportParams request, CancellationToken cancellationToken = default);
     Task<ServiceResult<JobRecord>> CreateTagExportAsync(
         TagExportParams request, CancellationToken cancellationToken = default);
+    Task<ServiceResult<JobRecord>> CreateShortLinkExportAsync(
+        ShortLinkExportParams request, CancellationToken cancellationToken = default);
     Task<ServiceResult<JobRecord>> CreateNewsletterSubscriptionExportAsync(
         NewsletterSubscriptionExportParams request,
         CancellationToken cancellationToken = default);

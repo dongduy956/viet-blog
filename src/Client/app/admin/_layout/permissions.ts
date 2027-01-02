@@ -38,6 +38,7 @@ const ADMIN_ROUTE_PERMISSIONS = [
   { path: "/admin/tags", module: "tags", actionBit: ACTION_BITS.read },
   { path: "/admin/series", module: "series", actionBit: ACTION_BITS.read },
   { path: "/admin/media", module: "media", actionBit: ACTION_BITS.read },
+  { path: "/admin/short-links", module: "short_links", actionBit: ACTION_BITS.read },
   { path: "/admin/users", module: "users", actionBit: ACTION_BITS.read },
   { path: "/admin/roles", module: "roles", actionBit: ACTION_BITS.read },
   { path: "/admin/permissions", module: "roles", actionBit: ACTION_BITS.read },
@@ -51,6 +52,7 @@ const ADMIN_ROUTE_PERMISSIONS = [
   { path: "/admin/reports/comments", module: "comments", actionBit: ACTION_BITS.read },
   { path: "/admin/reports/members", module: "users", actionBit: ACTION_BITS.read },
   { path: "/admin/reports/broadcasts", module: "notifications", actionBit: ACTION_BITS.read },
+  { path: "/admin/reports/short-links", module: "short_links", actionBit: ACTION_BITS.read },
   { path: "/admin/reports/media", module: "media", actionBit: ACTION_BITS.read },
   { path: "/admin/reports/system", module: "settings", actionBit: ACTION_BITS.read },
 ] as const;

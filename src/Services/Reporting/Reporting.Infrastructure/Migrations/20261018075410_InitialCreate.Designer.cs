@@ -501,6 +501,91 @@ namespace Reporting.Infrastructure.Migrations
                     b.ToTable("report_series", (string)null);
                 });
 
+            modelBuilder.Entity("Reporting.Domain.Entities.ReportShortLinkEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("code");
+
+                    b.Property<string>("TargetType")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("target_type");
+
+                    b.Property<bool>("IsShared")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_shared");
+
+                    b.Property<bool>("HasPassword")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_password");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("expires_at");
+
+                    b.Property<string>("UtmCampaign")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("utm_campaign");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt")
+                        .HasDatabaseName("idx_report_short_links_time");
+
+                    b.ToTable("report_short_links", (string)null);
+                });
+
+            modelBuilder.Entity("Reporting.Domain.Entities.ReportShortLinkClickEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    b.Property<long>("LinkId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("link_id");
+
+                    b.Property<DateTime>("DayStartUtc")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("day_start_utc");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Device")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("device");
+
+                    b.Property<long>("Clicks")
+                        .HasColumnType("bigint")
+                        .HasColumnName("clicks");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DayStartUtc", "LinkId")
+                        .HasDatabaseName("idx_report_short_link_clicks_time");
+
+                    b.ToTable("report_short_link_clicks", (string)null);
+                });
+
             modelBuilder.Entity("Reporting.Domain.Entities.ReportTagEntity", b =>
                 {
                     b.Property<long>("Id")

@@ -145,6 +145,46 @@ public sealed class metric_report_test(host_reporting host) : IAsyncLifetime
         return await scope.ServiceProvider.GetRequiredService<MetricReportService>().GetAsync(query);
     }
 
+    [Fact]
+    public async Task short_link_dashboard_and_metrics_count_open_days_and_ignore_deleted_links()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
+        var today = new ReportPeriod(7).Start.AddDays(6);
+        db.ShortLinks.AddRange(
+            new ReportShortLinkEntity { Id = 1, Code = "spring", TargetType = "url", CreatedAt = today.AddDays(-8),
+                HasPassword = true, IsActive = true, UtmCampaign = "sale" },
+            new ReportShortLinkEntity { Id = 2, Code = "old", TargetType = "post", CreatedAt = today,
+                IsActive = true, ExpiresAt = today, IsShared = true },
+            new ReportShortLinkEntity { Id = 3, Code = "off", CreatedAt = today, ExpiresAt = today });
+        db.ShortLinkClicks.AddRange(
+            new ReportShortLinkClickEntity { Id = 1, LinkId = 1, Clicks = 5, DayStartUtc = today, Source = "google", Device = "desktop" },
+            new ReportShortLinkClickEntity { Id = 2, LinkId = 1, Clicks = 3, DayStartUtc = today.AddDays(-7), Source = "direct", Device = "mobile" },
+            new ReportShortLinkClickEntity { Id = 3, LinkId = 99, Clicks = 10, DayStartUtc = today });
+        await db.SaveChangesAsync();
+        using var user = CurrentUserTestContext.Use(scope.ServiceProvider, ["short_links:1"]);
+        var service = scope.ServiceProvider.GetRequiredService<ShortLinkDashboardService>();
+        var data = (await service.GetAsync(new AdminShortLinkDashboardQuery { Days = 7 })).ShouldSucceed();
+        Assert.Equal((3L, 1L, 1L, 1L), (data.TotalLinks, data.ActiveLinks, data.ExpiredLinks, data.DisabledLinks));
+        Assert.Equal((1L, 1L), (data.ProtectedLinks, data.SharedLinks));
+        Assert.Equal((5L, 2L, 3L, 1L), (data.OpensInPeriod, data.CreatedInPeriod, data.PreviousTotals.Opens, data.PreviousTotals.Created));
+        Assert.Equal(7, data.Activity.Count);
+        Assert.Equal(5, data.Activity.Last().Opens);
+        Assert.Equal("/s/spring", Assert.Single(data.TopLinks).Label);
+        Assert.Equal("google", Assert.Single(data.Sources).Label);
+        Assert.Equal("desktop", Assert.Single(data.Devices).Label);
+        var query = new MetricReportQuery { Metric = "short_link_clicks", ShortLinkCode = "SPRING", From = Timestamp.FromDateTime(today) };
+        foreach (var group in new[] { "link", "source", "device", "origin", "password", "status", "campaign", "type", "day" })
+        {
+            query.GroupBy = group;
+            var result = (await RunAsync(query, "short_links:1")).ShouldSucceed();
+            Assert.Equal(5, Assert.Single(result.Rows).Value);
+        }
+        query.Metric = "short_links_created";
+        query.ShortLinkCode = "";
+        Assert.Equal(2, (await RunAsync(query, "short_links:1")).ShouldSucceed().Total);
+    }
+
     private async Task SeedAsync()
     {
         await using var scope = host.Host.Services.CreateAsyncScope();

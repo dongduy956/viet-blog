@@ -27,6 +27,9 @@ public static class ActionSamples
     [
         new("admin_comments_moderate", typeof(CommentBatchStatusUpdate), new() { ["action"] = "approve" }),
         new("admin_comments_delete", typeof(PostBatch), new() { ["status"] = "spam" }),
+        new("admin_short_links_create", typeof(ShortLinkCreation), new() { ["target"] = "https://example.org/news" }),
+        new("admin_short_links_update", typeof(ShortLinkUpdate), new() { ["code"] = "x", ["active"] = false }),
+        new("admin_short_links_delete", typeof(PostBatch), new() { ["codes"] = X }),
         new("admin_posts_create", typeof(PostCreation), new() { ["title"] = "Docker", ["content"] = "Nội dung", ["tags"] = X }),
         new("admin_posts_update", typeof(PostUpdate), new() { ["posts"] = X, ["status"] = "published" }),
         new("admin_posts_delete", typeof(PostBatch), new() { ["posts"] = X }),
@@ -91,6 +94,82 @@ public class assistant_actions_test(host_assistant host) : IAsyncLifetime
             .Where(name => name.Split('_')[^1] is "create" or "update" or "delete" or "moderate" or "start" or "stop");
 
         Assert.Equal(ActionSamples.All.Select(sample => sample.Tool).Order(), tools.Order());
+    }
+
+    [Fact]
+    public async Task chat_shortens_a_url_only_on_confirmation_and_keeps_the_generated_password_out_of_chat()
+    {
+        host.Model.Uses("admin_short_links_create", new()
+        {
+            ["target"] = "example.org/news", ["code"] = "SALE", ["utmCampaign"] = "spring",
+            ["generatePassword"] = true, ["expiresAt"] = "2099-04-30"
+        }).Says("Xem lại và xác nhận nhé.");
+        var action = Assert.Single((await AskAsync("Rút gọn example.org/news", Admin))[^1].Actions);
+        Assert.Equal(0, host.Backend.CountOf<ShortLinkCreation>());
+        Assert.Contains(action.Details, line => line.Contains("https://example.org/news"));
+        host.Backend.On("CreateShortLink", new ShortLinkDetail
+        {
+            Link = new ShortLinkRecord { Code = "sale", ShortUrl = "https://site.example/s/sale" }
+        });
+        var result = await RunAsync(action, Admin);
+        var sent = host.Backend.Sent<ShortLinkCreation>();
+        Assert.Equal(("sale", "url", "spring"), (sent.Code, sent.TargetType, sent.UtmCampaign));
+        Assert.StartsWith("2099-04-30T16:59:59.999999", sent.ExpiresAt);
+        Assert.Equal(16, sent.Password.Length);
+        Assert.Equal(sent.Password, result.Secret);
+        Assert.DoesNotContain(result.Secret, host.Model.Transcript);
+        Assert.Contains("https://site.example/s/sale", result.Message);
+        Assert.Equal("/s/sale", Assert.Single(result.References).Url);
+    }
+
+    [Fact]
+    public async Task updating_a_link_by_url_preserves_omitted_fields_and_only_removes_password_when_requested()
+    {
+        var detail = new ShortLinkDetail
+        {
+            Link = new ShortLinkRecord { Id = 72, Code = "sale", ShortUrl = "/s/sale", HasPassword = true }
+        };
+        host.Backend.On("GetShortLink", detail);
+        host.Backend.On("UpdateShortLink", detail);
+        var action = await PrepareAsync("admin_short_links_update", new()
+        {
+            ["code"] = "https://site.example/s/SALE?utm_source=chat", ["passwordMode"] = "remove", ["note"] = ""
+        });
+        Assert.Equal("sale", host.Backend.Sent<ShortLinkLookup>().Code);
+        Assert.True(action.Dangerous);
+        var result = await RunAsync(action, Admin);
+        var sent = host.Backend.Sent<ShortLinkUpdate>();
+        Assert.Equal(72, sent.Id);
+        Assert.True(sent.HasPassword && sent.HasNote);
+        Assert.Equal("", sent.Password);
+        Assert.Empty(sent.TargetUrl);
+        Assert.False(sent.HasTargetType || sent.HasIsActive || sent.HasExpiresAt || sent.HasUtmCampaign);
+        Assert.Empty(result.Secret);
+    }
+
+    [Fact]
+    public async Task short_link_create_rechecks_permission_at_confirmation()
+    {
+        var action = await PrepareAsync("admin_short_links_create", new() { ["target"] = "https://example.org" });
+        var denied = await RunAsync(action, host_assistant.CreateToken("short_links:1"));
+        Assert.NotNull(denied.Result);
+        Assert.Equal(0, host.Backend.CountOf<ShortLinkCreation>());
+    }
+
+    [Fact]
+    public async Task short_link_export_preserves_false_password_filter()
+    {
+        var action = await PrepareAsync("admin_export_start", new()
+        {
+            ["kind"] = "short_links", ["format"] = "csv", ["targetType"] = "post",
+            ["state"] = "active", ["origin"] = "share", ["hasPassword"] = false
+        });
+        host.Backend.On("CreateShortLinkExport", new JobRecord());
+        await RunAsync(action, Admin);
+        var sent = host.Backend.Sent<ShortLinkExportParams>();
+        Assert.Equal(("csv", "post", "active", "share"), (sent.Format, sent.TargetType, sent.Status, sent.Origin));
+        Assert.True(sent.HasHasPassword);
+        Assert.False(sent.HasPassword);
     }
 
     [Fact]

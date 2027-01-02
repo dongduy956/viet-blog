@@ -291,6 +291,45 @@ public sealed class TagExportModel : ExportModel<TagParams, TagProfileMessage>
     public string CreatedAt { get; init; } = "";
 }
 
+[ExportDefinition("short_links", "short_links", ExportSources.Post, "post.ShortLinkExportGrpcService", "StreamShortLinks")]
+public sealed class ShortLinkExportModel : ExportModel<ShortLinkParams, ShortLinkRecord>
+{
+    [ExportColumn(1, Header = "ID")]
+    public long Id { get; init; }
+    [ExportColumn(2, Header = "Link rút gọn")]
+    public string ShortUrl { get; init; } = "";
+    [ExportColumn(3, Header = "Loại đích")]
+    public string TargetType { get; init; } = "";
+    [ExportColumn(4, Header = "Tên đích")]
+    public string TargetLabel { get; init; } = "";
+    [ExportColumn(5, Header = "Địa chỉ đích")]
+    public string TargetUrl { get; init; } = "";
+    [ExportColumn(6, Header = "Ghi chú")]
+    public string Note { get; init; } = "";
+    [ExportColumn(7, Header = "Nguồn")]
+    public string UtmSource { get; init; } = "";
+    [ExportColumn(8, Header = "Kênh")]
+    public string UtmMedium { get; init; } = "";
+    [ExportColumn(9, Header = "Chiến dịch")]
+    public string UtmCampaign { get; init; } = "";
+    [ExportColumn(10, Header = "Có mật khẩu")]
+    public bool HasPassword { get; init; }
+    [ExportColumn(11, Header = "Từ nút chia sẻ")]
+    public bool IsShared { get; init; }
+    [ExportColumn(12, Header = "Trạng thái")]
+    public string Status { get; init; } = "";
+    [ExportColumn(13, Header = "Hết hạn")]
+    public string ExpiresAt { get; init; } = "";
+    [ExportColumn(14, Header = "Lượt mở")]
+    public long ClickCount { get; init; }
+    [ExportColumn(15, Header = "Mở gần nhất")]
+    public string LastClickedAt { get; init; } = "";
+    [ExportColumn(16, Header = "Người tạo")]
+    public string CreatedByName { get; init; } = "";
+    [ExportColumn(17, Header = "Ngày tạo")]
+    public string CreatedAt { get; init; } = "";
+}
+
 [ExportDefinition(
     "newsletter-subscriptions",
     "newsletter-subscriptions",

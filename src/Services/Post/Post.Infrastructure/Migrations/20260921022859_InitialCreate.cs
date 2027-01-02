@@ -75,6 +75,40 @@ namespace Post.Infrastructure.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "short_links",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    code = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    target_type = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    target_id = table.Column<long>(type: "bigint", nullable: true),
+                    target_url = table.Column<string>(type: "character varying(2048)", maxLength: 2048, nullable: true),
+                    is_shared = table.Column<bool>(type: "boolean", nullable: false, defaultValue: false),
+                    note = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
+                    utm_source = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    utm_medium = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    utm_campaign = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: true),
+                    password_hash = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: true),
+                    failed_unlocks = table.Column<int>(type: "integer", nullable: false, defaultValue: 0),
+                    failed_unlocks_since = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    expires_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    is_active = table.Column<bool>(type: "boolean", nullable: false, defaultValue: true),
+                    click_count = table.Column<long>(type: "bigint", nullable: false, defaultValue: 0L),
+                    last_clicked_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    created_by = table.Column<long>(type: "bigint", nullable: true),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    updated_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    deleted_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_short_links", x => x.id);
+                });
+
+            migrationBuilder.Sql("ALTER TABLE short_links REPLICA IDENTITY FULL;");
+
+            migrationBuilder.CreateTable(
                 name: "tags",
                 columns: table => new
                 {
@@ -128,6 +162,32 @@ namespace Post.Infrastructure.Migrations
                         principalTable: "categories",
                         principalColumn: "id");
                 });
+
+            migrationBuilder.CreateTable(
+                name: "short_link_clicks",
+                columns: table => new
+                {
+                    link_id = table.Column<long>(type: "bigint", nullable: false),
+                    id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.IdentityByDefaultColumn),
+                    day = table.Column<DateOnly>(type: "date", nullable: false),
+                    source = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    device = table.Column<string>(type: "character varying(10)", maxLength: 10, nullable: false),
+                    clicks = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_short_link_clicks", x => new { x.link_id, x.day, x.source, x.device });
+                    table.ForeignKey(
+                        name: "FK_short_link_clicks_short_links_link_id",
+                        column: x => x.link_id,
+                        principalTable: "short_links",
+                        principalColumn: "id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateIndex("ux_short_link_clicks_id", "short_link_clicks", "id", unique: true);
+            migrationBuilder.Sql("ALTER TABLE short_link_clicks REPLICA IDENTITY FULL;");
 
             migrationBuilder.CreateTable(
                 name: "comments",
@@ -394,6 +454,33 @@ namespace Post.Infrastructure.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "idx_short_links_admin_cursor",
+                table: "short_links",
+                columns: new[] { "created_at", "id" },
+                descending: new bool[0],
+                filter: "deleted_at IS NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "idx_short_links_clicks_cursor",
+                table: "short_links",
+                columns: new[] { "click_count", "id" },
+                descending: new bool[0],
+                filter: "deleted_at IS NULL");
+
+            migrationBuilder.CreateIndex(
+                name: "ux_short_links_code",
+                table: "short_links",
+                column: "code",
+                unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ux_short_links_shared_target",
+                table: "short_links",
+                columns: new[] { "target_type", "target_id" },
+                unique: true,
+                filter: "is_shared AND deleted_at IS NULL");
+
+            migrationBuilder.CreateIndex(
                 name: "idx_tags_admin_cursor",
                 table: "tags",
                 columns: new[] { "created_at", "id" },
@@ -435,6 +522,9 @@ namespace Post.Infrastructure.Migrations
                 name: "saved_posts");
 
             migrationBuilder.DropTable(
+                name: "short_link_clicks");
+
+            migrationBuilder.DropTable(
                 name: "series");
 
             migrationBuilder.DropTable(
@@ -442,6 +532,9 @@ namespace Post.Infrastructure.Migrations
 
             migrationBuilder.DropTable(
                 name: "posts");
+
+            migrationBuilder.DropTable(
+                name: "short_links");
 
             migrationBuilder.DropTable(
                 name: "categories");

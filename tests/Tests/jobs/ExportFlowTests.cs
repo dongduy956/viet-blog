@@ -221,6 +221,8 @@ public sealed class ExportFlowTests(host_job host) : IAsyncLifetime
     [InlineData("/api/posts/series/export/jobs", true, "users:1", HttpStatusCode.Forbidden)]
     [InlineData("/api/posts/tags/export/jobs", false, "tags:1", HttpStatusCode.Unauthorized)]
     [InlineData("/api/posts/tags/export/jobs", true, "users:1", HttpStatusCode.Forbidden)]
+    [InlineData("/api/admin/short-links/export/jobs", false, "short_links:1", HttpStatusCode.Unauthorized)]
+    [InlineData("/api/admin/short-links/export/jobs", true, "posts:1", HttpStatusCode.Forbidden)]
     public async Task Rejects_unauthorized_export_without_creating_job(
         string path, bool authenticated, string permission, HttpStatusCode expected)
     {
@@ -237,6 +239,7 @@ public sealed class ExportFlowTests(host_job host) : IAsyncLifetime
     [InlineData("categories", "post.CategoryExportGrpcService", "StreamCategories")]
     [InlineData("series", "post.SeriesExportGrpcService", "StreamSeries")]
     [InlineData("tags", "post.TagExportGrpcService", "StreamTags")]
+    [InlineData("short_links", "post.ShortLinkExportGrpcService", "StreamShortLinks")]
     public async Task Creates_content_export_job_with_the_post_source(
         string resourceType,
         string serviceName,
@@ -280,6 +283,15 @@ public sealed class ExportFlowTests(host_job host) : IAsyncLifetime
                 IsActive = false,
                 Format = "xlsx"
             }, headers),
+            "short_links" => await client.CreateShortLinkExportAsync(new ShortLinkExportParams
+            {
+                Search = "tet",
+                Status = "expired",
+                TargetType = "url",
+                Origin = "admin",
+                HasPassword = false,
+                Format = "xlsx"
+            }, headers),
             _ => throw new InvalidOperationException()
         };
 
@@ -298,6 +310,24 @@ public sealed class ExportFlowTests(host_job host) : IAsyncLifetime
             Assert.Equal("approved", sourceRequest.Status);
             Assert.Equal(42, sourceRequest.PostId);
         }
+        if (resourceType == "short_links")
+            Assert.Equal(new Contracts.Protos.Post.ShortLinkParams
+            {
+                Search = "tet", Status = "expired", TargetType = "url", Origin = "admin", HasPassword = false
+            }, Contracts.Protos.Post.ShortLinkParams.Parser.ParseJson(exportRequest.RequestJson));
+    }
+
+    [Fact]
+    public async Task Refuses_unknown_short_link_filters()
+    {
+        using var channel = GrpcChannel.ForAddress("http://localhost",
+            new GrpcChannelOptions { HttpHandler = host.Host.Server.CreateHandler() });
+        var client = new JobGrpcService.JobGrpcServiceClient(channel);
+        var headers = new Metadata { { "authorization", $"Bearer {Token(host.Rsa, permission: "short_links:1")}" } };
+
+        foreach (var filter in new ShortLinkExportParams[] { new() { Status = "x" }, new() { TargetType = "x" }, new() { Origin = "x" } })
+            Assert.Equal(400, (await client.CreateShortLinkExportAsync(filter, headers)).Result.StatusCode);
+        Assert.Empty(await GetJobsAsync());
     }
 
     [Fact]

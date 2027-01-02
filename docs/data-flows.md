@@ -28,6 +28,18 @@
 
 Khi một record đi qua nhiều tầng, kiểm chứng theo thứ tự **bản ghi nguồn → message và key → consumer group → document/index hoặc dòng projection → API**. Thử cập nhật, xóa/tombstone và replay khi luồng có các nhánh đó. Khi bản ghi đã có trong DB nhưng kết quả search/dashboard thiếu, kiểm tra worker, topic, lag và mapping trước khi sửa query. Dùng test `*_kafka_test.cs`, `*_search_sink_test.cs`, `*_search_service_test.cs` hoặc test projection tương ứng làm điểm bắt đầu.
 
+### Tìm kiếm link rút gọn
+
+Bảng `short_links` dùng `REPLICA IDENTITY FULL` để Debezium có dữ liệu cũ trong `before` khi cập nhật hoặc xóa. Connector loại `password_hash` khỏi cả `before` và `after`.
+
+`ShortLinkClickKafka` đọc `cdc.post.public.short_link_clicks` và nạp cả bộ đếm cũ theo ID khi khởi tạo. Mỗi dòng có khóa nghiệp vụ gồm link, ngày Việt Nam, nguồn và thiết bị. ID riêng là khóa bản ghi trên `post.ShortLinkClicks`. Worker gửi giá trị hiện tại nên nhận lại cùng sự kiện không cộng trùng. Bảng này cũng dùng `REPLICA IDENTITY FULL`.
+
+Reporting nhận `post.ShortLinks` và `post.ShortLinkClicks` vào `report_short_links` và `report_short_link_clicks`. Báo cáo ghép theo ID link, bỏ qua link đã xóa và phân nhóm theo cài đặt hiện tại. Ngày mở được lưu dưới dạng mốc UTC ứng với 00 giờ Việt Nam. Số liệu theo kỳ có thể chậm vài giây.
+
+Post nạp các link hiện có theo lô khi khởi tạo. `ShortLinkKafka` đọc `cdc.post.public.short_links`, `cdc.post.public.posts` và `cdc.auth.public.users`. Khi đổi tên tác giả hay tiêu đề, slug bài viết, worker tìm lại các link trỏ tới đối tượng đó. `ShortLinkSearchService` lấy dữ liệu hiện tại từ Post và tên tác giả từ Auth, rồi worker phát bản ghi Avro theo ID link lên `post.ShortLinks`. Link đã xóa có giá trị null để `ShortLinkElsSink` xóa tài liệu trong index `short-links`. Quản trị viên tạo các topic CDC còn thiếu trước khi chạy Post. Khi chưa có offset, consumer CDC dùng `Latest` như các worker khác.
+
+`ShortLinkService.ListAsync` dùng Elasticsearch cho tìm kiếm và lọc, kể cả lúc xuất file. Con trỏ phân trang lấy theo thứ tự trong index. Post nạp lại các ID của trang từ PostgreSQL để trả số lượt mở hiện tại và bỏ qua link đã xóa. Danh sách không lọc, thống kê và chuyển hướng đọc PostgreSQL trực tiếp. Xem [hướng dẫn nâng cấp](../DEPLOYMENT.md#short-links) và [test đồng bộ](../tests/Tests/post/short_link_search_sink_test.cs).
+
 ## Dashboard Reporting
 
 Reporting đọc các bảng mirror `report_*` trong DB `reporting`. Các sink trong [`Reporting.Infrastructure/Projections`](../src/Services/Reporting/Reporting.Infrastructure/Projections) nhận enriched Avro từ năm service nguồn. `ReportingMirrorService` hỗ trợ ghi bản chiếu. Tiến độ đồng bộ phụ thuộc consumer offset và dữ liệu Kafka còn lưu.

@@ -45,6 +45,7 @@ const ROUTE_LABELS: Record<string, { vi: string; en: string }> = {
   tags: { vi: "Thẻ từ khóa", en: "Tags" },
   series: { vi: "Chuỗi bài viết", en: "Series" },
   media: { vi: "Thư viện media", en: "Media Library" },
+  "short-links": { vi: "Link rút gọn", en: "Short Links" },
   "newsletter-subscriptions": {
     vi: "Đăng ký bản tin",
     en: "Newsletter Subscribers",
@@ -123,6 +124,14 @@ export function buildAdminBreadcrumbs(
   }
   if (isSecurityPath(cleanPath)) {
     items.push({ label: securityLabel(locale) });
+  }
+
+  if (section === "short-links" && second) {
+    items.push(
+      { label: labelForSegment(section, locale), href: "/admin/short-links" },
+      { label: isVi ? "Số liệu" : "Statistics" },
+    );
+    return items;
   }
 
   if (section === "broadcasts") {

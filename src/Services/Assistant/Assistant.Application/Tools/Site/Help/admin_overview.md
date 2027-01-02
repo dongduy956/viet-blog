@@ -8,11 +8,12 @@ Open `/admin`. Not signed in leads to `/admin/login`; a missing permission leads
 
 Menu, page and permission needed to open it
 - "Tổng quan" (Dashboard) `/admin`: any one read permission. Shows only what you can read.
-- "Báo cáo" (Reports): `/admin/reports/posts`, `/admin/reports/comments`, `/admin/reports/media`: read on the same module. `/admin/reports/members`: users read. `/admin/reports/broadcasts`: notifications read. `/admin/reports/system`: settings read.
+- "Báo cáo" (Reports): `/admin/reports/posts`, `/admin/reports/comments`, `/admin/reports/media`: read on the same module. `/admin/reports/short-links` needs short_links read. `/admin/reports/members`: users read. `/admin/reports/broadcasts`: notifications read. `/admin/reports/system`: settings read.
 - "Bài viết" (Posts) `/admin/posts`: posts read. `/admin/posts/new`: posts create.
 - "Bình luận" (Comments) `/admin/comments`: comments read.
 - "Phân loại" (Taxonomy): `/admin/categories`, `/admin/tags`, `/admin/series`: read on categories, tags or series.
 - "Thư viện media" (Media library) `/admin/media`: media read.
+- "Link rút gọn" (Short links) `/admin/short-links`: short_links read.
 - "Độc giả & phát tin" (Audience & broadcasts): `/admin/newsletter-subscriptions`, `/admin/telegram-subscriptions`, `/admin/broadcasts` (sending history): notifications read. Compose page `/admin/newsletter-subscriptions/broadcast`: notifications update.
 - "Bảo mật & phân quyền" (Security & access): `/admin/users`: users read. `/admin/roles` and `/admin/permissions`: roles read.
 - "Cấu hình hệ thống" (Settings): `/admin/settings/general`: settings read. `/admin/settings/profile`, your own profile: any one read permission.

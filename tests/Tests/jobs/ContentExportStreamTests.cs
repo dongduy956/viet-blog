@@ -11,6 +11,7 @@ public sealed class ContentExportStreamTests
     [InlineData("categories", typeof(CategoryParams), "CategoryExportGrpcService", "StreamCategories")]
     [InlineData("series", typeof(SeriesParams), "SeriesExportGrpcService", "StreamSeries")]
     [InlineData("tags", typeof(TagParams), "TagExportGrpcService", "StreamTags")]
+    [InlineData("short_links", typeof(ShortLinkParams), "ShortLinkExportGrpcService", "StreamShortLinks")]
     public void Content_definitions_are_registered(
         string key, Type requestType, string serviceName, string methodName)
     {
@@ -28,6 +29,7 @@ public sealed class ContentExportStreamTests
     [InlineData("categories", "ID|Tên danh mục|Đường dẫn|Mô tả|Danh mục cha|Thứ tự|Đang hoạt động|Ngày tạo")]
     [InlineData("series", "ID|Tiêu đề|Đường dẫn|Mô tả|Ảnh bìa|Đang hoạt động|Ngày tạo")]
     [InlineData("tags", "ID|Tên thẻ|Đường dẫn|Mô tả|Đang hoạt động|Ngày tạo")]
+    [InlineData("short_links", "ID|Link rút gọn|Loại đích|Tên đích|Địa chỉ đích|Ghi chú|Nguồn|Kênh|Chiến dịch|Có mật khẩu|Từ nút chia sẻ|Trạng thái|Hết hạn|Lượt mở|Mở gần nhất|Người tạo|Ngày tạo")]
     public void Content_definitions_use_vietnamese_headers(string key, string headers)
     {
         var definition = new ExportDefinitionRegistry().Get(key);

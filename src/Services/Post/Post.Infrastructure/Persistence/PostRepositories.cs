@@ -4,6 +4,7 @@ using Contracts.Interfaces;
 using Post.Domain.Entities;
 using Post.Domain.Interfaces;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using PostEntity = Post.Domain.Entities.PostEntity;
 
 namespace Post.Infrastructure.Persistence;
@@ -121,5 +122,60 @@ public class SavedPostRepository : Repository<SavedPostEntity>, ISavedPostReposi
 public class PostViewRepository : Repository<PostViewEntity>, IPostViewRepository
 {
     public PostViewRepository(PostDbContext context) : base(context) { }
+}
+
+public class ShortLinkRepository(PostDbContext context) : Repository<ShortLinkEntity>(context), IShortLinkRepository
+{
+    private const int MaxFailedUnlocks = 20;
+    private static readonly TimeSpan UnlockWindow = TimeSpan.FromMinutes(15);
+
+    public IQueryable<ShortLinkClickEntity> Clicks => context.ShortLinkClicks;
+
+    // One statement, so that the total and the daily figures cannot drift apart.
+    public Task RecordClickAsync(long id, DateOnly day, string source, string device, DateTime at,
+        CancellationToken cancellationToken = default) =>
+        context.Database.ExecuteSqlAsync($"""
+            WITH opened AS (
+                UPDATE short_links SET click_count = click_count + 1, last_clicked_at = {at}
+                WHERE id = {id} RETURNING id
+            )
+            INSERT INTO short_link_clicks (link_id, day, source, device, clicks)
+            SELECT id, {day}, {source}, {device}, 1 FROM opened
+            ON CONFLICT (link_id, day, source, device) DO UPDATE SET clicks = short_link_clicks.clicks + 1
+            """, cancellationToken);
+
+    public async Task<bool> ReserveUnlockAsync(long id, DateTime now, CancellationToken cancellationToken = default)
+    {
+        var start = now - UnlockWindow;
+        return await DbSet
+            .Where(link => link.Id == id &&
+                (link.FailedUnlocksSince == null || link.FailedUnlocksSince <= start || link.FailedUnlocks < MaxFailedUnlocks))
+            .ExecuteUpdateAsync(link => link
+                .SetProperty(item => item.FailedUnlocks, item =>
+                    item.FailedUnlocksSince == null || item.FailedUnlocksSince <= start ? 1 : item.FailedUnlocks + 1)
+                .SetProperty(item => item.FailedUnlocksSince, item =>
+                    item.FailedUnlocksSince == null || item.FailedUnlocksSince <= start ? now : item.FailedUnlocksSince),
+                cancellationToken) > 0;
+    }
+
+    public Task ReleaseUnlockAsync(long id, CancellationToken cancellationToken = default) =>
+        DbSet.Where(link => link.Id == id && link.FailedUnlocks > 0).ExecuteUpdateAsync(link => link
+            .SetProperty(item => item.FailedUnlocks, item => item.FailedUnlocks - 1), cancellationToken);
+
+    public async Task<bool> TryAddAsync(ShortLinkEntity link, CancellationToken cancellationToken = default)
+    {
+        DbSet.Add(link);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (
+            exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            context.Entry(link).State = EntityState.Detached;
+            return false;
+        }
+    }
 }
 

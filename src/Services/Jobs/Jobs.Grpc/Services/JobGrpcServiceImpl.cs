@@ -89,6 +89,17 @@ public sealed class JobGrpcServiceImpl(IJobService jobs, TransferSummaryService 
             responseStream,
             context);
 
+    public override Task ExportShortLinks(
+        ShortLinkExportParams request,
+        IServerStreamWriter<ExportFileChunk> responseStream,
+        ServerCallContext context) =>
+        ExportAsync(
+            () => jobs.CreateShortLinkExportAsync(
+                request,
+                context.CancellationToken),
+            responseStream,
+            context);
+
     public override Task ExportNewsletterSubscriptions(
         NewsletterSubscriptionExportParams request,
         IServerStreamWriter<ExportFileChunk> responseStream,
@@ -187,6 +198,16 @@ public sealed class JobGrpcServiceImpl(IJobService jobs, TransferSummaryService 
         ServerCallContext context)
     {
         var result = await jobs.CreateTagExportAsync(
+            request,
+            context.CancellationToken);
+        return result.ToGrpcResponse(response => response);
+    }
+
+    public override async Task<JobRecord> CreateShortLinkExport(
+        ShortLinkExportParams request,
+        ServerCallContext context)
+    {
+        var result = await jobs.CreateShortLinkExportAsync(
             request,
             context.CancellationToken);
         return result.ToGrpcResponse(response => response);

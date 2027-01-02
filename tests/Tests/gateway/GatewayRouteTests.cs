@@ -133,6 +133,14 @@ public class GatewayRouteTests
     [InlineData("GET", "/api/jobs/broadcasts/{id}", "notifications", 1L)]
     [InlineData("DELETE", "/api/jobs/broadcasts/batch", "notifications", 8L)]
     [InlineData("DELETE", "/api/jobs/broadcasts/{id}", "notifications", 8L)]
+    [InlineData("GET", "/api/admin/dashboard/short-links", "short_links", 1L)]
+    [InlineData("GET", "/api/admin/short-links", "short_links", 1L)]
+    [InlineData("GET", "/api/admin/short-links/{id}", "short_links", 1L)]
+    [InlineData("GET", "/api/admin/short-links/{id}/stats", "short_links", 1L)]
+    [InlineData("POST", "/api/admin/short-links", "short_links", 2L)]
+    [InlineData("PUT", "/api/admin/short-links/{id}", "short_links", 4L)]
+    [InlineData("DELETE", "/api/admin/short-links/{id}", "short_links", 8L)]
+    [InlineData("DELETE", "/api/admin/short-links/batch", "short_links", 8L)]
     public void Admin_routes_require_the_expected_permission(
         string httpMethod,
         string httpPath,
@@ -162,6 +170,8 @@ public class GatewayRouteTests
     [InlineData("/api/posts/series/export/jobs", "createSeriesExport", "series", false)]
     [InlineData("/api/posts/tags/export", "exportTags", "tags", true)]
     [InlineData("/api/posts/tags/export/jobs", "createTagExport", "tags", false)]
+    [InlineData("/api/admin/short-links/export", "exportShortLinks", "short_links", true)]
+    [InlineData("/api/admin/short-links/export/jobs", "createShortLinkExport", "short_links", false)]
     public void Export_routes_use_jobs_and_require_resource_read_permission(
         string httpPath, string grpcMethod, string requiredModule, bool streamFile)
     {
@@ -221,6 +231,38 @@ public class GatewayRouteTests
         Assert.False(route.RequireAuth);
         Assert.Null(route.RequiredModule);
         Assert.Null(route.RequiredActionBit);
+    }
+
+    // The website opens links on behalf of every visitor, so they all share one address and one allowance.
+    [Theory]
+    [InlineData("/api/short-links/{code}/open", "openShortLink", 6000)]
+    [InlineData("/api/short-links/{code}/unlock", "unlockShortLink", 600)]
+    [InlineData("/api/short-links/share", "shareContent", 600)]
+    public void Visitors_use_short_links_without_signing_in(string httpPath, string grpcMethod, int permits)
+    {
+        var route = Assert.Single(LoadRoutes(), route => route.HttpPath == httpPath);
+
+        Assert.Equal(("POST", "shortlink", grpcMethod), (route.HttpMethod, route.ServiceName, route.GrpcMethod));
+        Assert.False(route.RequireAuth);
+        Assert.Equal(permits, route.RateLimitPermits);
+    }
+
+    [Fact]
+    public async Task Short_link_update_tells_an_empty_value_from_a_missing_one()
+    {
+        var route = LoadRoutes().Single(route => route.HttpMethod == "PUT" && route.HttpPath == "/api/admin/short-links/{id}");
+        var context = new DefaultHttpContext();
+        context.Request.Method = "PUT";
+        context.Request.Path = "/api/admin/short-links/101";
+        context.Request.ContentType = "application/json";
+        context.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes("""{"password":"","isActive":false}"""));
+
+        var args = await (Task<Dictionary<string, object?>>)BuildArgsMethod.Invoke(null, [context, route])!;
+        var request = Assert.IsType<Contracts.Protos.Post.ShortLinkUpdate>(
+            CreateRequestMethod.Invoke(null, [typeof(Contracts.Protos.Post.ShortLinkUpdate), args]));
+
+        Assert.Equal((101L, true, "", true, false), (request.Id, request.HasPassword, request.Password, request.HasIsActive, request.IsActive));
+        Assert.Equal((false, false, false), (request.HasNote, request.HasExpiresAt, request.HasTargetType));
     }
 
     [Fact]
@@ -323,7 +365,7 @@ public class GatewayRouteTests
         var resourceRoutes = updateRoutes.Except(aggregateRoutes).ToList();
 
         Assert.Equal(3, aggregateRoutes.Count);
-        Assert.Equal(8, resourceRoutes.Count);
+        Assert.Equal(9, resourceRoutes.Count);
         Assert.All(resourceRoutes, route => Assert.Contains("/{id}", route.HttpPath, StringComparison.Ordinal));
     }
 
@@ -468,7 +510,7 @@ public class GatewayRouteTests
         var namespaceName = serviceName switch
         {
             "auth" or "user" or "permission" or "role" => "Contracts.Protos.Auth",
-            "post" or "category" or "series" or "tag" => "Contracts.Protos.Post",
+            "post" or "category" or "series" or "tag" or "shortlink" => "Contracts.Protos.Post",
             "media" => "Contracts.Protos.Media",
             "notification" => "Contracts.Protos.Notification",
             "job" => "Contracts.Protos.Jobs",
@@ -476,7 +518,7 @@ public class GatewayRouteTests
             "assistant" => "Contracts.Protos.Assistant",
             _ => throw new InvalidOperationException($"Unexpected service {serviceName}")
         };
-        var clientName = char.ToUpperInvariant(serviceName[0]) + serviceName[1..];
+        var clientName = serviceName == "shortlink" ? "ShortLink" : char.ToUpperInvariant(serviceName[0]) + serviceName[1..];
         var clientType = typeof(LoginCredential).Assembly.GetType(
             $"{namespaceName}.{clientName}GrpcService+{clientName}GrpcServiceClient")
             ?? throw new InvalidOperationException($"Client type not found for {serviceName}");
@@ -516,7 +558,8 @@ public class GatewayRouteTests
         .Replace("{id}", "101")
         .Replace("{roleId}", "202")
         .Replace("{userId}", "303")
-        .Replace("{postId}", "404");
+        .Replace("{postId}", "404")
+        .Replace("{code}", "abc2345");
     private static string Normalize(string method) => char.ToUpperInvariant(method[0]) + method[1..];
     private static string ToCamelCase(string name) => char.ToLowerInvariant(name[0]) + name[1..];
     private static string ToSnakeCase(string name) => string.Concat(name.Select((character, index) => index > 0 && char.IsUpper(character) ? "_" + char.ToLowerInvariant(character) : char.ToLowerInvariant(character).ToString()));

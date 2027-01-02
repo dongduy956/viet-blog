@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ISeriesRepository, SeriesRepository>();
         services.AddScoped<ISavedPostRepository, SavedPostRepository>();
         services.AddScoped<IPostViewRepository, PostViewRepository>();
+        services.AddScoped<IShortLinkRepository, ShortLinkRepository>();
         services.AddScoped<IImportBatchReceiptRepository, ImportBatchReceiptRepository>();
         services.AddScoped<IPostUnitOfWork, PostUnitOfWork>();
         services.AddElasticsearch(configuration["PostSearch:ElasticSearch"] ?? "http://localhost:9200");
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<ICategorySearchService, CategorySearchService>();
         services.AddScoped<ISeriesSearchService, SeriesSearchService>();
         services.AddScoped<ITagSearchService, TagSearchService>();
+        services.AddScoped<IShortLinkSearchService, ShortLinkSearchService>();
 
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
             ?? throw new InvalidOperationException("JWT configuration is not configured.");

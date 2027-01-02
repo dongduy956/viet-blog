@@ -27,6 +27,7 @@ VietBlog is a complete blog platform. Readers read and save articles, editors wr
 - Write posts in Markdown, save drafts and publish.
 - Moderate comments and manage categories, tags, series and the media library.
 - Send messages by email or Telegram, now or on a schedule, then see how they performed.
+- Create short links such as `/s/summer-sale`, with a QR code and an optional password or expiry date, then see how often they are opened.
 - Manage users and control access by role.
 - Import and export data as Excel or CSV.
 
@@ -35,6 +36,8 @@ VietBlog is a complete blog platform. Readers read and save articles, editors wr
 | ![Overview page](docs/images/en/dashboard.webp) | ![Post list](docs/images/en/posts.webp) |
 | **Editor** | **Permissions** |
 | ![Post editor](docs/images/en/editor.webp) | ![Permissions page](docs/images/en/permissions.webp) |
+| **Short links** | **Short link statistics** |
+| ![Short link list](docs/images/en/short-links.webp) | ![Short link statistics](docs/images/en/short-link-stats.webp) |
 
 ### AI assistant
 
@@ -134,6 +137,9 @@ Open **http://localhost:3000**. Sample articles, authors and comments are alread
 | Write a post | Open `/admin/posts/new`, enter a title and content, press **Publish** |
 | Moderate comments | Open `/admin/comments` |
 | Message subscribers | Open `/admin/newsletter-subscriptions/broadcast` |
+| Shorten a URL in chat | Ask the assistant to shorten `https://example.org/news` and confirm the card. Copy the link or download its QR code. |
+| Compare link activity across periods | Open `/admin/reports/short-links` or ask the assistant for opens by day, device, source or campaign. |
+| Create a short link or see its opens | Open `/admin/short-links` |
 | Let someone else write | Open `/admin/permissions`, pick the user and assign a role |
 | Import or export Excel | Press **Import** or **Export Excel** on a list page |
 | Change the site name ("App" by default), logo, contact and social links, comment rules or SEO | Open `/admin/settings/general` |
@@ -154,7 +160,7 @@ flowchart LR
 | Service | Responsible for |
 | --- | --- |
 | Auth | Accounts, sign-in, permissions |
-| Post | Posts, categories, comments, views |
+| Post | Posts, categories, comments, views, short links |
 | Media | Images and uploaded files |
 | Notification | Sending email and Telegram messages |
 | Jobs | File import and export, bulk messages |
@@ -169,6 +175,7 @@ flowchart LR
 | `port is already allocated` | Another program uses that port. Close it and repeat Step 2. |
 | The site opens but has no articles | The sample data is still loading. Wait a moment and reload. |
 | `/admin` shows 403 | The account has no permission yet. Do Step 4, then sign out and in again. |
+| Short links or their search fail after an upgrade | Follow [Deployment](DEPLOYMENT.md#short-links) to add the tables and permissions and rerun the CDC and Elasticsearch setup. Use Git Bash on Windows. Search updates can take a few seconds. |
 | No AI assistant button | `AI_API_KEY` is empty. Fill it in and repeat Step 2. |
 
 For anything else, run `docker compose ps -a` to find a service that is not `Up`, then read its errors with `docker compose logs --tail 50 <service-name>`. `cdc-init` and `elasticsearch-init` showing `Exited (0)` is normal.

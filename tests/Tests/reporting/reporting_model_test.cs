@@ -11,7 +11,7 @@ namespace Tests;
 public sealed class reporting_model_test(host_reporting host)
 {
     [Fact]
-    public void reporting_model_contains_only_the_twelve_mirror_tables()
+    public void reporting_model_contains_only_the_fourteen_mirror_tables()
     {
         using var scope = host.Host.Services.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<ReportingDbContext>();
@@ -32,6 +32,8 @@ public sealed class reporting_model_test(host_reporting host)
             "report_post_views",
             "report_categories",
             "report_tags",
+            "report_short_links",
+            "report_short_link_clicks",
             "report_series",
             "report_media_files",
             "report_newsletter_subscriptions",
@@ -51,7 +53,7 @@ public sealed class reporting_model_test(host_reporting host)
             .Where(entity => typeof(IReportEntity).IsAssignableFrom(entity.ClrType))
             .ToArray();
 
-        Assert.Equal(12, mirrorEntities.Length);
+        Assert.Equal(14, mirrorEntities.Length);
         foreach (var entity in mirrorEntities)
         {
             var primaryKey = Assert.Single(entity.FindPrimaryKey()!.Properties);
@@ -87,6 +89,8 @@ public sealed class reporting_model_test(host_reporting host)
             "idx_report_post_views_viewed_at",
             "idx_report_categories_active_name",
             "idx_report_tags_active_name",
+            "idx_report_short_links_time",
+            "idx_report_short_link_clicks_time",
             "idx_report_series_active_title",
             "idx_report_media_mime_created",
             "idx_report_media_created",

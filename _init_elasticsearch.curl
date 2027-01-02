@@ -511,3 +511,52 @@ curl --request PUT 'http://localhost:9200/categories' \
       }
     }
   }'
+
+curl --request PUT 'http://localhost:9200/short-links' \
+  --header 'Content-Type: application/json' \
+  --data-raw '{
+    "settings": {
+      "index": {"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "3s", "max_result_window": 10000, "max_ngram_diff": 253},
+      "analysis": {
+        "char_filter": {"vietnamese_char_filter": {"type": "mapping", "mappings": ["đ => d", "Đ => D"]}},
+        "filter": {
+          "edge_ngram_2_255": {"type": "edge_ngram", "min_gram": 2, "max_gram": 255, "preserve_original": true},
+          "ascii_folding": {"type": "asciifolding", "preserve_original": false}
+        },
+        "normalizer": {"keyword_lowercase": {"type": "custom", "char_filter": ["vietnamese_char_filter"], "filter": ["lowercase", "ascii_folding"]}},
+        "analyzer": {
+          "standard_folding": {"type": "custom", "char_filter": ["html_strip", "vietnamese_char_filter"], "tokenizer": "standard", "filter": ["lowercase", "ascii_folding"]},
+          "search_folding": {"type": "custom", "char_filter": ["vietnamese_char_filter"], "tokenizer": "whitespace", "filter": ["lowercase", "ascii_folding"]},
+          "prefix_2_255": {"type": "custom", "char_filter": ["vietnamese_char_filter"], "tokenizer": "whitespace", "filter": ["lowercase", "ascii_folding", "edge_ngram_2_255"]}
+        }
+      }
+    },
+    "mappings": {
+      "dynamic": false,
+      "_source": {"enabled": true},
+      "properties": {
+        "id": {"type": "long"},
+        "codeSearch": {"type": "wildcard"},
+        "targetType": {"type": "keyword", "normalizer": "keyword_lowercase", "ignore_above": 255},
+        "targetId": {"type": "long"},
+        "targetUrlSearch": {"type": "wildcard"},
+        "targetLabel": {"type": "text", "analyzer": "prefix_2_255", "search_analyzer": "search_folding"},
+        "targetLabelSearch": {"type": "wildcard"},
+        "targetSlugSearch": {"type": "wildcard"},
+        "isShared": {"type": "boolean"},
+        "note": {"type": "text", "analyzer": "prefix_2_255", "search_analyzer": "search_folding"},
+        "noteSearch": {"type": "wildcard"},
+        "utmSource": {"type": "keyword", "normalizer": "keyword_lowercase", "ignore_above": 255},
+        "utmMedium": {"type": "keyword", "normalizer": "keyword_lowercase", "ignore_above": 255},
+        "utmCampaign": {"type": "text", "analyzer": "prefix_2_255", "search_analyzer": "search_folding"},
+        "utmCampaignSearch": {"type": "wildcard"},
+        "hasPassword": {"type": "boolean"},
+        "expiresAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"},
+        "isActive": {"type": "boolean"},
+        "clickCount": {"type": "long"},
+        "createdBy": {"type": "long"},
+        "createdAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"},
+        "updatedAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"}
+      }
+    }
+  }'

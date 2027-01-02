@@ -76,6 +76,10 @@ internal static class GrpcAuthorizationPolicy
             ("DeleteSeries", 8), ("DeleteSeriesBatch", 8));
         AddPermissions(requirements, "/post.TagGrpcService", "tags",
             ("CreateTag", 2), ("UpdateTag", 4), ("DeleteTag", 8), ("DeleteTags", 8));
+        AddPermissions(requirements, "/post.ShortLinkGrpcService", "short_links",
+            ("GetShortLink", 1), ("ListShortLinks", 1), ("GetShortLinkStats", 1),
+            ("CreateShortLink", 2), ("UpdateShortLink", 4),
+            ("DeleteShortLink", 8), ("DeleteShortLinks", 8));
 
         AddPermissions(requirements, "/media.MediaGrpcService", "media",
             ("GetFilesCatalog", 1), ("DeleteFile", 8));

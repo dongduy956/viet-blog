@@ -12,6 +12,39 @@ namespace Reporting.Infrastructure.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
+                name: "report_short_links",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false),
+                    code = table.Column<string>(type: "text", nullable: false),
+                    target_type = table.Column<string>(type: "text", nullable: false),
+                    is_shared = table.Column<bool>(type: "boolean", nullable: false),
+                    has_password = table.Column<bool>(type: "boolean", nullable: false),
+                    is_active = table.Column<bool>(type: "boolean", nullable: false),
+                    expires_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: true),
+                    utm_campaign = table.Column<string>(type: "text", nullable: false),
+                    created_at = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table => table.PrimaryKey("PK_report_short_links", x => x.id));
+
+            migrationBuilder.CreateIndex("idx_report_short_links_time", "report_short_links", "created_at");
+
+            migrationBuilder.CreateTable(
+                name: "report_short_link_clicks",
+                columns: table => new
+                {
+                    id = table.Column<long>(type: "bigint", nullable: false),
+                    link_id = table.Column<long>(type: "bigint", nullable: false),
+                    day_start_utc = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
+                    source = table.Column<string>(type: "text", nullable: false),
+                    device = table.Column<string>(type: "text", nullable: false),
+                    clicks = table.Column<long>(type: "bigint", nullable: false)
+                },
+                constraints: table => table.PrimaryKey("PK_report_short_link_clicks", x => x.id));
+
+            migrationBuilder.CreateIndex("idx_report_short_link_clicks_time", "report_short_link_clicks", new[] { "day_start_utc", "link_id" });
+
+            migrationBuilder.CreateTable(
                 name: "report_broadcast_jobs",
                 columns: table => new
                 {
@@ -356,6 +389,8 @@ namespace Reporting.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropTable(name: "report_short_links");
+            migrationBuilder.DropTable(name: "report_short_link_clicks");
             migrationBuilder.DropTable(
                 name: "report_broadcast_jobs");
 

@@ -24,7 +24,8 @@ public sealed class GatewayAccessMatrixTests(GatewayAccessMatrixTests.GatewayWeb
     : IClassFixture<GatewayAccessMatrixTests.GatewayWeb>
 {
     private static readonly string[] Modules =
-        ["posts", "categories", "tags", "series", "media", "comments", "users", "roles", "notifications", "settings"];
+        ["posts", "categories", "tags", "series", "media", "comments", "users", "roles", "notifications", "settings",
+            "short_links"];
 
     // These methods read the rights themselves, because they stream, accept a service key or filter what they return.
     private static readonly string[] CheckedByTheService =

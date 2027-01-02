@@ -36,6 +36,8 @@ if (builder.Configuration.GetValue<bool>("Worker"))
     builder.Services.AddKafkaSinkServices<PostViewProjectionConsumer, EntityKey, PostViewSearch>();
     builder.Services.AddKafkaSinkServices<CategoryProjectionConsumer, EntityKey, CategorySearch>();
     builder.Services.AddKafkaSinkServices<TagProjectionConsumer, EntityKey, TagSearch>();
+    builder.Services.AddKafkaSinkServices<ShortLinkClickProjectionConsumer, EntityKey, ShortLinkClick>();
+    builder.Services.AddKafkaSinkServices<ShortLinkProjectionConsumer, EntityKey, ShortLinkSearch>();
     builder.Services.AddKafkaSinkServices<SeriesProjectionConsumer, EntityKey, SeriesSearch>();
     builder.Services.AddKafkaSinkServices<NewsletterSubscriptionProjectionConsumer, EntityKey, NewsletterSubscription>();
     builder.Services.AddKafkaSinkServices<TelegramSubscriptionProjectionConsumer, EntityKey, TelegramSubscription>();

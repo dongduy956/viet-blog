@@ -27,6 +27,7 @@ VietBlog là một trang blog hoàn chỉnh. Độc giả đọc và lưu bài, 
 - Viết bài bằng Markdown, lưu nháp, xuất bản.
 - Kiểm duyệt bình luận, quản lý danh mục, thẻ, chuỗi bài và thư viện ảnh.
 - Gửi tin qua email hoặc Telegram, gửi ngay hoặc hẹn giờ, rồi xem hiệu quả.
+- Tạo link rút gọn như `/s/khuyen-mai-he`, kèm mã QR, có thể đặt mật khẩu hoặc ngày hết hạn, rồi xem số lượt mở.
 - Quản lý người dùng và phân quyền theo vai trò.
 - Nhập và xuất dữ liệu bằng Excel hoặc CSV.
 
@@ -35,6 +36,8 @@ VietBlog là một trang blog hoàn chỉnh. Độc giả đọc và lưu bài, 
 | ![Trang tổng quan](docs/images/vi/dashboard.webp) | ![Danh sách bài viết](docs/images/vi/posts.webp) |
 | **Viết bài** | **Phân quyền** |
 | ![Màn hình viết bài](docs/images/vi/editor.webp) | ![Màn hình phân quyền](docs/images/vi/permissions.webp) |
+| **Link rút gọn** | **Số liệu link** |
+| ![Danh sách link rút gọn](docs/images/vi/short-links.webp) | ![Số liệu của một link rút gọn](docs/images/vi/short-link-stats.webp) |
 
 ### Trợ lý AI
 
@@ -134,6 +137,9 @@ Mở **http://localhost:3000**. Trang có sẵn bài viết, tác giả và bìn
 | Viết bài | Mở `/admin/posts/new`, nhập tiêu đề và nội dung, bấm **Xuất bản** |
 | Kiểm duyệt bình luận | Mở `/admin/comments` |
 | Gửi tin cho người đăng ký | Mở `/admin/newsletter-subscriptions/broadcast` |
+| Rút gọn link qua chat | Nhắn “Rút gọn https://example.org/news”, xem lại thẻ rồi bấm Xác nhận. Có thể sao chép link hoặc tải mã QR. |
+| So sánh lượt mở giữa các kỳ | Mở `/admin/reports/short-links` hoặc hỏi trợ lý về lượt mở theo ngày, thiết bị, nguồn hoặc chiến dịch. |
+| Tạo link rút gọn, xem lượt mở | Mở `/admin/short-links` |
 | Cho người khác viết bài | Mở `/admin/permissions`, chọn người dùng rồi gán vai trò |
 | Nhập, xuất Excel | Bấm **Nhập dữ liệu** hoặc **Xuất Excel** trên trang danh sách |
 | Đổi tên trang (mặc định là "App"), logo, liên hệ, mạng xã hội, quy định bình luận hoặc SEO | Mở `/admin/settings/general` |
@@ -154,7 +160,7 @@ flowchart LR
 | Service | Phụ trách |
 | --- | --- |
 | Auth | Tài khoản, đăng nhập, phân quyền |
-| Post | Bài viết, danh mục, bình luận, lượt xem |
+| Post | Bài viết, danh mục, bình luận, lượt xem, link rút gọn |
 | Media | Ảnh và file tải lên |
 | Notification | Gửi email và Telegram |
 | Jobs | Nhập/xuất file, gửi tin hàng loạt |
@@ -169,6 +175,7 @@ flowchart LR
 | Báo `port is already allocated` | Chương trình khác đang dùng cổng đó. Tắt nó rồi chạy lại Bước 2. |
 | Trang mở được nhưng chưa có bài viết | Dữ liệu mẫu đang được nạp. Chờ một lát rồi tải lại trang. |
 | Vào `/admin` báo 403 | Tài khoản chưa có quyền. Làm Bước 4, rồi đăng xuất và đăng nhập lại. |
+| Link rút gọn báo lỗi hoặc không tìm được sau khi nâng cấp | Làm theo [tài liệu triển khai](DEPLOYMENT.md#short-links) để thêm bảng, cấp quyền và chạy lại cấu hình CDC và Elasticsearch. Trên Windows dùng Git Bash. Kết quả tìm kiếm có thể trễ vài giây. |
 | Không thấy nút trợ lý AI | Chưa điền `AI_API_KEY`. Điền xong thì chạy lại Bước 2. |
 
 Lỗi khác: chạy `docker compose ps -a` để tìm service không ở trạng thái `Up`, rồi xem lỗi bằng `docker compose logs --tail 50 <tên-service>`. Riêng `cdc-init` và `elasticsearch-init` hiện `Exited (0)` là bình thường.

@@ -401,6 +401,33 @@ BEGIN
     VALUES ('20261018075410_InitialCreate', '10.0.12');
     END IF;
 END $EF$;
+-- BEGIN SHORT LINK REPORTS
+CREATE TABLE IF NOT EXISTS report_short_links (
+    id bigint NOT NULL,
+    code text NOT NULL,
+    target_type text NOT NULL,
+    is_shared boolean NOT NULL,
+    has_password boolean NOT NULL,
+    is_active boolean NOT NULL,
+    expires_at timestamp with time zone,
+    utm_campaign text NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    CONSTRAINT "PK_report_short_links" PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS idx_report_short_links_time ON report_short_links (created_at);
+
+CREATE TABLE IF NOT EXISTS report_short_link_clicks (
+    id bigint NOT NULL,
+    link_id bigint NOT NULL,
+    day_start_utc timestamp with time zone NOT NULL,
+    source text NOT NULL,
+    device text NOT NULL,
+    clicks bigint NOT NULL,
+    CONSTRAINT "PK_report_short_link_clicks" PRIMARY KEY (id)
+);
+CREATE INDEX IF NOT EXISTS idx_report_short_link_clicks_time ON report_short_link_clicks (day_start_utc, link_id);
+
+-- END SHORT LINK REPORTS
 COMMIT;
 EOSQL
 

@@ -19,6 +19,8 @@ public sealed class ReportingUnitOfWork : UnitOfWork<ReportingDbContext>, IRepor
         PostViews = new ReportingRepository<ReportPostViewEntity>(context);
         Categories = new ReportingRepository<ReportCategoryEntity>(context);
         Tags = new ReportingRepository<ReportTagEntity>(context);
+        ShortLinkClicks = new ReportingRepository<ReportShortLinkClickEntity>(context);
+        ShortLinks = new ReportingRepository<ReportShortLinkEntity>(context);
         Series = new ReportingRepository<ReportSeriesEntity>(context);
         MediaFiles = new ReportingRepository<ReportMediaFileEntity>(context);
         NewsletterSubscriptions = new ReportingRepository<ReportNewsletterSubscriptionEntity>(context);
@@ -33,6 +35,8 @@ public sealed class ReportingUnitOfWork : UnitOfWork<ReportingDbContext>, IRepor
     public IRepository<ReportPostViewEntity> PostViews { get; }
     public IRepository<ReportCategoryEntity> Categories { get; }
     public IRepository<ReportTagEntity> Tags { get; }
+    public IRepository<ReportShortLinkClickEntity> ShortLinkClicks { get; }
+    public IRepository<ReportShortLinkEntity> ShortLinks { get; }
     public IRepository<ReportSeriesEntity> Series { get; }
     public IRepository<ReportMediaFileEntity> MediaFiles { get; }
     public IRepository<ReportNewsletterSubscriptionEntity> NewsletterSubscriptions { get; }

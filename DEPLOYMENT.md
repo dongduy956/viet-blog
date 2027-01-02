@@ -62,6 +62,44 @@ Check a test broadcast at `/admin/broadcasts/{id}/tracking` with the notificatio
 
 Notification stores destinations, Telegram identifiers and feedback separately from Jobs. Removing Jobs history removes the in-app report entry but keeps the redirect targets and tracking records. Apply the site's retention policy to these tables. Deleting a delivery also deletes its interactions and invalidates its tracked links.
 
+## Short links
+
+Readers open short links at `/s/<code>` on the public site. The Next.js server asks the Gateway and redirects, so the reverse proxy needs no extra rule. Do not cache `/s/*`: the answers carry `Cache-Control: no-store`.
+
+New databases get the tables and the `short_links` permissions from `_init_db.sh`. A deployment does not run Post or Auth migrations, and the Post `InitialCreate` migration is skipped where its earlier version was applied. Before deploying the new version to an existing database, run the same parts of `_init_db.sh` once, in the project root. These commands preserve existing data and can be rerun. Schedule the Post change during a quiet period because PostgreSQL locks the counter table while assigning IDs to existing rows.
+
+```sh
+# Tables
+sed -n '/^-- Short links: start/,/^-- Short links: end/p' _init_db.sh | docker compose exec -T postgres psql -U postgres -d post -v ON_ERROR_STOP=1
+# Reporting tables
+sed -n '/^-- BEGIN SHORT LINK REPORTS/,/^-- END SHORT LINK REPORTS/p' _init_reporting_db.sh | docker compose exec -T postgres psql -U postgres -d reporting -v ON_ERROR_STOP=1
+# Permissions
+sed -n '/^INSERT INTO modules /,/^ON CONFLICT (module_id, action_id)/p' _init_db.sh | docker compose exec -T postgres psql -U postgres -d auth -v ON_ERROR_STOP=1
+```
+
+Future updates and deletes carry old values in `before`. Inserts and snapshot records have no previous row. Earlier Kafka messages remain unchanged.
+
+With the tables in place and Kafka Connect, Schema Registry and Elasticsearch ready, rerun the two initialization jobs from this release. For a local Compose installation, run the following commands from the project root.
+
+```sh
+docker compose run --rm cdc-init
+docker compose run --rm elasticsearch-init
+```
+
+Before starting Post or Reporting, have the Kafka administrator provision the compacted topics `post.ShortLinks` and `post.ShortLinkClicks` and any missing CDC topics (`cdc.post.public.short_link_clicks`, `cdc.post.public.short_links`, `cdc.post.public.posts` and `cdc.auth.public.users`).
+
+Check that the `post-cdc` and `auth-cdc` connector tasks are running and that the Post service has `Worker=true`. The first run loads existing links. `ShortLinkKafka` reads changes to links, posts and users and publishes `post.ShortLinks`. `ShortLinkElsSink` updates the `short-links` index. The Post connector excludes `short_links.password_hash`. The search document contains only a flag for password protection.
+
+Run Reporting with `Worker=true`. `ShortLinkClickKafka` backfills existing daily counters and publishes changes to `post.ShortLinkClicks`. Reporting consumes both compacted topics. Check `/admin/reports/short-links` with `short_links` read permission. Compare a browser visit against both the link detail and the report after synchronization. If `post.ShortLinks` has lost its history, rebuild it from Post before relying on totals. Deploy Assistant, Post, Reporting, Gateway and Client together for the chat tools and reports.
+
+Search, filters and filtered exports can lag writes by a few seconds. Verify a new link by searching for its code, then disable it and check the disabled filter. Redirects, statistics and unfiltered lists read PostgreSQL directly.
+
+Roles with full access can use `/admin/short-links` at once. Give other roles the permission "Link rút gọn" in `/admin/permissions`. New rights apply at the next sign-in or within about 15 minutes.
+
+Exported files contain complete addresses based on `SHORT_LINK_PUBLIC_URL`, which defaults to `IMPORT_ALLOWED_ORIGIN`. The same setting stops short links that point to other short links of the site. Direct .NET runs use `ShortLinks__PublicUrl`.
+
+After deploying, create a link in `/admin/short-links`, open it in a private window and check that `/admin/short-links/{id}` counts the open. Each open is stored as a daily count per source and device. No IP address is stored.
+
 ## AI assistant
 
 The chat is off in production until you enable it. While it is off or has no key, `GET /api/assistant/status` reports `available: false` and the site shows no chat button.

@@ -7,7 +7,8 @@ access: admin
 Use this list when a figure or function is missing. Each line gives the nearest alternative.
 
 Audience
-- No unique visitors, traffic source, device or country. Available: views per post, author, category and day.
+- No unique visitors or country. Available: views per post, author, category and day.
+- No traffic source or device for pages. Available: both for opens of a short link, in `/admin/short-links`.
 - No record of search keywords. Available: most viewed posts.
 - No sign-in history, devices or IP addresses. Available: each user's last sign-in.
 - No exact reading time. Available: an estimate from scroll progress.
@@ -16,7 +17,7 @@ History and recovery
 - No audit log of who changed what. Available: the creation date of an item.
 - No older versions of posts. Keep your own copy, or export posts first.
 - No restore for deleted items. Alternatives: unpublish a post, deactivate a user, category, tag or series, reject a comment.
-- No redirect from an old post address after changing its slug.
+- No redirect from an old post address after changing its slug. Available: a short link to the post keeps working.
 - Finished broadcasts, imports and exports are not kept long: the nightly clean-up removes those older than 24 hours. Export results the same day.
 
 Content

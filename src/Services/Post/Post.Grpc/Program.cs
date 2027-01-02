@@ -35,10 +35,13 @@ if (builder.Configuration.GetValue<bool>("Worker"))
     builder.Services.AddDbSinkServices<CategoryKafka>();
     builder.Services.AddDbSinkServices<SeriesKafka>();
     builder.Services.AddDbSinkServices<TagKafka>();
+    builder.Services.AddDbSinkServices<ShortLinkKafka>();
+    builder.Services.AddDbSinkServices<ShortLinkClickKafka>();
     builder.Services.AddKafkaSinkServices<PostElsSink, Kafka.Sink.Serialization.Avro.EntityKey, Post.Infrastructure.Sinks.Avro.PostSearch>();
     builder.Services.AddKafkaSinkServices<CategoryElsSink, Kafka.Sink.Serialization.Avro.EntityKey, Post.Infrastructure.Sinks.Avro.CategorySearch>();
     builder.Services.AddKafkaSinkServices<SeriesElsSink, Kafka.Sink.Serialization.Avro.EntityKey, Post.Infrastructure.Sinks.Avro.SeriesSearch>();
     builder.Services.AddKafkaSinkServices<TagElsSink, Kafka.Sink.Serialization.Avro.EntityKey, Post.Infrastructure.Sinks.Avro.TagSearch>();
+    builder.Services.AddKafkaSinkServices<ShortLinkElsSink, Kafka.Sink.Serialization.Avro.EntityKey, Post.Infrastructure.Sinks.Avro.ShortLinkSearch>();
 }
 
 var app = builder.Build();
@@ -52,6 +55,8 @@ app.MapGrpcService<CommentExportGrpcServiceImpl>();
 app.MapGrpcService<CategoryExportGrpcServiceImpl>();
 app.MapGrpcService<SeriesExportGrpcServiceImpl>();
 app.MapGrpcService<TagExportGrpcServiceImpl>();
+app.MapGrpcService<ShortLinkGrpcServiceImpl>();
+app.MapGrpcService<ShortLinkExportGrpcServiceImpl>();
 app.MapGrpcService<PostImportGrpcServiceImpl>();
 app.MapGet("/health", () => Results.Ok(ServiceResult.Success(new { status = "healthy", service = "post" })));
 

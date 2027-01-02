@@ -1,0 +1,13 @@
+{
+  "namespace": "Post.Infrastructure.Sinks.Avro",
+  "name": "ShortLinkClick",
+  "type": "record",
+  "fields": [
+    { "name": "Id", "type": "long" },
+    { "name": "LinkId", "type": "long" },
+    { "name": "DayStartUtc", "type": "long" },
+    { "name": "Source", "type": "string" },
+    { "name": "Device", "type": "string" },
+    { "name": "Clicks", "type": "long" }
+  ]
+}

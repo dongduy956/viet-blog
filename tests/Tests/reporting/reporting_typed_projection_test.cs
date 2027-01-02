@@ -31,6 +31,42 @@ public sealed class reporting_typed_projection_test(host_reporting host) : IAsyn
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
+    public async Task link_click_replay_replaces_counts_and_tombstones_remove_mirrors()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider;
+        var db = services.GetRequiredService<ReportingDbContext>();
+        var options = services.GetRequiredService<IOptions<KafkaOption>>();
+        var start = new DateOnly(2026, 12, 31);
+        var link = new ShortLinkSearch
+        {
+            Id = 7, Code = "winter", IsActive = true, HasPassword = true, TargetType = "url",
+            CreatedAt = DateTime.UtcNow.Ticks, UtmCampaign = "winter"
+        };
+        await ApplyAsync<ReportShortLinkEntity, ShortLinkSearch>(services, m => new ShortLinkProjectionConsumer(options, m), link, 7);
+        var row = new Post.Domain.Entities.ShortLinkClickEntity
+        {
+            Id = 8, LinkId = 7, Day = start, Source = "google", Device = "desktop"
+        };
+        foreach (var count in new long[] { 1, 3, 3 })
+        {
+            row.Clicks = count;
+            var value = Post.Infrastructure.Sinks.ShortLinkClickKafka.Project(row);
+            await ApplyAsync<ReportShortLinkClickEntity, ShortLinkClick>(services,
+                m => new ShortLinkClickProjectionConsumer(options, m), value, row.Id);
+        }
+        Assert.True((await db.ShortLinks.SingleAsync()).HasPassword);
+        var click = await db.ShortLinkClicks.SingleAsync();
+        Assert.Equal(3, click.Clicks);
+        Assert.Equal(new DateTime(2026, 12, 30, 17, 0, 0, DateTimeKind.Utc), click.DayStartUtc);
+        await ApplyAsync<ReportShortLinkEntity, ShortLinkSearch>(services, m => new ShortLinkProjectionConsumer(options, m), null!, 7);
+        await ApplyAsync<ReportShortLinkClickEntity, ShortLinkClick>(services,
+            m => new ShortLinkClickProjectionConsumer(options, m), null!, row.Id);
+        Assert.Empty(await db.ShortLinks.ToListAsync());
+        Assert.Empty(await db.ShortLinkClicks.ToListAsync());
+    }
+
+    [Fact]
     public async Task auth_user_consumer_maps_roles_and_optional_fields()
     {
         await using var scope = host.Host.Services.CreateAsyncScope();

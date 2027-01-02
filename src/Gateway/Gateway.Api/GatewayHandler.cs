@@ -199,6 +199,7 @@ internal static class GatewayHandler
             ["category"] = addresses.Post,
             ["series"] = addresses.Post,
             ["tag"] = addresses.Post,
+            ["shortlink"] = addresses.Post,
             ["media"] = addresses.Media,
             ["notification"] = addresses.Notification,
             ["job"] = addresses.Jobs,

@@ -6,6 +6,7 @@ const sections = [
   { key: "comments", vi: "Bình luận", en: "Comments" },
   { key: "members", vi: "Thành viên", en: "Members" },
   { key: "broadcasts", vi: "Gửi tin", en: "Broadcasts" },
+  { key: "short-links", vi: "Link rút gọn", en: "Short links" },
   { key: "media", vi: "Thư viện tệp", en: "File library" },
   { key: "system", vi: "Hệ thống", en: "System" },
 ] as const;

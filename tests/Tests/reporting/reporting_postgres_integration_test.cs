@@ -34,6 +34,8 @@ public sealed class reporting_postgres_integration_test(host_reporting host)
         "report_posts",
         "report_roles",
         "report_series",
+        "report_short_link_clicks",
+        "report_short_links",
         "report_tags",
         "report_telegram_subscriptions",
         "report_users"
@@ -71,7 +73,7 @@ public sealed class reporting_postgres_integration_test(host_reporting host)
               AND t.relname LIKE 'report_%'
               AND c.contype = 'p';
             """);
-        Assert.Equal(12, primaryKeyCount);
+        Assert.Equal(14, primaryKeyCount);
 
         var indexes = await StringsAsync(connection, """
             SELECT indexname
@@ -203,6 +205,22 @@ public sealed class reporting_postgres_integration_test(host_reporting host)
         Assert.True(data.GetProperty("previousTotals").TryGetProperty("date", out _));
         Assert.False(data.TryGetProperty("periodAuthors", out _));
         Assert.False(data.TryGetProperty("periodCategories", out _));
+    }
+
+    [Theory]
+    [InlineData("short_links:1", HttpStatusCode.OK)]
+    [InlineData("posts:1", HttpStatusCode.Forbidden)]
+    public async Task gateway_checks_link_access_and_returns_the_requested_days(string permission, HttpStatusCode status)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/admin/dashboard/short-links?days=7&topLimit=3");
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", Token(permission));
+        using var response = await host.GatewayClient.SendAsync(request);
+        Assert.Equal(status, response.StatusCode);
+        if (status != HttpStatusCode.OK) return;
+        using var payload = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var data = payload.RootElement.GetProperty("data");
+        Assert.Equal(7, data.GetProperty("activity").GetArrayLength());
+        Assert.True(data.TryGetProperty("previousTotals", out _));
     }
 
     [Fact]

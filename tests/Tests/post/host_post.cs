@@ -24,6 +24,7 @@ public class host_post : IDisposable
     private static readonly string CategoryIndexName = $"categories-test-{Guid.NewGuid():N}";
     private static readonly string SeriesIndexName = $"series-test-{Guid.NewGuid():N}";
     private static readonly string TagIndexName = $"tags-test-{Guid.NewGuid():N}";
+    private static readonly string ShortLinkIndexName = $"short-links-test-{Guid.NewGuid():N}";
 
     public host_post()
     {
@@ -35,7 +36,8 @@ public class host_post : IDisposable
                 PostIndexName,
                 CategoryIndexName,
                 SeriesIndexName,
-                TagIndexName);
+                TagIndexName,
+                ShortLinkIndexName);
             var client = host.CreateClient();
             host.MarkStarted();
             Host = host;
@@ -53,6 +55,15 @@ public class host_post : IDisposable
             }
             throw;
         }
+    }
+
+    /// <summary>Does what the workers do between a change in the database and the next search.</summary>
+    public async Task IndexShortLinksAsync()
+    {
+        await using var scope = Host.Services.CreateAsyncScope();
+        var search = scope.ServiceProvider.GetRequiredService<IShortLinkSearchService>();
+        await search.IndexToElsAsync(await search.GetAggregateDataAsync(null, int.MaxValue));
+        await search.RefreshAsync();
     }
 
     public void Dispose()
@@ -76,6 +87,7 @@ internal class PostWeb : WebApplicationFactory<PostGrpc::Program>
     private readonly string categoryIndexName;
     private readonly string seriesIndexName;
     private readonly string tagIndexName;
+    private readonly string shortLinkIndexName;
     private bool isStarted;
 
     public PostWeb(
@@ -83,13 +95,15 @@ internal class PostWeb : WebApplicationFactory<PostGrpc::Program>
         string postIndexName,
         string categoryIndexName,
         string seriesIndexName,
-        string tagIndexName)
+        string tagIndexName,
+        string shortLinkIndexName)
     {
         _dbName = dbName;
         this.postIndexName = postIndexName;
         this.categoryIndexName = categoryIndexName;
         this.seriesIndexName = seriesIndexName;
         this.tagIndexName = tagIndexName;
+        this.shortLinkIndexName = shortLinkIndexName;
     }
 
     internal void MarkStarted() => isStarted = true;
@@ -109,6 +123,7 @@ internal class PostWeb : WebApplicationFactory<PostGrpc::Program>
         builder.UseSetting("CategorySearch:Index", categoryIndexName);
         builder.UseSetting("SeriesSearch:Index", seriesIndexName);
         builder.UseSetting("TagSearch:Index", tagIndexName);
+        builder.UseSetting("ShortLinkSearch:Index", shortLinkIndexName);
         builder.UseSetting("Logging:LogLevel:Default", "Warning");
         builder.ConfigureServices(services =>
         {
@@ -136,12 +151,14 @@ internal class PostWeb : WebApplicationFactory<PostGrpc::Program>
                 var categorySearchService = scope.ServiceProvider.GetRequiredService<ICategorySearchService>();
                 var seriesSearchService = scope.ServiceProvider.GetRequiredService<ISeriesSearchService>();
                 var tagSearchService = scope.ServiceProvider.GetRequiredService<ITagSearchService>();
+                var shortLinkSearchService = scope.ServiceProvider.GetRequiredService<IShortLinkSearchService>();
 
                 await Task.WhenAll(
                     postSearchService.EnsureDeletedAsync(),
                     categorySearchService.EnsureDeletedAsync(),
                     seriesSearchService.EnsureDeletedAsync(),
-                    tagSearchService.EnsureDeletedAsync());
+                    tagSearchService.EnsureDeletedAsync(),
+                    shortLinkSearchService.EnsureDeletedAsync());
             }
         }
         finally
@@ -167,13 +184,15 @@ internal class PostWeb : WebApplicationFactory<PostGrpc::Program>
             var categorySearchService = scope.ServiceProvider.GetRequiredService<ICategorySearchService>();
             var seriesSearchService = scope.ServiceProvider.GetRequiredService<ISeriesSearchService>();
             var tagSearchService = scope.ServiceProvider.GetRequiredService<ITagSearchService>();
+            var shortLinkSearchService = scope.ServiceProvider.GetRequiredService<IShortLinkSearchService>();
 
             await postgreSqlContext.Database.EnsureCreatedAsync(cancellationToken);
             await Task.WhenAll(
                 postSearchService.EnsureCreatedAsync(cancellationToken),
                 categorySearchService.EnsureCreatedAsync(cancellationToken),
                 seriesSearchService.EnsureCreatedAsync(cancellationToken),
-                tagSearchService.EnsureCreatedAsync(cancellationToken));
+                tagSearchService.EnsureCreatedAsync(cancellationToken),
+                shortLinkSearchService.EnsureCreatedAsync(cancellationToken));
         }
 
         public async Task StopAsync(CancellationToken cancellationToken)
@@ -183,7 +202,8 @@ internal class PostWeb : WebApplicationFactory<PostGrpc::Program>
                 scope.ServiceProvider.GetRequiredService<IPostSearchService>().EnsureDeletedAsync(cancellationToken),
                 scope.ServiceProvider.GetRequiredService<ICategorySearchService>().EnsureDeletedAsync(cancellationToken),
                 scope.ServiceProvider.GetRequiredService<ISeriesSearchService>().EnsureDeletedAsync(cancellationToken),
-                scope.ServiceProvider.GetRequiredService<ITagSearchService>().EnsureDeletedAsync(cancellationToken));
+                scope.ServiceProvider.GetRequiredService<ITagSearchService>().EnsureDeletedAsync(cancellationToken),
+                scope.ServiceProvider.GetRequiredService<IShortLinkSearchService>().EnsureDeletedAsync(cancellationToken));
         }
     }
 }

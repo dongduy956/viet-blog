@@ -64,6 +64,7 @@ public static class DependencyInjection
         AddClient<UserGrpcService.UserGrpcServiceClient>(services, configuration, "Auth");
         AddClient<RoleGrpcService.RoleGrpcServiceClient>(services, configuration, "Auth");
         AddClient<PermissionGrpcService.PermissionGrpcServiceClient>(services, configuration, "Auth");
+        AddClient<ShortLinkGrpcService.ShortLinkGrpcServiceClient>(services, configuration, "Post");
         AddClient<PostGrpcService.PostGrpcServiceClient>(services, configuration, "Post");
         AddClient<CategoryGrpcService.CategoryGrpcServiceClient>(services, configuration, "Post");
         AddClient<TagGrpcService.TagGrpcServiceClient>(services, configuration, "Post");

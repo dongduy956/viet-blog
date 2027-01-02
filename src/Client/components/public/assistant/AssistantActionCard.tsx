@@ -1,9 +1,12 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import React, { useRef, useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { isInternalUrl, type ActionCard } from "@/libs/assistantChat";
 import { AssistantReferenceLink, FOCUS_RING } from "./AssistantReferenceLink";
+
+const ShortLinkQr = dynamic(() => import("@/app/admin/short-links/ShortLinkQr").then(module => module.ShortLinkQr));
 
 const BUTTON = `min-h-11 cursor-pointer rounded-xl px-4 font-semibold transition-colors ${FOCUS_RING}`;
 const SECONDARY = `${BUTTON} border border-(--border-subtle) text-foreground hover:bg-(--surface-muted)`;
@@ -18,7 +21,10 @@ interface AssistantActionCardProps {
 
 /** Shows exactly what a change will do. Nothing happens before the person presses Confirm here. */
 export function AssistantActionCard({ card, onConfirm, onCancel, onOpenPage }: AssistantActionCardProps) {
-    const text = useLanguage().dict.assistant;
+    const { dict: { assistant: text, adminShortLinks: links } } = useLanguage();
+    const [showQr, setShowQr] = useState(false);
+    const [linkCopy, setLinkCopy] = useState<"copied" | "copyFailed" | null>(null);
+    const saved = card.result?.references?.find(ref => /^\/s\/[a-z0-9-]+$/i.test(ref.url));
     const cardRef = useRef<HTMLDivElement>(null);
     const [copyNote, setCopyNote] = useState<"copied" | "copyFailed" | null>(null);
     const { status, title, details = [], dangerous, result, problem } = card;
@@ -67,6 +73,24 @@ export function AssistantActionCard({ card, onConfirm, onCancel, onOpenPage }: A
                 {status === "partial" && <span className={DANGER_TEXT}>{result?.message}</span>}
                 {problem && <span className={DANGER_TEXT}>{problem}</span>}
             </div>
+
+            {status === "done" && saved && (
+                <div className="flex flex-wrap items-center gap-2">
+                    <button type="button" className={SECONDARY} onClick={async () => {
+                        try {
+                            const url = /^https?:\/\//i.test(saved.title) ? saved.title : window.location.origin + saved.url;
+                            await navigator.clipboard.writeText(url);
+                            setLinkCopy("copied");
+                        } catch {
+                            setLinkCopy("copyFailed");
+                        }
+                    }}>{links.copy}</button>
+                    <button type="button" className={SECONDARY} onClick={() => setShowQr(true)}>{links.qr}</button>
+                    <span role="status" className="text-xs text-text-secondary">{linkCopy && links[linkCopy]}</span>
+                    {showQr && <ShortLinkQr link={{ code: saved.url.slice(3), shortUrl: saved.title }}
+                        title={links.qr} onClose={() => setShowQr(false)} />}
+                </div>
+            )}
 
             {secret && (
                 <div className="space-y-2">

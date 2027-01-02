@@ -26,6 +26,8 @@ public sealed class MetricReportService(IReportingUnitOfWork unitOfWork, ICurren
         ["comments"] = new("comments:1", [.. PostGroups, "status"], FiltersByPost: true),
         ["users_registered"] = new("users:1", ["status", "role"]),
         ["users_logged_in"] = new("users:1", ["status", "role"]),
+        ["short_links_created"] = new("short_links:1", ["link", "type", "origin", "status", "campaign", "password"]),
+        ["short_link_clicks"] = new("short_links:1", ["link", "type", "origin", "status", "campaign", "password", "source", "device"]),
         ["media_files"] = new("media:1", ["type"]),
         ["media_bytes"] = new("media:1", ["type"]),
         ["newsletter_subscribed"] = new("notifications:1", ["status"]),
@@ -58,6 +60,11 @@ public sealed class MetricReportService(IReportingUnitOfWork unitOfWork, ICurren
             return Invalid($"{request.Metric} cannot be filtered by post, author or category.", "metric");
         if (request.Status.Length > 0 && !metric.Groups.Contains("status"))
             return Invalid($"{request.Metric} cannot be filtered by status.", "status");
+
+        if (request.ShortLinkCode.Length > 0 && !metric.Groups.Contains("link"))
+            return Invalid("Only short link metrics support a code filter.", "shortLinkCode");
+        if (metric.Groups.Contains("link") && request.Status is not ("" or "disabled" or "expired" or "active"))
+            return Invalid("Use active, disabled or expired.", "status");
 
         var now = DateTime.UtcNow;
         var from = request.From?.ToDateTime();
@@ -93,6 +100,33 @@ public sealed class MetricReportService(IReportingUnitOfWork unitOfWork, ICurren
 
     private IQueryable<Fact> Facts(MetricReportQuery request)
     {
+        if (request.Metric is "short_link_clicks" or "short_links_created")
+        {
+            var links = unitOfWork.ShortLinks.Query().AsNoTracking();
+            if (request.ShortLinkCode.Length > 0)
+            {
+                var code = request.ShortLinkCode.Trim().ToLowerInvariant();
+                links = links.Where(link => link.Code == code);
+            }
+            var now = DateTime.UtcNow;
+            if (request.Metric == "short_links_created")
+                return links.Select(link => new Fact
+                {
+                    At = link.CreatedAt, Value = 1, Code = link.Code, Kind = link.TargetType,
+                    Origin = link.IsShared ? "share" : "admin", Campaign = link.UtmCampaign,
+                    Protection = link.HasPassword ? "protected" : "public",
+                    Status = !link.IsActive ? "disabled" : link.ExpiresAt <= now ? "expired" : "active"
+                });
+            return unitOfWork.ShortLinkClicks.Query().AsNoTracking()
+                .Join(links, click => click.LinkId, link => link.Id, (click, link) => new Fact
+                {
+                    At = click.DayStartUtc, Value = click.Clicks, Code = link.Code, Kind = link.TargetType,
+                    Origin = link.IsShared ? "share" : "admin", Campaign = link.UtmCampaign,
+                    Protection = link.HasPassword ? "protected" : "public",
+                    Status = !link.IsActive ? "disabled" : link.ExpiresAt <= now ? "expired" : "active",
+                    Source = click.Source, Device = click.Device
+                });
+        }
         var posts = unitOfWork.Posts.Query().AsNoTracking();
         if (request.PostId > 0) posts = posts.Where(post => post.Id == request.PostId);
         if (request.AuthorId > 0) posts = posts.Where(post => post.AuthorId == request.AuthorId);
@@ -174,6 +208,17 @@ public sealed class MetricReportService(IReportingUnitOfWork unitOfWork, ICurren
                 var format = groupBy switch { "day" => "yyyy-MM-dd", "month" => "yyyy-MM", _ => "yyyy" };
                 var days = await CountAsync(facts, fact => fact.At.AddHours(ReportPeriod.OffsetHours).Date, cancellationToken);
                 return Merge(days.Select(day => (day.Key.ToString(format, CultureInfo.InvariantCulture), day.Value)));
+            case "link" or "origin" or "campaign" or "password" or "source" or "device":
+                Expression<Func<Fact, string>> field = groupBy switch
+                {
+                    "link" => fact => fact.Code,
+                    "origin" => fact => fact.Origin,
+                    "campaign" => fact => fact.Campaign == "" ? "(none)" : fact.Campaign,
+                    "password" => fact => fact.Protection,
+                    "source" => fact => fact.Source,
+                    _ => fact => fact.Device
+                };
+                return Merge((await CountAsync(facts, field, cancellationToken)).Select(row => (row.Key, row.Value)));
             case "status":
                 return Merge((await CountAsync(facts, fact => fact.Status, cancellationToken)).Select(row => (row.Key, row.Value)));
             case "type" or "channel":
@@ -240,7 +285,13 @@ public sealed class MetricReportService(IReportingUnitOfWork unitOfWork, ICurren
         public DateTime At { get; init; }
         public long Value { get; init; }
         public string Status { get; init; } = "";
-        // File type or broadcast channel.
+        public string Code { get; init; } = "";
+        public string Origin { get; init; } = "";
+        public string Campaign { get; init; } = "";
+        public string Protection { get; init; } = "";
+        public string Source { get; init; } = "";
+        public string Device { get; init; } = "";
+        // File type, link target type or broadcast channel.
         public string Kind { get; init; } = "";
         // JSON array: tag ids for posts, role names for users.
         public string Names { get; init; } = "";

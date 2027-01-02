@@ -748,3 +748,183 @@ message SeriesCatalog {
     string before = 2;
     string after = 3;
 }
+
+// Short links: /s/{code}.
+service ShortLinkGrpcService {
+    rpc OpenShortLink (ShortLinkVisit) returns (ShortLinkOutcome);
+    rpc UnlockShortLink (ShortLinkUnlock) returns (ShortLinkOutcome);
+    rpc ShareContent (ShareTarget) returns (SharedLink);
+    rpc GetShortLink (ShortLinkLookup) returns (ShortLinkDetail);
+    rpc ListShortLinks (ShortLinkParams) returns (ShortLinkCatalog);
+    rpc GetShortLinkStats (ShortLinkStatsQuery) returns (ShortLinkStats);
+    rpc CreateShortLink (ShortLinkCreation) returns (ShortLinkDetail);
+    rpc UpdateShortLink (ShortLinkUpdate) returns (ShortLinkDetail);
+    rpc DeleteShortLink (ShortLinkLookup) returns (DeleteShortLinkResult);
+    rpc DeleteShortLinks (BatchDeletion) returns (BatchDeletionResult);
+}
+
+service ShortLinkExportGrpcService {
+    rpc StreamShortLinks (ShortLinkParams) returns (stream ShortLinkRecord);
+}
+
+message ShortLinkVisit {
+    string code = 1;
+    string referrer = 2;
+    string user_agent = 3;
+    // Host on which the visitor opened the link.
+    string host = 4;
+    // Set for prefetches and HEAD requests, which are not a visit.
+    bool skip_count = 5;
+}
+
+message ShortLinkUnlock {
+    string code = 1;
+    string password = 2;
+    string referrer = 3;
+    string user_agent = 4;
+    string host = 5;
+}
+
+message ShortLinkOutcome {
+    common.ResponseResult result = 2047;
+    // redirect, password, wrong_password, locked, not_found, disabled, expired or unavailable.
+    string state = 1;
+    // Only set when state is redirect. A path for content of this site.
+    string url = 2;
+}
+
+message ShareTarget {
+    int64 post_id = 1;
+    int64 author_id = 2;
+}
+
+message SharedLink {
+    common.ResponseResult result = 2047;
+    string code = 1;
+}
+
+message ShortLinkLookup {
+    int64 id = 1;
+    // GetShortLink can also look up a unique code without waiting for search indexing.
+    string code = 2;
+}
+
+message ShortLinkRecord {
+    common.ResponseResult result = 2047;
+    int64 id = 1;
+    string code = 2;
+    // Absolute when the public address of the site is configured, otherwise /s/{code}.
+    string short_url = 3;
+    string target_type = 4;
+    int64 target_id = 5;
+    // Title of the post, name of the author or the address itself.
+    string target_label = 6;
+    // Address without the UTM labels. A path for content of this site, empty when the post is gone.
+    string target_url = 7;
+    // False while the post is not public.
+    bool target_available = 8;
+    bool is_shared = 9;
+    string note = 10;
+    string utm_source = 11;
+    string utm_medium = 12;
+    string utm_campaign = 13;
+    bool has_password = 14;
+    string expires_at = 15;
+    bool is_active = 16;
+    // active, disabled or expired.
+    string status = 17;
+    int64 click_count = 18;
+    string last_clicked_at = 19;
+    string created_by_name = 20;
+    string created_at = 21;
+    string updated_at = 22;
+}
+
+message ShortLinkDetail {
+    common.ResponseResult result = 2047;
+    ShortLinkRecord link = 1;
+}
+
+message ShortLinkParams {
+    string before = 1;
+    string after = 2;
+    int32 limit = 3;
+    string search = 4;
+    // active, disabled or expired.
+    string status = 5;
+    // post, author or url.
+    string target_type = 6;
+    // admin or share.
+    string origin = 7;
+    optional bool has_password = 8;
+    // newest (default) or clicks.
+    string sort = 9;
+}
+
+message ShortLinkCatalog {
+    common.ResponseResult result = 2047;
+    repeated ShortLinkRecord links = 1;
+    string before = 2;
+    string after = 3;
+}
+
+message ShortLinkCreation {
+    // Generated when empty.
+    string code = 1;
+    string target_type = 2;
+    int64 target_id = 3;
+    string target_url = 4;
+    string note = 5;
+    string utm_source = 6;
+    string utm_medium = 7;
+    string utm_campaign = 8;
+    string password = 9;
+    string expires_at = 10;
+    optional bool is_active = 11;
+}
+
+// A field that is not set keeps its value. An empty text clears it.
+message ShortLinkUpdate {
+    int64 id = 1;
+    optional string target_type = 2;
+    int64 target_id = 3;
+    string target_url = 4;
+    optional string note = 5;
+    optional string utm_source = 6;
+    optional string utm_medium = 7;
+    optional string utm_campaign = 8;
+    optional string password = 9;
+    optional string expires_at = 10;
+    optional bool is_active = 11;
+}
+
+message DeleteShortLinkResult {
+    common.ResponseResult result = 2047;
+    bool success = 1;
+}
+
+message ShortLinkStatsQuery {
+    int64 id = 1;
+    // 7, 30 or 90.
+    int32 days = 2;
+}
+
+message ShortLinkDay {
+    string date = 1;
+    int64 clicks = 2;
+}
+
+message ShortLinkShare {
+    string name = 1;
+    int64 clicks = 2;
+}
+
+message ShortLinkStats {
+    common.ResponseResult result = 2047;
+    ShortLinkRecord link = 1;
+    int32 days = 2;
+    int64 period_clicks = 3;
+    repeated ShortLinkDay activity = 4;
+    repeated ShortLinkShare sources = 5;
+    repeated ShortLinkShare devices = 6;
+}

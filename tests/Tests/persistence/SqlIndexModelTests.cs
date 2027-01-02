@@ -47,7 +47,8 @@ public sealed class SqlIndexModelTests
             "idx_comments_public_post", "idx_comments_admin_cursor", "idx_comments_status_cursor",
             "idx_comments_parent_public", "idx_series_admin_cursor",
             "idx_post_series_series_sort", "idx_post_series_post_series",
-            "idx_saved_posts_user_cursor", "idx_post_views_user_history", "idx_post_views_viewed_at");
+            "idx_saved_posts_user_cursor", "idx_post_views_user_history", "idx_post_views_viewed_at",
+            "idx_short_links_admin_cursor", "idx_short_links_clicks_cursor");
         AssertIndex(model.FindEntityType(typeof(Post.Domain.Entities.PostEntity))!,
             "idx_posts_public_cursor", ["PublishedAt", "Id"],
             "status = 'published' AND deleted_at IS NULL", [true, true]);
@@ -58,6 +59,10 @@ public sealed class SqlIndexModelTests
             "status = 'published' AND deleted_at IS NULL", [false, true, true]);
         foreach (var entity in new[] { "PostEntity", "CategoryEntity", "TagEntity", "SeriesEntity" })
             AssertUnique(model.GetEntityTypes().Single(type => type.ClrType.Name == entity), "Slug");
+        var links = model.FindEntityType(typeof(Post.Domain.Entities.ShortLinkEntity))!;
+        AssertUnique(links, "Code");
+        AssertIndex(links, "ux_short_links_shared_target", ["TargetType", "TargetId"],
+            "is_shared AND deleted_at IS NULL", null);
         var join = model.FindEntityType("post_series")!;
         Assert.Equal(["series_id", "post_id"], join.FindPrimaryKey()!.Properties.Select(property => property.Name));
         AssertIndex(join, "idx_post_series_series_sort", ["series_id", "sort_order", "post_id"],

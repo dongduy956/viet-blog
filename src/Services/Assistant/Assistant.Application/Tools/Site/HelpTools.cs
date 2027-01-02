@@ -38,13 +38,14 @@ public sealed class HelpTools(ToolContext context)
     public ToolResult<HelpText> AdminHelp(
         [Description("""
             admin_overview = menu and who sees what; admin_dashboard; admin_posts = write, publish, archive posts;
-            admin_taxonomy = categories, tags, series; admin_comments = moderation; admin_media = files; admin_users = accounts;
+            admin_taxonomy = categories, tags, series; admin_comments = moderation; admin_media = files;
+            admin_short_links = short links, QR codes, link passwords and where opens come from; admin_users = accounts;
             admin_roles_permissions = roles and permissions; admin_subscribers = newsletter and Telegram audience;
             admin_broadcasts = send and track messages; admin_import_export = Excel and CSV files; admin_settings = site settings;
             system_overview = services and how data flows; data_limits = what the system does not store, such as who changed what
             """)]
         [AllowedValues("admin_overview", "admin_dashboard", "admin_posts", "admin_taxonomy", "admin_comments", "admin_media",
-            "admin_users", "admin_roles_permissions", "admin_subscribers", "admin_broadcasts", "admin_import_export", "admin_settings",
+            "admin_short_links", "admin_users", "admin_roles_permissions", "admin_subscribers", "admin_broadcasts", "admin_import_export", "admin_settings",
             "system_overview", "data_limits")]
         string topic) => Read(topic, isPublic: false);
 

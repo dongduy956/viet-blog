@@ -15,7 +15,8 @@ public sealed record UpdateSetting(string Key, string Value);
 
 public sealed record DeleteFiles(long[] Ids);
 
-public sealed record StartExport(string Kind, string Format, string Search, string State, string? From, string? To);
+public sealed record StartExport(string Kind, string Format, string Search, string State, string? From, string? To,
+    string? TargetType = null, string? Origin = null, bool? HasPassword = null);
 
 [McpServerToolType]
 public sealed class SystemActions(
@@ -87,32 +88,44 @@ public sealed class SystemActions(
     }
 
     [McpServerTool(Name = "admin_export_start", ReadOnly = true, UseStructuredContent = true)]
-    [RequirePermission("users|roles|posts|comments|categories|series|tags|notifications", 1)]
+    [RequirePermission("users|roles|posts|comments|categories|series|tags|notifications|short_links", 1)]
     [Description("Starts an export of a list to an Excel or CSV file. Use for \"xuất danh sách người dùng ra Excel\", \"tải bài viết về CSV\". For " +
         "the progress of an export use admin_jobs.")]
     public Task<ToolResult<string>> ExportAsync(
         [Description("What to export. newsletter and telegram are the subscribers.")]
-        [AllowedValues("users", "roles", "posts", "comments", "categories", "tags", "series", "newsletter", "telegram", "broadcasts")]
+        [AllowedValues("users", "roles", "posts", "comments", "categories", "tags", "series", "newsletter", "telegram", "broadcasts", "short_links")]
         string kind,
         [Description("xlsx = Excel, or csv")]
         [AllowedValues("xlsx", "csv")]
         string format = "xlsx",
         [Description("Only rows with this status. posts: draft, published, archived. comments: pending, approved, spam, rejected. " +
-            "broadcasts: pending, processing, completed, failed. Everything else: active or inactive.")]
+            "short_links: active, disabled, expired. broadcasts: pending, processing, completed, failed. Everything else: active or inactive.")]
         string? state = null,
         [Description("Only rows containing this text. Not for broadcasts.")] string? search = null,
         [Description(ToolInput.FromDescription)] string? from = null,
-        [Description(ToolInput.ToDescription)] string? to = null)
+        [Description(ToolInput.ToDescription)] string? to = null,
+        [Description("Short links only. url, post or author.")] string? targetType = null,
+        [Description("Short links only. admin or share.")] string? origin = null,
+        [Description("Short links only. Require or exclude password protection.")] bool? hasPassword = null)
     {
+        if (kind == "short_links")
+        {
+            if (from != null || to != null) throw new McpException("Short link exports do not support date filters.");
+            if (targetType != null) ToolInput.OneOf(targetType, "targetType", "url", "post", "author");
+            if (origin != null) ToolInput.OneOf(origin, "origin", "admin", "share");
+        }
+        else if (targetType != null || origin != null || hasPassword != null)
+            throw new McpException("targetType, origin and hasPassword are only for short links.");
         ToolInput.OneOf(format, "format", "xlsx", "csv");
         var name = KindName(ToolInput.OneOf(kind, "kind",
-            "users", "roles", "posts", "comments", "categories", "tags", "series", "newsletter", "telegram", "broadcasts"));
+            "users", "roles", "posts", "comments", "categories", "tags", "series", "newsletter", "telegram", "broadcasts", "short_links"));
         context.Require(kind is "newsletter" or "telegram" or "broadcasts" ? "notifications" : kind, 1);
         if (!string.IsNullOrWhiteSpace(state))
             ToolInput.OneOf(state, "state", kind switch
             {
                 "posts" => ["draft", "published", "archived"],
                 "comments" => ["pending", "approved", "spam", "rejected"],
+                "short_links" => ["active", "disabled", "expired"],
                 "broadcasts" => ["pending", "processing", "completed", "failed"],
                 _ => ["active", "inactive"]
             });
@@ -124,10 +137,13 @@ public sealed class SystemActions(
             [
                 Proposal.Line(context.Pick("Trạng thái", "Status"), state),
                 Proposal.Line(context.Pick("Chứa", "Containing"), search?.Trim()),
+                Proposal.Line(context.Pick("Loại đích", "Target type"), targetType),
+                Proposal.Line(context.Pick("Nguồn tạo", "Origin"), origin),
+                Proposal.Line(context.Pick("Có mật khẩu", "Password protected"), hasPassword?.ToString()),
                 Proposal.Line(context.Pick("Từ ngày", "From"), from),
                 Proposal.Line(context.Pick("Đến ngày", "To"), to)
             ],
-            new StartExport(kind, format, search?.Trim() ?? string.Empty, state ?? string.Empty, from, to)));
+            new StartExport(kind, format, search?.Trim() ?? string.Empty, state ?? string.Empty, from, to, targetType, origin, hasPassword)));
     }
 
     public async Task<ActionOutcome> RunAsync(UpdateSetting command, CancellationToken cancellationToken)
@@ -177,6 +193,15 @@ public sealed class SystemActions(
         {
             switch (command.Kind)
             {
+                case "short_links":
+                    context.Require("short_links", 1);
+                    var links = new ShortLinkExportParams
+                    {
+                        Search = search, Format = format, Status = command.State,
+                        TargetType = command.TargetType ?? "", Origin = command.Origin ?? ""
+                    };
+                    if (command.HasPassword.HasValue) links.HasPassword = command.HasPassword.Value;
+                    return jobs.CreateShortLinkExportAsync(links, cancellationToken: cancellationToken);
                 case "users":
                     var userFilter = new UserExportParams { Search = search, Format = format, CreatedAtFrom = from, CreatedAtTo = to };
                     if (active is { } userActive) userFilter.IsActive = userActive;
@@ -244,6 +269,7 @@ public sealed class SystemActions(
         "tags" => context.Pick("thẻ", "tags"),
         "series" => "series",
         "newsletter" => context.Pick("người đăng ký bản tin", "newsletter subscribers"),
+        "short_links" => context.Pick("link rút gọn", "short links"),
         "telegram" => context.Pick("người đăng ký Telegram", "Telegram subscribers"),
         _ => context.Pick("tin đã gửi", "broadcasts")
     };

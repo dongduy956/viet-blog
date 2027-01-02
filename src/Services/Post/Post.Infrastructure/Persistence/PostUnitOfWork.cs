@@ -15,6 +15,7 @@ public class PostUnitOfWork : UnitOfWork<PostDbContext>, IPostUnitOfWork
         ISeriesRepository series,
         ISavedPostRepository savedPosts,
         IPostViewRepository postViews,
+        IShortLinkRepository shortLinks,
         IImportBatchReceiptRepository importBatchReceipts)
         : base(context)
     {
@@ -25,6 +26,7 @@ public class PostUnitOfWork : UnitOfWork<PostDbContext>, IPostUnitOfWork
         Series = series;
         SavedPosts = savedPosts;
         PostViews = postViews;
+        ShortLinks = shortLinks;
         ImportBatchReceipts = importBatchReceipts;
     }
 
@@ -35,5 +37,6 @@ public class PostUnitOfWork : UnitOfWork<PostDbContext>, IPostUnitOfWork
     public ISeriesRepository Series { get; }
     public ISavedPostRepository SavedPosts { get; }
     public IPostViewRepository PostViews { get; }
+    public IShortLinkRepository ShortLinks { get; }
     public IImportBatchReceiptRepository ImportBatchReceipts { get; }
 }

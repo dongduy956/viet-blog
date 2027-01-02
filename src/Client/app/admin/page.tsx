@@ -8,6 +8,7 @@ import {
   CommentOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
+  LinkOutlined,
   NotificationOutlined,
   PlusOutlined,
   RightOutlined,
@@ -33,6 +34,7 @@ import {
   comparison,
   formatNumber,
   mediaVerdict,
+  shortLinksVerdict,
   membersVerdict,
   postsVerdict,
   sumDays,
@@ -44,6 +46,7 @@ import {
   useAdminContentDashboard,
   useAdminIdentityDashboard,
   useAdminMediaDashboard,
+  useAdminShortLinkDashboard,
   useAdminNotificationDashboard,
   useAdminSystemHealth,
   useAdminTransferSummary,
@@ -58,6 +61,7 @@ const REPORT_ICONS: Record<ReportSection, typeof TeamOutlined> = {
   members: TeamOutlined,
   broadcasts: NotificationOutlined,
   media: FolderOpenOutlined,
+  "short-links": LinkOutlined,
   system: CloudServerOutlined,
 };
 
@@ -82,6 +86,7 @@ export default function DashboardPage() {
   const identity = useAdminIdentityDashboard(shows("members"), days);
   const audience = useAdminNotificationDashboard(shows("broadcasts"), days);
   const broadcasts = useAdminBroadcastDashboard(shows("broadcasts"), days);
+  const links = useAdminShortLinkDashboard(shows("short-links"), days);
   const media = useAdminMediaDashboard(shows("media"), days);
   const health = useAdminSystemHealth(shows("system"));
   const transfers = useAdminTransferSummary(shows("system"));
@@ -97,6 +102,7 @@ export default function DashboardPage() {
       sources: [audience, broadcasts],
       verdict: audience.data && broadcasts.data && broadcastsVerdict(audience.data, broadcasts.data, days, locale),
     },
+    "short-links": { sources: [links], verdict: links.data && shortLinksVerdict(links.data, days, locale) },
     media: { sources: [media], verdict: media.data && mediaVerdict(media.data, days, locale) },
     system: { sources: [health, transfers], verdict: systemVerdict(health.data, transfers.data, locale) },
   };

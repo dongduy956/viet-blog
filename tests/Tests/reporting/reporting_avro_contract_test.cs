@@ -156,6 +156,8 @@ public sealed class reporting_avro_contract_test
     [InlineData("Post", "CategorySearch")]
     [InlineData("Post", "TagSearch")]
     [InlineData("Post", "SeriesSearch")]
+    [InlineData("Post", "ShortLinkClick")]
+    [InlineData("Post", "ShortLinkSearch")]
     [InlineData("Media", "MediaFileSearch")]
     [InlineData("Notification", "NewsletterSubscription")]
     [InlineData("Notification", "TelegramSubscription")]
@@ -171,6 +173,8 @@ public sealed class reporting_avro_contract_test
             "CategorySearch" => "category_search.avsc",
             "TagSearch" => "tag_search.avsc",
             "SeriesSearch" => "series_search.avsc",
+            "ShortLinkClick" => "short_link_click.avsc",
+            "ShortLinkSearch" => "short_link_search.avsc",
             "MediaFileSearch" => "media_file_search.avsc",
             "NewsletterSubscription" => "newsletter_subscription.avsc",
             "TelegramSubscription" => "telegram_subscription.avsc",
@@ -195,8 +199,8 @@ public sealed class reporting_avro_contract_test
         var schemaRoot = Path.Combine(Root, "src", "Contracts", "Avro", "Schemas");
         var generatedRoot = Path.Combine(Root, "src", "Contracts", "Avro", "Generated");
 
-        Assert.Equal(12, Directory.GetFiles(schemaRoot, "*.avsc", SearchOption.AllDirectories).Length);
-        Assert.Equal(33, Directory.GetFiles(generatedRoot, "*.cs", SearchOption.AllDirectories).Length);
+        Assert.Equal(14, Directory.GetFiles(schemaRoot, "*.avsc", SearchOption.AllDirectories).Length);
+        Assert.Equal(36, Directory.GetFiles(generatedRoot, "*.cs", SearchOption.AllDirectories).Length);
 
         foreach (var service in new[] { "Auth", "Post", "Media", "Notification", "Jobs" })
         {

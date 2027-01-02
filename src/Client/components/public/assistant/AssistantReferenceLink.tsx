@@ -18,6 +18,7 @@ export function AssistantReferenceLink({ reference, onOpenPage }: AssistantRefer
     return (
         <Link
             href={reference.url}
+            prefetch={reference.url.startsWith("/s/") ? false : undefined}
             onClick={onOpenPage}
             className={`flex min-h-11 items-center gap-3 rounded-xl border border-(--border-subtle) px-3.5 py-2.5 text-foreground! transition-colors hover:border-primary-ink hover:bg-(--primary-light) ${FOCUS_RING}`}
         >

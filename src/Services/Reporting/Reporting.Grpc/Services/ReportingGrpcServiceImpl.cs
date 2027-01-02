@@ -16,6 +16,7 @@ public sealed class ReportingGrpcServiceImpl(
     MediaDashboardService mediaDashboard,
     AdminNotificationDashboardService notificationDashboard,
     AdminBroadcastDashboardService broadcastDashboard,
+    ShortLinkDashboardService shortLinks,
     MetricReportService metricReport,
     SystemHealthService systemHealth)
     : ReportingGrpcService.ReportingGrpcServiceBase
@@ -48,6 +49,11 @@ public sealed class ReportingGrpcServiceImpl(
         AdminBroadcastDashboardQuery request,
         ServerCallContext context) =>
         (await broadcastDashboard.GetAsync(request, context.CancellationToken))
+        .ToGrpcResponse(response => response);
+
+    public override async Task<AdminShortLinkDashboard> GetAdminShortLinkDashboard(
+        AdminShortLinkDashboardQuery request, ServerCallContext context) =>
+        (await shortLinks.GetAsync(request, context.CancellationToken))
         .ToGrpcResponse(response => response);
 
     public override async Task<MetricReport> GetMetricReport(

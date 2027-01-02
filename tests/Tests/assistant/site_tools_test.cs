@@ -353,6 +353,8 @@ public class site_tools_test(host_assistant host) : IAsyncLifetime
     [Theory]
     [InlineData("comments", "comments")]
     [InlineData("users_registered", "users")]
+    [InlineData("short_link_clicks", "short_links")]
+    [InlineData("short_links_created", "short_links")]
     [InlineData("media_bytes", "media")]
     [InlineData("broadcasts", "notifications")]
     public async Task missing_permission_is_named_instead_of_answering_zero(string metric, string module)
@@ -366,6 +368,7 @@ public class site_tools_test(host_assistant host) : IAsyncLifetime
     [InlineData("users", "users")]
     [InlineData("subscribers", "notifications")]
     [InlineData("broadcasts", "notifications")]
+    [InlineData("short_links", "short_links")]
     public async Task dashboard_area_needs_its_permission(string area, string module) =>
         Assert.Contains($"read permission on {module}", await FailAsync("admin_dashboard", new() { ["area"] = area }, "posts:1"));
 
@@ -611,6 +614,7 @@ public class site_tools_test(host_assistant host) : IAsyncLifetime
         }
         // Filters by author and category only exist for some metrics.
         if (tool.Name == "admin_report") arguments.Clear();
+        if (tool.Name == "admin_short_link_stats") arguments["code"] = "x";
         if (choiceName == null) yield return arguments;
         foreach (var choice in choices) yield return new(arguments) { [choiceName!] = choice };
     }
@@ -666,6 +670,31 @@ public class site_tools_test(host_assistant host) : IAsyncLifetime
         StatusCode = statusCode,
         Errors = { new ResponseError { Message = message } }
     };
+
+    [Fact]
+    public async Task short_link_reports_support_code_campaign_and_period_and_link_to_the_details()
+    {
+        host.Backend.On("GetMetricReport", new MetricReport
+        {
+            Total = 7, GroupCount = 1, Rows = { new MetricReportRow { Key = "spring", Label = "spring", Value = 7 } }
+        });
+        var data = await CallAsync("admin_report", new()
+        {
+            ["metric"] = "short_link_clicks", ["shortLinkCode"] = "sale", ["groupBy"] = "campaign",
+            ["from"] = "2026-12-01", ["to"] = "2026-12-31"
+        }, "short_links:1");
+        var query = host.Backend.Sent<MetricReportQuery>();
+        Assert.Equal(("sale", "campaign"), (query.ShortLinkCode, query.GroupBy));
+        Assert.Contains("/admin/reports/short-links", data.ToString());
+
+        host.Backend.On("GetAdminShortLinkDashboard", new AdminShortLinkDashboard
+        {
+            TotalLinks = 2, OpensInPeriod = 7, TopLinks = { new MetricReportRow { Label = "/s/sale", Value = 7 } }
+        });
+        var dashboard = await CallAsync("admin_dashboard", new() { ["area"] = "short_links", ["days"] = 7 }, "short_links:1");
+        Assert.Equal(7, host.Backend.Sent<AdminShortLinkDashboardQuery>().Days);
+        Assert.Contains("/s/sale", dashboard.ToString());
+    }
 
     private async Task<JsonElement> CallAsync(string tool, Dictionary<string, object?> arguments, params string[] permissions)
     {

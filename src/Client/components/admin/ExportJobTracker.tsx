@@ -41,6 +41,7 @@ function resourceLabel(resourceType: string, locale: "vi" | "en") {
         if (resourceType === "categories") return "categories";
         if (resourceType === "series") return "series";
         if (resourceType === "tags") return "tags";
+        if (resourceType === "short_links") return "short links";
         if (resourceType === "newsletter-subscriptions") return "newsletter subscribers";
         if (resourceType === "telegram-subscriptions") return "Telegram subscribers";
         if (resourceType === "broadcasts") return "broadcast history";
@@ -53,6 +54,7 @@ function resourceLabel(resourceType: string, locale: "vi" | "en") {
     if (resourceType === "categories") return "chuyên mục";
     if (resourceType === "series") return "chuỗi bài viết";
     if (resourceType === "tags") return "thẻ từ khóa";
+    if (resourceType === "short_links") return "link rút gọn";
     if (resourceType === "newsletter-subscriptions") return "đăng ký email";
     if (resourceType === "telegram-subscriptions") return "đăng ký Telegram";
     if (resourceType === "broadcasts") return "lịch sử gửi tin";

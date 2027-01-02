@@ -103,6 +103,36 @@ export interface AdminIdentityDashboard {
   topRoles: RoleUsageSummary[];
 }
 
+export interface ShortLinkReportRow {
+  key: string;
+  label: string;
+  value: number;
+}
+
+interface ShortLinkActivityDay {
+  date: string;
+  created: number;
+  opens: number;
+}
+
+export interface AdminShortLinkDashboard {
+  totalLinks: number;
+  activeLinks: number;
+  disabledLinks: number;
+  expiredLinks: number;
+  sharedLinks: number;
+  protectedLinks: number;
+  createdInPeriod: number;
+  opensInPeriod: number;
+  previousTotals?: ShortLinkActivityDay;
+  activity: ShortLinkActivityDay[];
+  topLinks: ShortLinkReportRow[];
+  sources: ShortLinkReportRow[];
+  devices: ShortLinkReportRow[];
+  campaigns: ShortLinkReportRow[];
+  targetTypes: ShortLinkReportRow[];
+}
+
 export interface MediaActivityDay {
   date: string;
   fileCount: number;
@@ -252,6 +282,13 @@ export function useAdminIdentityDashboard(enabled: boolean, days = 30, topLimit 
     enabled
       ? dashboardKey("/api/admin/dashboard/identity", days, "topLimit", topLimit)
       : null,
+    dashboardConfig,
+  );
+}
+
+export function useAdminShortLinkDashboard(enabled: boolean, days = 30, topLimit = 10) {
+  return usePrivateApi<AdminShortLinkDashboard>(
+    enabled ? dashboardKey("/api/admin/dashboard/short-links", days, "topLimit", topLimit) : null,
     dashboardConfig,
   );
 }

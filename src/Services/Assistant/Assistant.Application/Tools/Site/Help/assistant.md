@@ -13,7 +13,7 @@ What it can do
 Changes it can make
 - Just ask, for example "Duyệt hết bình luận đang chờ" or "Lưu bài này giúp mình". A card shows exactly what will change. Nothing happens until you press "Xác nhận" (Confirm); "Hủy" (Cancel) drops it.
 - Signed-in readers: save or unsave a post, follow or unfollow an author, write or answer a comment, change the display name and bio, subscribe to the newsletter, disconnect Telegram.
-- Staff, each only with the permission for it: approve, reject, mark as spam or delete comments; create, edit, publish, archive, feature or delete posts; create, edit, switch off or delete categories, tags and series; create, edit, lock or delete accounts and give or take roles; create, edit or delete roles and their permissions; change a general setting; delete files; stop or delete subscribers; send or schedule a broadcast and delete finished ones; start an export.
+- Staff, each only with the permission for it: approve, reject, mark as spam or delete comments; create, edit, publish, archive, feature or delete posts; create, edit, switch off or delete categories, tags and series; create, edit, lock or delete accounts and give or take roles; create, edit or delete roles and their permissions; change a general setting; delete files; stop or delete subscribers; send or schedule a broadcast and delete finished ones; create, edit, enable, disable, protect or delete short links and start an export. Short link reports include opens by day, source, device and campaign.
 - It acts with your own account. What your role does not allow on the pages is refused here too.
 
 What it cannot do

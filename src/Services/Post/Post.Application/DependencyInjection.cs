@@ -1,5 +1,6 @@
 using Post.Application.Interfaces;
 using Post.Application.Services;
+using Post.Application.ShortLinks;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Post.Application;
@@ -15,6 +16,9 @@ public static class DependencyInjection
         services.AddScoped<ICommentService, CommentService>();
         services.AddScoped<IPostEngagementService, PostEngagementService>();
         services.AddScoped<IPublicContentService, PublicContentService>();
+        services.AddScoped<IShortLinkService, ShortLinkService>();
+        services.AddScoped<IShortLinkVisitService, ShortLinkVisitService>();
+        services.AddOptions<ShortLinkOptions>().BindConfiguration(ShortLinkOptions.SectionName);
         return services;
     }
 }

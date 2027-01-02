@@ -18,6 +18,7 @@ service ReportingGrpcService {
     rpc GetAdminMediaDashboard (media.AdminMediaDashboardQuery) returns (media.AdminMediaDashboard);
     rpc GetAdminNotificationDashboard (notification.AdminNotificationDashboardQuery) returns (notification.AdminNotificationDashboard);
     rpc GetAdminBroadcastDashboard (jobs.AdminBroadcastDashboardQuery) returns (jobs.AdminBroadcastDashboard);
+    rpc GetAdminShortLinkDashboard (AdminShortLinkDashboardQuery) returns (AdminShortLinkDashboard);
     rpc GetMetricReport (MetricReportQuery) returns (MetricReport);
     rpc GetSystemHealth (SystemHealthQuery) returns (SystemHealth);
 }
@@ -49,6 +50,7 @@ message MetricReportQuery {
     int64 category_id = 7;
     string status = 8;
     int32 limit = 9;
+    string short_link_code = 10;
 }
 
 message MetricReportRow {
@@ -63,4 +65,34 @@ message MetricReport {
     repeated MetricReportRow rows = 2;
     // Groups found before the limit was applied.
     int64 group_count = 3;
+}
+
+message AdminShortLinkDashboardQuery {
+    int32 days = 1;
+    int32 top_limit = 2;
+}
+
+message ShortLinkActivityDay {
+    string date = 1;
+    int64 created = 2;
+    int64 opens = 3;
+}
+
+message AdminShortLinkDashboard {
+    common.ResponseResult result = 2047;
+    int64 total_links = 1;
+    int64 active_links = 2;
+    int64 disabled_links = 3;
+    int64 expired_links = 4;
+    int64 shared_links = 5;
+    int64 protected_links = 6;
+    int64 created_in_period = 7;
+    int64 opens_in_period = 8;
+    ShortLinkActivityDay previous_totals = 9;
+    repeated ShortLinkActivityDay activity = 10;
+    repeated MetricReportRow top_links = 11;
+    repeated MetricReportRow sources = 12;
+    repeated MetricReportRow devices = 13;
+    repeated MetricReportRow campaigns = 14;
+    repeated MetricReportRow target_types = 15;
 }

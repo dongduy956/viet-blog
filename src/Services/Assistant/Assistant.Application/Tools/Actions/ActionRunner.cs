@@ -101,6 +101,9 @@ public sealed class ActionRunner(IServiceProvider services, ToolContext context,
     // The services word their errors in English for developers.
     internal static string Explain(ServiceFailureException failure, CultureInfo culture) => failure switch
     {
+        { Code: "short_link_code_taken" } => ToolText.Pick("Tên link này đã được dùng. Hãy chọn tên khác.", "This short code is taken. Choose another one.", culture),
+        { Code: "short_link_url_invalid" } => ToolText.Pick("Địa chỉ đích không hợp lệ.", "Invalid destination address.", culture),
+        { Code: "short_link_expiry_invalid" } => ToolText.Pick("Hãy chọn hạn dùng trong tương lai.", "Choose a future expiry date.", culture),
         { Code: "slug_taken" or "post_slug_taken" or "category_slug_taken" or "tag_slug_taken" or "series_slug_taken" } =>
             ToolText.Pick("Đường dẫn này đã được dùng rồi.", "This slug is already in use.", culture),
         { Code: "category_name_taken" or "role_name_taken" } => ToolText.Pick("Tên này đã được dùng rồi.", "This name is already in use.", culture),

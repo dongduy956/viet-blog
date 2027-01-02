@@ -8,6 +8,7 @@ import {
   FolderOutlined,
   NotificationOutlined,
   CommentOutlined,
+  LinkOutlined,
 } from "@ant-design/icons";
 import type { MenuProps } from "antd";
 import { canAccessAdminPath, type AdminAccess } from "./permissions";
@@ -114,6 +115,11 @@ export function getMenuItems(access: AdminAccess | null, locale: Locale = "vi"):
       icon: <PictureOutlined />,
       label: isVi ? "Thư viện media" : "Media Library",
     }),
+    routeItem(access, {
+      key: "/admin/short-links",
+      icon: <LinkOutlined />,
+      label: isVi ? "Link rút gọn" : "Short Links",
+    }),
     audienceItem(access, locale),
   ]);
 
@@ -185,6 +191,11 @@ export function getRailMenuItems(access: AdminAccess | null, locale: Locale = "v
       key: "/admin/media",
       icon: <PictureOutlined />,
       label: isVi ? "Thư viện media" : "Media Library",
+    }),
+    routeItem(access, {
+      key: "/admin/short-links",
+      icon: <LinkOutlined />,
+      label: isVi ? "Link rút gọn" : "Short Links",
     }),
     audienceItem(access, locale),
     securityItem(access, locale),
@@ -278,6 +289,13 @@ export function getAdminCommandItems(
       keywords: "media thu vien anh upload files images",
     },
     {
+      key: "page-short-links",
+      label: isVi ? "Link rút gọn" : "Short Links",
+      group: pagesGroup,
+      href: "/admin/short-links",
+      keywords: "short links link rut gon ngan qr utm mat khau campaign chien dich",
+    },
+    {
       key: "page-newsletter",
       label: isVi ? "Đăng ký bản tin" : "Newsletter Subscribers",
       group: pagesGroup,
@@ -347,6 +365,7 @@ export function resolveSelectedMenuKey(pathname: string, access?: AdminAccess | 
     return securitySections(access, "vi")[0]?.href ?? clean;
   }
   if (clean.startsWith("/admin/posts/")) return "/admin/posts";
+  if (clean.startsWith("/admin/short-links/")) return "/admin/short-links";
   if (isAudiencePath(clean)) return audiencePaths.newsletter;
   if (clean === "/admin/profile") return "/admin/settings/profile";
   return clean;

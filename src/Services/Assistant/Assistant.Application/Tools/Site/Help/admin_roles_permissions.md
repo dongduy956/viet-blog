@@ -13,7 +13,7 @@ Actions and their bit values
 - read 1, create 2, update 4, delete 8, publish 16. A sum combines them: 5 is read and update, 15 is everything except publish.
 
 Modules
-- posts: 1, 2, 4, 8, 16. categories, tags, series, media, users, roles: 1, 2, 4, 8. comments and notifications: 1, 4, 8. settings: 1, 4.
+- posts: 1, 2, 4, 8, 16. categories, tags, series, media, short_links, users, roles: 1, 2, 4, 8. comments and notifications: 1, 4, 8. settings: 1, 4.
 - posts publish allows changing the status: publish, unpublish or archive. It is used together with posts create for a new post or posts update for an existing one.
 - Sending a broadcast needs notifications update. Import needs create and update of the module.
 

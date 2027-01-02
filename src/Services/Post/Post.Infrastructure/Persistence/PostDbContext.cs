@@ -17,6 +17,8 @@ public class PostDbContext : DbContext
     public DbSet<SeriesEntity> SeriesEntity => Series;
     public DbSet<SavedPostEntity> SavedPosts => Set<SavedPostEntity>();
     public DbSet<PostViewEntity> PostViews => Set<PostViewEntity>();
+    public DbSet<ShortLinkEntity> ShortLinks => Set<ShortLinkEntity>();
+    public DbSet<ShortLinkClickEntity> ShortLinkClicks => Set<ShortLinkClickEntity>();
     public DbSet<ImportBatchReceiptEntity> ImportBatchReceipts => Set<ImportBatchReceiptEntity>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -214,6 +216,56 @@ public class PostDbContext : DbContext
             entity.HasIndex(e => e.ViewedAt)
                 .IsDescending()
                 .HasDatabaseName("idx_post_views_viewed_at");
+        });
+
+        modelBuilder.Entity<ShortLinkEntity>(entity =>
+        {
+            entity.ToTable("short_links");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id");
+            entity.Property(e => e.Code).HasColumnName("code").HasMaxLength(50);
+            entity.Property(e => e.TargetType).HasColumnName("target_type").HasMaxLength(20);
+            entity.Property(e => e.TargetId).HasColumnName("target_id");
+            entity.Property(e => e.TargetUrl).HasColumnName("target_url").HasMaxLength(2048);
+            entity.Property(e => e.IsShared).HasColumnName("is_shared").HasDefaultValue(false);
+            entity.Property(e => e.Note).HasColumnName("note").HasMaxLength(500);
+            entity.Property(e => e.UtmSource).HasColumnName("utm_source").HasMaxLength(100);
+            entity.Property(e => e.UtmMedium).HasColumnName("utm_medium").HasMaxLength(100);
+            entity.Property(e => e.UtmCampaign).HasColumnName("utm_campaign").HasMaxLength(100);
+            entity.Property(e => e.PasswordHash).HasColumnName("password_hash").HasMaxLength(200);
+            entity.Property(e => e.FailedUnlocks).HasColumnName("failed_unlocks").HasDefaultValue(0);
+            entity.Property(e => e.FailedUnlocksSince).HasColumnName("failed_unlocks_since");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.IsActive).HasColumnName("is_active").HasDefaultValue(true).HasSentinel(true);
+            entity.Property(e => e.ClickCount).HasColumnName("click_count").HasDefaultValue(0L);
+            entity.Property(e => e.LastClickedAt).HasColumnName("last_clicked_at");
+            entity.Property(e => e.CreatedBy).HasColumnName("created_by");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.Property(e => e.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(e => e.DeletedAt).HasColumnName("deleted_at");
+            entity.HasQueryFilter(e => e.DeletedAt == null);
+            // Includes deleted links: a code that was handed out must never lead somewhere else.
+            entity.HasIndex(e => e.Code).IsUnique().HasDatabaseName("ux_short_links_code");
+            entity.HasIndex(e => new { e.TargetType, e.TargetId }).IsUnique()
+                .HasFilter("is_shared AND deleted_at IS NULL").HasDatabaseName("ux_short_links_shared_target");
+            entity.HasIndex(e => new { e.CreatedAt, e.Id }).IsDescending()
+                .HasFilter("deleted_at IS NULL").HasDatabaseName("idx_short_links_admin_cursor");
+            entity.HasIndex(e => new { e.ClickCount, e.Id }).IsDescending()
+                .HasFilter("deleted_at IS NULL").HasDatabaseName("idx_short_links_clicks_cursor");
+        });
+
+        modelBuilder.Entity<ShortLinkClickEntity>(entity =>
+        {
+            entity.ToTable("short_link_clicks");
+            entity.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd().UseIdentityByDefaultColumn();
+            entity.HasIndex(e => e.Id).IsUnique().HasDatabaseName("ux_short_link_clicks_id");
+            entity.HasKey(e => new { e.LinkId, e.Day, e.Source, e.Device });
+            entity.Property(e => e.LinkId).HasColumnName("link_id");
+            entity.Property(e => e.Day).HasColumnName("day");
+            entity.Property(e => e.Source).HasColumnName("source").HasMaxLength(20);
+            entity.Property(e => e.Device).HasColumnName("device").HasMaxLength(10);
+            entity.Property(e => e.Clicks).HasColumnName("clicks");
+            entity.HasOne<ShortLinkEntity>().WithMany().HasForeignKey(e => e.LinkId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ImportBatchReceiptEntity>(entity =>

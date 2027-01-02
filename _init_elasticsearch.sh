@@ -8,6 +8,7 @@ POST_INDEX_NAME="${POST_INDEX_NAME:-posts}"
 CATEGORY_INDEX_NAME="${CATEGORY_INDEX_NAME:-categories}"
 SERIES_INDEX_NAME="${SERIES_INDEX_NAME:-series}"
 TAG_INDEX_NAME="${TAG_INDEX_NAME:-tags}"
+SHORT_LINK_INDEX_NAME="${SHORT_LINK_INDEX_NAME:-short-links}"
 NEWSLETTER_SUBSCRIPTION_INDEX_NAME="${NEWSLETTER_SUBSCRIPTION_INDEX_NAME:-newsletter-subscriptions}"
 TELEGRAM_SUBSCRIPTION_INDEX_NAME="${TELEGRAM_SUBSCRIPTION_INDEX_NAME:-telegram-subscriptions}"
 BROADCAST_JOB_INDEX_NAME="${BROADCAST_JOB_INDEX_NAME:-broadcast-jobs}"
@@ -637,4 +638,65 @@ JSON
 
     echo
     echo "Elasticsearch index ${TAG_INDEX_NAME} created successfully."
+fi
+
+status="$(curl --silent --output /dev/null --write-out '%{http_code}' --head "${ELASTICSEARCH_URL}/${SHORT_LINK_INDEX_NAME}")"
+if [ "${status}" = "200" ]; then
+    echo "Elasticsearch index ${SHORT_LINK_INDEX_NAME} already exists."
+else
+    curl --fail --silent --show-error \
+        -X PUT \
+        -H 'Content-Type: application/json' \
+        "${ELASTICSEARCH_URL}/${SHORT_LINK_INDEX_NAME}" \
+        --data @- <<'JSON'
+{
+  "settings": {
+    "index": {"number_of_shards": 1, "number_of_replicas": 0, "refresh_interval": "3s", "max_result_window": 10000, "max_ngram_diff": 253},
+    "analysis": {
+      "char_filter": {"vietnamese_char_filter": {"type": "mapping", "mappings": ["đ => d", "Đ => D"]}},
+      "filter": {
+        "edge_ngram_2_255": {"type": "edge_ngram", "min_gram": 2, "max_gram": 255, "preserve_original": true},
+        "ascii_folding": {"type": "asciifolding", "preserve_original": false}
+      },
+      "normalizer": {"keyword_lowercase": {"type": "custom", "char_filter": ["vietnamese_char_filter"], "filter": ["lowercase", "ascii_folding"]}},
+      "analyzer": {
+        "standard_folding": {"type": "custom", "char_filter": ["html_strip", "vietnamese_char_filter"], "tokenizer": "standard", "filter": ["lowercase", "ascii_folding"]},
+        "search_folding": {"type": "custom", "char_filter": ["vietnamese_char_filter"], "tokenizer": "whitespace", "filter": ["lowercase", "ascii_folding"]},
+        "prefix_2_255": {"type": "custom", "char_filter": ["vietnamese_char_filter"], "tokenizer": "whitespace", "filter": ["lowercase", "ascii_folding", "edge_ngram_2_255"]}
+      }
+    }
+  },
+  "mappings": {
+    "dynamic": false,
+    "_source": {"enabled": true},
+    "properties": {
+      "id": {"type": "long"},
+      "codeSearch": {"type": "wildcard"},
+      "targetType": {"type": "keyword", "normalizer": "keyword_lowercase", "ignore_above": 255},
+      "targetId": {"type": "long"},
+      "targetUrlSearch": {"type": "wildcard"},
+      "targetLabel": {"type": "text", "analyzer": "prefix_2_255", "search_analyzer": "search_folding"},
+      "targetLabelSearch": {"type": "wildcard"},
+      "targetSlugSearch": {"type": "wildcard"},
+      "isShared": {"type": "boolean"},
+      "note": {"type": "text", "analyzer": "prefix_2_255", "search_analyzer": "search_folding"},
+      "noteSearch": {"type": "wildcard"},
+      "utmSource": {"type": "keyword", "normalizer": "keyword_lowercase", "ignore_above": 255},
+      "utmMedium": {"type": "keyword", "normalizer": "keyword_lowercase", "ignore_above": 255},
+      "utmCampaign": {"type": "text", "analyzer": "prefix_2_255", "search_analyzer": "search_folding"},
+      "utmCampaignSearch": {"type": "wildcard"},
+      "hasPassword": {"type": "boolean"},
+      "expiresAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"},
+      "isActive": {"type": "boolean"},
+      "clickCount": {"type": "long"},
+      "createdBy": {"type": "long"},
+      "createdAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"},
+      "updatedAt": {"type": "date", "format": "strict_date_optional_time||epoch_millis"}
+    }
+  }
+}
+JSON
+
+    echo
+    echo "Elasticsearch index ${SHORT_LINK_INDEX_NAME} created successfully."
 fi

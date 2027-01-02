@@ -21,6 +21,8 @@ service JobGrpcService {
     rpc CreateSeriesExport (SeriesExportParams) returns (JobRecord);
     rpc ExportTags (TagExportParams) returns (stream ExportFileChunk);
     rpc CreateTagExport (TagExportParams) returns (JobRecord);
+    rpc ExportShortLinks (ShortLinkExportParams) returns (stream ExportFileChunk);
+    rpc CreateShortLinkExport (ShortLinkExportParams) returns (JobRecord);
     rpc ExportNewsletterSubscriptions (NewsletterSubscriptionExportParams) returns (stream ExportFileChunk);
     rpc CreateNewsletterSubscriptionExport (NewsletterSubscriptionExportParams) returns (JobRecord);
     rpc ExportTelegramSubscriptions (TelegramSubscriptionExportParams) returns (stream ExportFileChunk);
@@ -158,6 +160,15 @@ message TagExportParams {
     google.protobuf.Timestamp created_at_from = 3;
     google.protobuf.Timestamp created_at_to = 4;
     string format = 5;
+}
+
+message ShortLinkExportParams {
+    string search = 1;
+    string status = 2;
+    string target_type = 3;
+    string origin = 4;
+    optional bool has_password = 5;
+    string format = 6;
 }
 
 message NewsletterSubscriptionExportParams {

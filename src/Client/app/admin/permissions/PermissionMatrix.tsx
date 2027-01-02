@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Checkbox, Input, Tooltip } from "antd";
 import {
   BellOutlined, BranchesOutlined, CheckOutlined, CommentOutlined, FileTextOutlined,
-  FolderOutlined, KeyOutlined, MinusOutlined, PictureOutlined, SafetyCertificateOutlined,
+  FolderOutlined, KeyOutlined, LinkOutlined, MinusOutlined, PictureOutlined, SafetyCertificateOutlined,
   SearchOutlined, SettingOutlined, StopOutlined, TagOutlined, UserOutlined,
 } from "@ant-design/icons";
 import type { ModulePermissionDto } from "@/libs/api";
@@ -45,6 +45,10 @@ const ENGLISH_MODULES: Record<string, { name: string; description: string }> = {
     name: "Notifications",
     description: "Manage newsletter and Telegram notifications",
   },
+  short_links: {
+    name: "Short Links",
+    description: "Create and manage short links and see their statistics",
+  },
   settings: {
     name: "System Settings",
     description: "Manage system, SEO, and application settings",
@@ -71,6 +75,8 @@ function renderModuleIcon(moduleCode: string): React.ReactNode {
       return <SafetyCertificateOutlined />;
     case "notifications":
       return <BellOutlined />;
+    case "short_links":
+      return <LinkOutlined />;
     case "settings":
       return <SettingOutlined />;
     default:

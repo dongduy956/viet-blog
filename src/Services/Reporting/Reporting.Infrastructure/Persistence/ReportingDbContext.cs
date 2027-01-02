@@ -12,6 +12,8 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
     public DbSet<ReportPostViewEntity> PostViews => Set<ReportPostViewEntity>();
     public DbSet<ReportCategoryEntity> Categories => Set<ReportCategoryEntity>();
     public DbSet<ReportTagEntity> Tags => Set<ReportTagEntity>();
+    public DbSet<ReportShortLinkClickEntity> ShortLinkClicks => Set<ReportShortLinkClickEntity>();
+    public DbSet<ReportShortLinkEntity> ShortLinks => Set<ReportShortLinkEntity>();
     public DbSet<ReportSeriesEntity> Series => Set<ReportSeriesEntity>();
     public DbSet<ReportMediaFileEntity> MediaFiles => Set<ReportMediaFileEntity>();
     public DbSet<ReportNewsletterSubscriptionEntity> NewsletterSubscriptions => Set<ReportNewsletterSubscriptionEntity>();
@@ -114,6 +116,31 @@ public sealed class ReportingDbContext(DbContextOptions<ReportingDbContext> opti
             entity.Property(e => e.CreatedAt).HasColumnName("created_at");
             entity.Property(e => e.EntityUpdatedAt).HasColumnName("entity_updated_at");
             entity.HasIndex(e => new { e.IsActive, e.Name }).HasDatabaseName("idx_report_categories_active_name");
+        });
+
+        ConfigureProjection(modelBuilder.Entity<ReportShortLinkEntity>(), "report_short_links");
+        modelBuilder.Entity<ReportShortLinkEntity>(entity =>
+        {
+            entity.Property(e => e.Code).HasColumnName("code");
+            entity.Property(e => e.TargetType).HasColumnName("target_type");
+            entity.Property(e => e.IsShared).HasColumnName("is_shared");
+            entity.Property(e => e.HasPassword).HasColumnName("has_password");
+            entity.Property(e => e.IsActive).HasColumnName("is_active");
+            entity.Property(e => e.ExpiresAt).HasColumnName("expires_at");
+            entity.Property(e => e.UtmCampaign).HasColumnName("utm_campaign");
+            entity.Property(e => e.CreatedAt).HasColumnName("created_at");
+            entity.HasIndex(e => e.CreatedAt).HasDatabaseName("idx_report_short_links_time");
+        });
+
+        ConfigureProjection(modelBuilder.Entity<ReportShortLinkClickEntity>(), "report_short_link_clicks");
+        modelBuilder.Entity<ReportShortLinkClickEntity>(entity =>
+        {
+            entity.Property(e => e.LinkId).HasColumnName("link_id");
+            entity.Property(e => e.DayStartUtc).HasColumnName("day_start_utc");
+            entity.Property(e => e.Source).HasColumnName("source");
+            entity.Property(e => e.Device).HasColumnName("device");
+            entity.Property(e => e.Clicks).HasColumnName("clicks");
+            entity.HasIndex(e => new { e.DayStartUtc, e.LinkId }).HasDatabaseName("idx_report_short_link_clicks_time");
         });
 
         ConfigureProjection(modelBuilder.Entity<ReportTagEntity>(), "report_tags");

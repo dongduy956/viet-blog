@@ -6,6 +6,7 @@ import { BookmarkIcon } from "@/components/common/BookmarkIcon";
 import { refreshReaderData } from "@/components/common/readerCache";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuthSession } from "@/hooks/useAuthSession";
+import { copyText, shareUrl } from "@/libs/shareLink";
 import { useSavedPostIds, useSavePost, useUnsavePost } from "@/services/postService";
 import { useFollowingUserIds, useFollowUser, useUnfollowUser } from "@/services/userService";
 
@@ -78,7 +79,7 @@ export function ArticleActions({ postId, loginUrl, large, onResize }: {
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(window.location.href.split("#")[0]);
+      await copyText(shareUrl({ postId }, window.location.href.split("#")[0]));
       message.success(dict.common.copyLinkSuccess);
     } catch {
       message.error(dict.common.copyLinkError);

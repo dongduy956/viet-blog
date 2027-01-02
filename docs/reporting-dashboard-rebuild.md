@@ -5,7 +5,7 @@ Reporting rebuild bằng cách replay các enriched Kafka topic vào database re
 ## Quy trình
 
 1. Dừng `reporting-service` để không có consumer đang ghi.
-2. Backup nếu cần, sau đó drop/recreate database `reporting` hoặc truncate toàn bộ 12 bảng report.
+2. Backup nếu cần, sau đó drop/recreate database `reporting` hoặc truncate toàn bộ 14 bảng report.
 3. Reset offset của các Reporting consumer group về đầu các enriched topic, hoặc xóa các group đó để `AutoOffsetReset=Earliest` có hiệu lực khi tạo lại.
 4. Khởi động `reporting-service`. Migration tạo schema nếu database vừa được recreate.
 5. Các consumer replay dữ liệu còn được giữ trong enriched topics và tiếp tục consume live event.
@@ -24,8 +24,9 @@ Nếu topic không còn đủ current state, cần khôi phục dữ liệu Kafk
 
 ## Kiểm tra sau rebuild
 
-- Đủ 12 bảng mirror và migration đã apply.
+- Đủ 14 bảng mirror và migration đã apply.
 - Mỗi Reporting consumer group đã replay từ offset đầu mong muốn.
 - Upsert và tombstone của từng topic được phản ánh vào đúng bảng.
-- Năm dashboard trả số liệu hợp lý và áp quyền đúng.
+- Sáu dashboard trả số liệu hợp lý và áp quyền đúng.
+- Kiểm tra `ShortLinkProjectionConsumer` trên `post.ShortLinks` và `ShortLinkClickProjectionConsumer` trên `post.ShortLinkClicks`. So sánh lượt mở của một link trong cùng kỳ tại `/admin/reports/short-links` và trang chi tiết link.
 - `/health/ready` xác nhận Reporting DB kết nối được.

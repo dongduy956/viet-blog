@@ -7,7 +7,7 @@ access: admin
 Use the buttons on each list page.
 
 Export (module read)
-- Roles, users, posts, comments, categories, series, tags, newsletter, Telegram subscribers and broadcasts. Not media.
+- Roles, users, posts, comments, categories, series, tags, newsletter, Telegram subscribers, short links and broadcasts. Not media.
 - "Xuất Excel" (.xlsx) or "Xuất CSV (.csv)". All rows matching the current filters are included, not only the visible page.
 
 Import, button "Nhập dữ liệu" (Import), needs module create and update

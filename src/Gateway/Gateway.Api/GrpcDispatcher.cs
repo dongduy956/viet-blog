@@ -29,6 +29,7 @@ public class GrpcDispatcher
         Register("category", "Contracts.Protos.Post", assembly);
         Register("series", "Contracts.Protos.Post", assembly);
         Register("tag", "Contracts.Protos.Post", assembly);
+        Register("shortlink", "Contracts.Protos.Post", assembly, "ShortLink");
         Register("media", "Contracts.Protos.Media", assembly);
         Register("notification", "Contracts.Protos.Notification", assembly);
         Register("job", "Contracts.Protos.Jobs", assembly);

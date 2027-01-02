@@ -37,17 +37,19 @@ public sealed class ReportTools(
             users_logged_in = accounts whose latest sign-in is in the period; media_files; media_bytes = storage used;
             newsletter_subscribed; newsletter_unsubscribed; telegram_subscribed; telegram_unsubscribed;
             broadcasts = messages sent to subscribers; broadcast_recipients
+            short_links_created = new short links; short_link_clicks = opens by day of visit, excluding deleted links
             """)]
         [AllowedValues("posts_published", "posts_created", "views", "comments", "users_registered", "users_logged_in", "media_files",
             "media_bytes", "newsletter_subscribed", "newsletter_unsubscribed", "telegram_subscribed", "telegram_unsubscribed",
-            "broadcasts", "broadcast_recipients")]
+            "broadcasts", "broadcast_recipients", "short_links_created", "short_link_clicks")]
         string metric,
         [Description("""
             none = only the total; day (at most 366 days, needs from), month, year: any metric;
             post, author, category, tag: posts, views and comments; status: posts, comments, users, subscribed and broadcasts;
-            role: users; type: media; channel: broadcasts
+            role: users; type: media or short link target; channel: broadcasts
+            link, origin, password, campaign, status: short links (current attributes); source, device: short_link_clicks
             """)]
-        [AllowedValues("none", "day", "month", "year", "post", "author", "category", "tag", "status", "role", "type", "channel")]
+        [AllowedValues("none", "day", "month", "year", "post", "author", "category", "tag", "status", "role", "type", "channel", "link", "origin", "password", "campaign", "source", "device")]
         string groupBy = "none",
         [Description(ToolInput.FromDescription)] string? from = null,
         [Description(ToolInput.ToDescription)] string? to = null,
@@ -55,14 +57,16 @@ public sealed class ReportTools(
         [Description("Only this category, with its sub-categories. For posts, views and comments.")] string? category = null,
         [Description("Only this post. For views and comments.")] string? post = null,
         [Description("Only this status: published, draft, archived (posts); approved, pending, spam, rejected (comments); " +
-            "active, inactive (users, subscribed); pending, processing, completed, failed (broadcasts)")]
+            "active, inactive (users, subscribed); pending, processing, completed, failed (broadcasts), active/expired/disabled (short links)")]
         string? status = null,
+        [Description("Exact short link code without /s/. Short link metrics only.")] string? shortLinkCode = null,
         [Description("Number of groups to return, 1 to 50. Dates are always complete.")] int limit = 20,
         CancellationToken cancellationToken = default)
     {
         var query = new MetricReportQuery
         {
             Metric = metric,
+            ShortLinkCode = shortLinkCode?.Trim() ?? "",
             GroupBy = groupBy,
             From = ToolInput.From(from),
             To = ToolInput.To(to),
@@ -72,6 +76,7 @@ public sealed class ReportTools(
         context.RequireRead(metric switch
         {
             "comments" => "comments",
+            "short_links_created" or "short_link_clicks" => "short_links",
             _ when metric.StartsWith("users", StringComparison.Ordinal) => "users",
             _ when metric.StartsWith("media", StringComparison.Ordinal) => "media",
             _ when metric.StartsWith("newsletter", StringComparison.Ordinal) ||
@@ -90,8 +95,9 @@ public sealed class ReportTools(
         var report = await ToolCall.RunAsync(reporting.GetMetricReportAsync(query, cancellationToken: cancellationToken));
         var rows = groupBy == "none"
             ? [new ReportRow("total", "total", report.Total)]
-            : report.Rows.Select(row => new ReportRow(row.Key, PersonalData.Redact(row.Label), row.Value)).ToList();
-        return new(rows, [Dashboard()])
+            : report.Rows.Select(row => new ReportRow(groupBy == "campaign" ? PersonalData.Redact(row.Key) : row.Key,
+                PersonalData.Redact(row.Label), row.Value)).ToList();
+        return new(rows, [metric.StartsWith("short_link", StringComparison.Ordinal) ? LinkReport() : Dashboard()])
         {
             Total = report.Total,
             Note = ToolText.Notes(
@@ -110,23 +116,24 @@ public sealed class ReportTools(
         "\"dung lượng\"). For a date range or a trend use admin_report.")]
     public async Task<ToolResult<Figure>> DashboardAsync(
         [Description("content = posts, views, comments, categories, tags, series; users = accounts and roles; media = files and storage; " +
-            "subscribers = newsletter and Telegram; broadcasts = messages sent")]
-        [AllowedValues("content", "users", "media", "subscribers", "broadcasts")]
+            "subscribers = newsletter and Telegram; broadcasts = messages sent; short_links = short link usage, top links, devices and sources")]
+        [AllowedValues("content", "users", "media", "subscribers", "broadcasts", "short_links")]
         string area = "content",
         [Description("Days counted back from today for the period figures, 7 to 90")] int days = 30,
         CancellationToken cancellationToken = default)
     {
-        ToolInput.OneOf(area, "area", "content", "users", "media", "subscribers", "broadcasts");
+        ToolInput.OneOf(area, "area", "content", "users", "media", "subscribers", "broadcasts", "short_links");
         var period = Math.Clamp(days, 7, 90);
         List<Figure> figures = area switch
         {
             "content" => await ContentAsync(period, cancellationToken),
             "users" => await UsersAsync(period, cancellationToken),
+            "short_links" => await LinksAsync(period, cancellationToken),
             "media" => await MediaAsync(period, cancellationToken),
             "subscribers" => await SubscribersAsync(period, cancellationToken),
             _ => await BroadcastsAsync(period, cancellationToken)
         };
-        return new(figures, [Dashboard()])
+        return new(figures, [area == "short_links" ? LinkReport() : Dashboard()])
         {
             Note = $"\"period\" means the last {period} days. Areas the person may not read are left out."
         };
@@ -283,6 +290,29 @@ public sealed class ReportTools(
         figures.AddRange(data.Channels.Select(item => new Figure("broadcasts per channel", item.Channel, item.BroadcastCount)));
         return figures;
     }
+
+    private async Task<List<Figure>> LinksAsync(int days, CancellationToken token)
+    {
+        context.RequireRead("short_links");
+        var data = await ToolCall.RunAsync(reporting.GetAdminShortLinkDashboardAsync(
+            new AdminShortLinkDashboardQuery { Days = days, TopLimit = 10 }, cancellationToken: token));
+        List<Figure> figures =
+        [
+            new("links", "total", data.TotalLinks), new("links", "active", data.ActiveLinks),
+            new("links", "disabled", data.DisabledLinks), new("links", "expired", data.ExpiredLinks),
+            new("links", "share button", data.SharedLinks), new("links", "password protected", data.ProtectedLinks),
+            new("created", "in period", data.CreatedInPeriod), new("opens", "in period", data.OpensInPeriod),
+            new("created", "previous period", data.PreviousTotals?.Created ?? 0),
+            new("opens", "previous period", data.PreviousTotals?.Opens ?? 0)
+        ];
+        foreach (var (group, rows) in new[] { ("link", data.TopLinks), ("source", data.Sources),
+            ("device", data.Devices), ("campaign", data.Campaigns), ("target", data.TargetTypes) })
+            figures.AddRange(rows.Select(row => new Figure("opens by " + group, PersonalData.Redact(row.Label), row.Value)));
+        return figures;
+    }
+
+    private ToolReference LinkReport() =>
+        new(context.Pick("Báo cáo link rút gọn", "Short link report"), "/admin/reports/short-links", string.Empty);
 
     private ToolReference Dashboard() =>
         new(ToolText.Pick("Bảng điều khiển", "Dashboard", context.Culture), "/admin", string.Empty);

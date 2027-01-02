@@ -23,7 +23,7 @@ public sealed partial class RoleActions(
     ToolContext context) : IActionHandler<CreateRole>, IActionHandler<UpdateRole>, IActionHandler<DeleteRoles>
 {
     private const string PermissionsDescription =
-        "module:action, for example posts:create. Modules: posts, categories, tags, series, media, comments, users, roles, notifications, " +
+        "module:action, for example posts:create. Modules: posts, categories, tags, series, media, short_links, comments, users, roles, notifications, " +
         "settings. Actions: read, create, update, delete, and publish for posts only. module:all means every action.";
 
     [McpServerTool(Name = "admin_roles_create", ReadOnly = true, UseStructuredContent = true)]
