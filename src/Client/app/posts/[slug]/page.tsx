@@ -115,7 +115,7 @@ function RelatedPosts({ posts }: { posts: PublicPostView[] }) {
         {posts.map(item => (
           <Link key={item.id} href={`/posts/${item.slug}`} className="group min-w-0 text-foreground! hover:text-primary-ink!">
             <div className="relative mb-3 aspect-video overflow-hidden rounded-2xl bg-(--surface-muted)">
-              <Cover post={item} />
+              <Cover post={item} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" />
             </div>
             <h3 className="line-clamp-3 text-lg leading-snug font-bold wrap-anywhere">{item.title}</h3>
             <span className="mt-2 inline-flex items-center gap-2 text-sm text-text-secondary"><ClockCircleOutlined aria-hidden />{item.readingTimeMinutes} {dict.common.minRead}</span>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App } from "antd";
@@ -105,7 +105,7 @@ function ProfileForm({ user, refresh }: { user: CurrentUserProfile; refresh: () 
         <section className="min-w-0 overflow-hidden rounded-3xl border border-(--border-subtle) bg-(--surface-card) text-center shadow-2xs">
           <div aria-hidden className="h-28 bg-[url('/images/search-landscape.svg')] bg-cover bg-center sm:h-36 dark:brightness-75" />
           <div className="relative -mt-14 flex flex-col items-center px-5 pb-6 sm:px-7 sm:pb-8">
-            <Image unoptimized src={broken === current ? AVATAR_PLACEHOLDER : current} alt={t("Ảnh đại diện", "Profile photo")}
+            <MediaImage src={broken === current ? AVATAR_PLACEHOLDER : current} alt={t("Ảnh đại diện", "Profile photo")}
               width={120} height={120} onError={() => {
                 setBroken(current);
                 if (preview) setAvatarError(t("Không đọc được ảnh này. Hãy chọn ảnh khác.", "This image could not be opened. Choose another one."));

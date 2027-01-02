@@ -33,6 +33,8 @@
 
 Trợ lý AI chỉ hiện khi có key. Lấy key miễn phí tại [Google AI Studio](https://aistudio.google.com/apikey), rồi đặt `Ai__ApiKey` trong `.env` khi chạy qua debugger hoặc `AI_API_KEY` khi chạy bằng Compose. Muốn chạy không cần key, dùng Ollama với `Ai__Provider=openai-compatible`, `Ai__BaseUrl=http://localhost:11434/v1` và `Ai__Model` là model có hỗ trợ gọi tool.
 
+Media lưu file trên Cloudinary khi có đủ `Storage__Cloudinary__CloudName`, `Storage__Cloudinary__ApiKey`, `Storage__Cloudinary__ApiSecret` trong `.env` (với Compose là các biến `CLOUDINARY_*`). Không điền thì file nằm trên đĩa ngoài source: thư mục `VietBlog/media` trong `LocalApplicationData` của user, hoặc volume `media-data` với Compose. Điền thiếu thì Media không khởi động.
+
 Khi chạy container, kiểm tra `ports` trong Compose để biết cổng nào được bind ra host. URL dùng giữa container theo tên service. URL do browser dùng, như link `/uploads` và WebSocket, phải resolve từ trình duyệt.
 
 ## Kiểm thử

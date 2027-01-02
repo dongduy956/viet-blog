@@ -260,7 +260,11 @@ services:
             - Kafka__Registry=http://schema-registry:8080/apis/ccompat/v8
             - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5003
             - Kestrel__Endpoints__Http__Url=http://0.0.0.0:5103
+            - Storage__LocalPath=/app/App_Data/uploads
             - Storage__BaseUrl=http://localhost:5103/uploads
+            - "Storage__Cloudinary__CloudName=${CLOUDINARY_CLOUD_NAME:-}"
+            - "Storage__Cloudinary__ApiKey=${CLOUDINARY_API_KEY:-}"
+            - "Storage__Cloudinary__ApiSecret=${CLOUDINARY_API_SECRET:-}"
             - OTEL_SERVICE_NAME=media
             - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
             - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
@@ -269,6 +273,8 @@ services:
             - OTEL_BLRP_SCHEDULE_DELAY=5000
             - Observability__DeploymentEnvironment=${OBSERVABILITY_ENVIRONMENT:-development}
             - Observability__TracingSamplingRatio=${OBSERVABILITY_TRACING_SAMPLING_RATIO:-1.0}
+        volumes:
+            - media-data:/app/App_Data
         depends_on:
             postgres:
                 condition: service_healthy
@@ -494,3 +500,4 @@ volumes:
     kafkadata:
     elasticsearchdata:
     jobs-data:
+    media-data:

@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import { useRouter } from "next/navigation";
 import {
   TeamOutlined,
@@ -102,8 +102,7 @@ export const FeaturedAuthorsWidget: React.FC<FeaturedAuthorsWidgetProps> = ({
                 className="flex items-center gap-3 min-w-0 flex-1 no-underline"
               >
                 <div className="relative w-10 h-10 rounded-full overflow-hidden flex-shrink-0 border border-slate-200 dark:border-[#1e2836]">
-                  <Image
-                    unoptimized
+                  <MediaImage
                     src={author.avatar}
                     alt={author.name}
                     fill

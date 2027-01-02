@@ -74,10 +74,11 @@ EOF
 rm jwt.pem
 ```
 
-The site runs with this configuration as it is. Three features need real values in `.env`:
+The site runs with this configuration as it is. Four features need real values in `.env`:
 
 | To use | Fill in |
 | --- | --- |
+| Image CDN | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, free from [Cloudinary](https://cloudinary.com). Without them, images stay in a Docker volume |
 | Email | `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail with an app password) |
 | Telegram bot | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and set `TELEGRAM_POLLING_ENABLED=true` |
 | AI assistant | `AI_API_KEY`, free from [Google AI Studio](https://aistudio.google.com/apikey) |

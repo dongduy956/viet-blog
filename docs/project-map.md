@@ -17,7 +17,9 @@ flowchart LR
     S -->|Tool đọc dữ liệu| A & P & M & N & J & R
     S -->|HTTPS| AI[Nhà cung cấp AI]
     UI -->|Upload import và WebSocket| J
-    UI -->|HTTP /uploads| M
+    M -->|Lưu file| CDN[Cloudinary]
+    UI -->|Ảnh từ CDN| CDN
+    UI -->|HTTP /uploads khi không dùng CDN| M
     J -->|Stream nguồn hoặc ghi batch| A
     J -->|Stream nguồn hoặc ghi batch| P
     J -->|Stream nguồn| N
@@ -40,7 +42,7 @@ Xem [hướng dẫn báo cáo](reports.md) để chọn màn hình theo vai trò
 | Đăng nhập bằng mật khẩu/OTP, đăng ký, refresh/logout, đặt lại mật khẩu | [Auth](../src/Services/Auth) | `AuthGrpcServiceImpl` → `AuthService`. Auth phát mail event, Notification xử lý gửi thư. Client có `authService.ts`, `passwordReset.ts` và các trang auth công khai/admin. |
 | User, profile/avatar, follow tác giả, role, permission, cài đặt site | [Auth](../src/Services/Auth) | `UserGrpcServiceImpl`, `RoleGrpcServiceImpl`, `PermissionGrpcServiceImpl`, các application service tương ứng và `SettingService`. Client có `app/admin/{users,roles,permissions,settings}` và `app/{authors,ca-nhan}`. Media lưu file avatar. |
 | Bài viết, trạng thái xuất bản, taxonomy, bình luận, lượt xem, bookmark, tiến độ đọc | [Post](../src/Services/Post) | `PostGrpcServiceImpl` gọi `PostService` cho thao tác bài viết, `PublicContentService` cho tổng quan public, `PostEngagementService` cho tương tác và `CommentService` cho bình luận. Các service `Category`, `Tag`, `Series` xử lý taxonomy. Client có `postService.ts`, `publicContentService.ts` và các trang bài viết public/admin. |
-| Upload, metadata, file tĩnh và danh mục media | [Media](../src/Services/Media) | `MediaGrpcServiceImpl` → `MediaApplicationService` → `Media.Infrastructure`. Kiểm tra `Media.Grpc/Program.cs` khi liên quan URL `/uploads`. Client dùng `mediaService.ts` và `app/admin/media`. |
+| Upload, metadata, lưu file trên CDN và danh mục media | [Media](../src/Services/Media) | `MediaGrpcServiceImpl` → `MediaApplicationService` → `Media.Infrastructure`. Kiểm tra `Media.Grpc/Program.cs` khi liên quan URL `/uploads`. Client dùng `mediaService.ts` và `app/admin/media`. |
 | Đăng ký newsletter, liên kết Telegram, webhook/polling, gửi email/Telegram | [Notification](../src/Services/Notification) | `NotificationGrpcServiceImpl`, `NewsletterApplicationService`, `TelegramApplicationService`, `TelegramUpdateProcessor` và `Notification.Infrastructure/Messaging`. Client dùng `notificationService.ts` và các trang quản lý subscription. |
 | Xuất/nhập CSV, XLSX, lịch sử job, broadcast, progress và tải kết quả | [Jobs](../src/Services/Jobs) | `JobGrpcServiceImpl`, `Jobs.Grpc/Services` cho HTTP/WebSocket, `JobService`, `ImportJobService`, `Jobs.Application/Workers` và `Jobs.Infrastructure/Persistence/JobQueue.cs`. Client có `exportJobs.ts`, `importJobs.ts`, `broadcastService.ts`, các tracker và trang broadcast. |
 | Tổng quan và các trang báo cáo admin về content, identity, media, notification, broadcast, tình trạng service | [Reporting](../src/Services/Reporting) | `ReportingGrpcServiceImpl` → dashboard service trong `Reporting.Application/Services` → `ReportingDbContext` và repository. Dữ liệu từ `Reporting.Infrastructure/Projections`. Tình trạng service lấy từ `SystemHealthService`. Số liệu nhập/xuất lấy từ `TransferSummaryService` của Jobs. Client dùng `dashboardService.ts`, `libs/adminReports.ts`, `app/admin/page.tsx` và `app/admin/reports`. Dashboard cá nhân của độc giả đi qua `PostGrpcServiceImpl.GetReaderDashboard`. |

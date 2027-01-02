@@ -1,5 +1,6 @@
 "use client";
 
+import { cdnThumbnail } from "@/libs/cdnImage";
 import { usePrivateMutation } from "@/libs/api";
 import { useCurrentUser, useUser } from "@/services/userService";
 import {
@@ -606,7 +607,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                     className="flex items-center justify-center gap-2 cursor-pointer min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-[36px] px-1.5 sm:px-2.5 rounded-lg bg-white dark:bg-[#131922] hover:bg-[#f4f6f5] dark:hover:bg-[#18202b] border border-[#e6e9e7] dark:border-[#1e2836] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
                   >
                     <Avatar
-                      src={currentUser?.avatarUrl || undefined}
+                      src={cdnThumbnail(currentUser?.avatarUrl)}
                       icon={<UserOutlined />}
                       size={26}
                       style={{

@@ -13,7 +13,7 @@ public class MediaApplicationService(
     IFileStorageService storage)
     : IMediaApplicationService
 {
-    private const int MaxFileSize = 20 * 1024 * 1024;
+    private const int MaxFileSize = 10 * 1024 * 1024;
     private static readonly HashSet<string> AllowedMimeTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "image/jpeg", "image/png", "image/webp", "image/gif", "application/pdf"
@@ -27,7 +27,7 @@ public class MediaApplicationService(
         if (request.FileContent.Length is 0 or > MaxFileSize)
             return ServiceResult<UploadedFile>.Failure(
                 ServiceError.Validation(
-                    "File must be between 1 byte and 20 MB", "fileContent", "invalid_file_size"));
+                    "File must be between 1 byte and 10 MB", "fileContent", "invalid_file_size"));
         if (string.IsNullOrWhiteSpace(request.FileName))
             return ServiceResult<UploadedFile>.Failure(
                 ServiceError.Validation("File name is required", "fileName", "file_name_required"));
@@ -38,17 +38,32 @@ public class MediaApplicationService(
             return ServiceResult<UploadedFile>.Failure(ServiceError.Unauthorized());
 
         var fileContent = request.FileContent.ToByteArray();
-        var (storageKey, url) = await storage.UploadAsync(request.FileName, fileContent, request.MimeType);
+        StoredFile stored;
+        try
+        {
+            stored = await storage.UploadAsync(request.FileName, fileContent, request.MimeType, ct);
+        }
+        catch (StorageException exception)
+        {
+            return ServiceResult<UploadedFile>.Failure(exception.FileRejected
+                ? ServiceError.Validation(
+                    "The file is damaged, has the wrong type or is larger than 25 megapixels",
+                    "fileContent", "invalid_file_content")
+                : StorageUnavailable);
+        }
+
         var mediaFile = new MediaFileEntity
         {
             UploaderId = uploaderId,
-            StorageProvider = "local",
-            StorageKey = storageKey,
+            StorageProvider = stored.Provider,
+            StorageKey = stored.StorageKey,
             FileName = request.FileName,
             OriginalFileName = request.FileName,
-            Url = url,
+            Url = stored.Url,
             MimeType = request.MimeType,
             FileSize = fileContent.Length,
+            Width = stored.Width,
+            Height = stored.Height,
             AltText = string.IsNullOrEmpty(request.AltText) ? null : request.AltText,
             Caption = string.IsNullOrEmpty(request.Caption) ? null : request.Caption,
             CreatedAt = DateTime.UtcNow
@@ -169,11 +184,22 @@ public class MediaApplicationService(
             return ServiceResult<DeleteFileResult>.Failure(
                 ServiceError.NotFound("File not found", "file_not_found"));
 
-        await storage.DeleteAsync(file.StorageKey);
+        try
+        {
+            await storage.DeleteAsync(file.StorageProvider, file.StorageKey, ct);
+        }
+        catch (StorageException)
+        {
+            return ServiceResult<DeleteFileResult>.Failure(StorageUnavailable);
+        }
+
         await uow.MediaFiles.DeleteAsync(file, ct);
         await uow.SaveChangesAsync(ct);
         return ServiceResult<DeleteFileResult>.Success(new DeleteFileResult { Success = true });
     }
+
+    private static ServiceError StorageUnavailable =>
+        new(503, "storage_unavailable", "File storage is unavailable. Try again later.");
 
     private static MediaFileMessage ToMessage(MediaFileEntity file) => new()
     {

@@ -21,7 +21,11 @@ Not available in the editor
 - Cover image, SEO title, description or keywords, changing the author (possible by import), and older versions of a post.
 
 Images
-- Images inserted with the editor's upload button are stored inside the content and make it heavy. Prefer uploading in `/admin/media`, then use "Sao chép URL" (Copy URL).
+- The editor's image button, pasting and dropping upload the image to the media library and insert its address. Types: JPG, PNG, WebP and GIF, up to 10 MB. This needs the media create permission. Without it, only an image address can be inserted.
+- Saving is paused while images upload. Write a description between the square brackets of `![](...)` for readers who cannot see the image.
+
+Links
+- Write `[text](address)`. The address must start with `https://`, `http://`, `mailto:`, `tel:`, `/` or `#`, otherwise readers see plain text. Links to other sites open in a new tab.
 
 List filters
 - Search in title, slug, summary, category, tags and series, not in the body. Filter by status, featured, category, tag, series, author (needs users read), created and published date. 20 per page.

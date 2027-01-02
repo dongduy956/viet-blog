@@ -11,6 +11,7 @@ import {
 } from "@ant-design/icons";
 import { AdminStatusBadge, type AdminStatusTone } from "@/components/admin/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { cdnThumbnail } from "@/libs/cdnImage";
 import type { CommentDto, CommentStatus } from "@/libs/api";
 import styles from "./comments.module.css";
 
@@ -83,7 +84,7 @@ function Sender({ item, full }: { item: CommentItem; full?: boolean }) {
   const { name, avatar, detail, comment } = item;
   return (
     <span className={styles.sender}>
-      <Avatar src={avatar} size={full ? 44 : 36} className={styles.avatar}>
+      <Avatar src={cdnThumbnail(avatar)} size={full ? 44 : 36} className={styles.avatar}>
         {initials(name)}
       </Avatar>
       <span className="min-w-0">

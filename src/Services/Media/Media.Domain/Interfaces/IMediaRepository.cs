@@ -15,9 +15,3 @@ public interface IMediaFileRepository : IRepository<MediaFileEntity>
         bool largestFirst = false,
         CancellationToken cancellationToken = default);
 }
-
-public interface IFileStorageService
-{
-    Task<(string StorageKey, string Url)> UploadAsync(string fileName, byte[] content, string mimeType);
-    Task DeleteAsync(string storageKey);
-}

@@ -10,6 +10,11 @@ services:
     media-service:
         image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/media:${APP_VERSION:?Set APP_VERSION}"
         restart: unless-stopped
+        environment:
+            # Files kept on the server disk are not reachable from a visitor's browser.
+            Storage__Cloudinary__CloudName: "${CLOUDINARY_CLOUD_NAME:?Set CLOUDINARY_CLOUD_NAME}"
+            Storage__Cloudinary__ApiKey: "${CLOUDINARY_API_KEY:?Set CLOUDINARY_API_KEY}"
+            Storage__Cloudinary__ApiSecret: "${CLOUDINARY_API_SECRET:?Set CLOUDINARY_API_SECRET}"
 
     notification-service:
         image: "${APP_IMAGE_PREFIX:?Set APP_IMAGE_PREFIX}/notification:${APP_VERSION:?Set APP_VERSION}"

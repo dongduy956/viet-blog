@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import {
   ArrowRightOutlined, BookOutlined, CalendarOutlined, CameraOutlined,
   DashboardOutlined, EditOutlined, HistoryOutlined, MailOutlined,
@@ -66,7 +66,7 @@ function Identity({ user }: { user: CurrentUserProfile }) {
       <Landscape behindAvatar />
       <Link href="/ca-nhan/edit" aria-label={dict.profile.changeAvatar} className="group relative grid size-24 shrink-0 place-items-center rounded-full bg-primary! text-3xl font-semibold text-white! shadow-sm ring-4 ring-(--surface-card) sm:size-28">
         {avatar && avatar !== AVATAR_PLACEHOLDER && failed !== avatar
-          ? <Image alt="" src={avatar} width={112} height={112} loading="eager" unoptimized onError={() => setFailed(avatar)} className="size-full rounded-full object-cover" />
+          ? <MediaImage alt="" src={avatar} width={112} height={112} loading="eager" onError={() => setFailed(avatar)} className="size-full rounded-full object-cover" />
           : getInitials(name)}
         <span className="absolute right-0 bottom-0 grid size-9 place-items-center rounded-full bg-(--surface-card) text-base text-primary-ink shadow-sm group-hover:bg-(--surface-muted)"><CameraOutlined aria-hidden /></span>
       </Link>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import { ArrowRightOutlined, CheckOutlined, ClockCircleOutlined, LoadingOutlined } from "@ant-design/icons";
 import { BookmarkIcon } from "@/components/common/BookmarkIcon";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -28,7 +28,7 @@ export function LibraryPost({ post, compact = false, eager = false, saved, disab
       : "flex-col gap-4 rounded-2xl border border-(--border-subtle) bg-(--surface-card) p-4 shadow-2xs transition-shadow hover:shadow-md sm:flex-row sm:gap-5 sm:p-5"}`}>
       <div className={`relative shrink-0 overflow-hidden bg-(--primary-light) ${compact
         ? "size-16 rounded-xl" : "aspect-[2.1] rounded-xl sm:aspect-auto sm:min-h-40 sm:w-[31%]"}`}>
-        <Image unoptimized fill alt="" loading={eager ? "eager" : "lazy"}
+        <MediaImage fill alt="" sizes={compact ? "64px" : "(min-width: 640px) 31vw, 100vw"} loading={eager ? "eager" : "lazy"}
           src={cover === failed || cover === getFallbackCover(post.numericId) ? "/images/search-book.svg" : cover}
           onError={() => setFailed(cover)} className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-105" />
       </div>
@@ -48,7 +48,7 @@ export function LibraryPost({ post, compact = false, eager = false, saved, disab
         <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-text-secondary ${compact ? "mt-1.5 text-xs" : "mt-3 text-[13px]"}`}>
           {!compact && post.author.name && (
             <Link href={`/authors/${post.author.username || post.authorId}`} className="relative flex min-w-0 items-center gap-2 font-semibold text-inherit! hover:underline">
-              <Image unoptimized width={28} height={28} src={post.author.avatar} alt="" className="size-7 rounded-full object-cover" />
+              <MediaImage width={28} height={28} src={post.author.avatar} alt="" className="size-7 rounded-full object-cover" />
               <span className="truncate">{post.author.name}</span>
             </Link>
           )}
@@ -83,7 +83,7 @@ export function FollowedAuthor({ profile }: { profile: PublicUserProfileMessage 
   return (
     <Link href={`/authors/${encodeURIComponent(author.username || author.id)}`}
       className="group flex items-center gap-4 rounded-2xl border border-(--border-subtle) bg-(--surface-card)! p-5 text-inherit! shadow-2xs transition-shadow hover:shadow-md">
-      <Image unoptimized src={failed ? AVATAR_PLACEHOLDER : author.avatar} alt="" width={64} height={64}
+      <MediaImage src={failed ? AVATAR_PLACEHOLDER : author.avatar} alt="" width={64} height={64}
         className="size-14 shrink-0 rounded-full object-cover ring-4 ring-(--primary-light)" onError={() => setFailed(true)} />
       <div className="min-w-0 flex-1">
         <h3 className="truncate text-lg font-bold group-hover:text-primary-ink">{author.name}</h3>

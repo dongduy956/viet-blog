@@ -26,11 +26,20 @@ Configure these variables in **Settings > CI/CD > Variables**. Mark production c
 2. Give `PROD_VPS_USER` permission to run `docker` without an interactive password.
 3. Create `PROD_DEPLOY_PATH` and place a production `.env` file there using `.env.example` as the baseline. The pipeline never uploads `.env`.
    Set `IMPORT_ALLOWED_ORIGIN` to the public website origin.
+   Set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` and `CLOUDINARY_API_SECRET`. The deployment stops if one is missing. See [Images and files](#images-and-files).
 4. Configure a reverse proxy to forward the public site to `127.0.0.1:3000`. Forward the realtime hostname to `127.0.0.1:5006` with WebSocket support.
 5. Use a privileged GitLab Runner for the Docker-in-Docker image build jobs.
 6. Protect the production tag pattern in GitLab, such as `v*`.
 
 The deployed Compose project binds the web client to `127.0.0.1:3000` by default. Override `CLIENT_BIND_ADDRESS` or `CLIENT_PORT` in the VPS `.env` only when needed.
+
+## Images and files
+
+Media sends uploads to [Cloudinary](https://cloudinary.com), and browsers load them from its CDN. The free plan has 25 credits a month. One credit is 1 GB of storage, 1 GB of bandwidth or 1,000 conversions. A file can have up to 10 MB, and an image up to 25 megapixels.
+
+Free accounts do not deliver PDF files by default. To use them, turn on **Allow delivery of PDF and ZIP files** in the Security settings of the Cloudinary console.
+
+Each file record keeps where the file was saved. Files uploaded before the CDN was set up keep their old `/uploads` address and are not copied. Earlier releases kept them inside the Media container at `/app/uploads`, and replacing the container removes them. If that release holds files you need, copy them out with `docker compose cp media-service:/app/uploads ./uploads-backup` **before** the first deployment of this version.
 
 ## Broadcast tracking
 

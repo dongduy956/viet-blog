@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
+import { IMAGE_TYPES, MAX_MEDIA_SIZE } from "@/libs/imageUpload";
 import {
   App,
   Button,
@@ -53,10 +54,7 @@ type MediaTypeGroup = "all" | "image" | "other";
 
 const PAGE_SIZE = 24;
 const ACCEPTED_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-  "image/gif",
+  ...IMAGE_TYPES,
   "application/pdf",
 ];
 
@@ -184,12 +182,12 @@ export default function AdminMediaPage() {
     }
     if (
       !ACCEPTED_TYPES.includes(nextFile.type) ||
-      nextFile.size > 20 * 1024 * 1024
+      nextFile.size > MAX_MEDIA_SIZE
     ) {
       message.error(
         isVi
-          ? "Chỉ hỗ trợ JPG, PNG, WebP, GIF, PDF tối đa 20 MB."
-          : "Only JPG, PNG, WebP, GIF, and PDF up to 20 MB are supported.",
+          ? "Chỉ hỗ trợ JPG, PNG, WebP, GIF, PDF tối đa 10 MB."
+          : "Only JPG, PNG, WebP, GIF, and PDF up to 10 MB are supported.",
       );
       return;
     }
@@ -364,9 +362,9 @@ export default function AdminMediaPage() {
               className="relative h-10 w-14 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
             >
               {isImage ? (
-                <Image
+                <MediaImage
                   fill
-                  unoptimized
+                  sizes="56px"
                   src={item.url}
                   alt={item.altText || displayName}
                   className="object-cover"
@@ -615,9 +613,9 @@ export default function AdminMediaPage() {
                     className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-muted)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
                   >
                     {isImage ? (
-                      <Image
+                      <MediaImage
                         fill
-                        unoptimized
+                        sizes="80px"
                         src={item.url}
                         alt={item.altText || displayName}
                         className="object-cover"
@@ -733,9 +731,9 @@ export default function AdminMediaPage() {
                     className="relative aspect-[16/10] w-full flex items-center justify-center bg-[var(--surface-muted)] border-b border-[var(--border-subtle)] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
                   >
                     {isImage ? (
-                      <Image
+                      <MediaImage
                         fill
-                        unoptimized
+                        sizes="(min-width: 640px) 320px, 100vw"
                         src={item.url}
                         alt={item.altText || displayName}
                         className="object-cover"
@@ -886,9 +884,8 @@ export default function AdminMediaPage() {
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-hidden">
               {previewUrl ? (
                 <div className="relative aspect-[16/10] w-full bg-[var(--surface-muted)] overflow-hidden border-b border-[var(--border-subtle)]">
-                  <Image
+                  <MediaImage
                     fill
-                    unoptimized
                     src={previewUrl}
                     alt={altText || file.name}
                     className="object-contain"
@@ -981,8 +978,7 @@ export default function AdminMediaPage() {
           <div className="space-y-4">
             <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] overflow-hidden flex items-center justify-center min-h-[220px] max-h-[420px]">
               {previewItem.mimeType.startsWith("image/") ? (
-                <Image
-                  unoptimized
+                <MediaImage
                   width={680}
                   height={420}
                   src={previewItem.url}

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { App } from "antd";
@@ -18,7 +18,7 @@ export function Portrait({ src, large = false }: { src?: string | null; large?: 
   const [failed, setFailed] = useState("");
   const size = large ? 144 : 48;
   return (
-    <Image unoptimized width={size} height={size} alt="" loading={large ? "eager" : "lazy"}
+    <MediaImage width={size} height={size} alt="" loading={large ? "eager" : "lazy"}
       src={!src || failed === src ? AVATAR_PLACEHOLDER : src} onError={() => setFailed(src || "")}
       className={`shrink-0 rounded-full bg-(--surface-card) object-cover ${large ? "size-20 shadow-md ring-4 ring-white sm:size-28 lg:size-36 dark:ring-slate-700" : "size-11"}`} />
   );

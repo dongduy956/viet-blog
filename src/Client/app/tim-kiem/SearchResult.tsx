@@ -1,4 +1,4 @@
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import { useState } from "react";
 import { ClockCircleOutlined, EyeOutlined, LoadingOutlined } from "@ant-design/icons";
@@ -24,8 +24,9 @@ export function SearchResult({ post, grid, saved, onSave }: SearchResultProps) {
   return (
     <article className={`group relative flex min-w-0 flex-col gap-4 rounded-2xl border border-(--border-subtle) bg-(--surface-card) p-4 shadow-2xs transition-[border-color,box-shadow] hover:border-primary/35 hover:shadow-sm focus-within:border-primary ${grid ? "" : "sm:flex-row sm:gap-5"}`}>
       <div className={`relative aspect-[2/1] shrink-0 overflow-hidden rounded-xl bg-(--surface-muted) ${grid ? "" : "sm:aspect-auto sm:min-h-40 sm:w-[28%]"}`}>
-        <Image
-          fill unoptimized alt=""
+        <MediaImage
+          fill alt=""
+          sizes={grid ? "(min-width: 640px) 50vw, 100vw" : "(min-width: 640px) 28vw, 100vw"}
           src={coverImage === getFallbackCover(post.numericId) || coverImage === failedCover ? "/images/search-book.svg" : coverImage}
           onError={() => setFailedCover(coverImage)}
           className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.03]"
@@ -50,7 +51,7 @@ export function SearchResult({ post, grid, saved, onSave }: SearchResultProps) {
         <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 text-xs text-slate-500 dark:text-slate-400">
           {author.name && (
             <Link href={`/authors/${author.username || post.authorId}`} className="relative flex min-w-0 items-center gap-2">
-              <Image unoptimized src={author.avatar} width={24} height={24} alt="" className="size-6 shrink-0 rounded-full object-cover" />
+              <MediaImage src={author.avatar} width={24} height={24} alt="" className="size-6 shrink-0 rounded-full object-cover" />
               <span className="truncate font-semibold text-slate-700 hover:underline dark:text-slate-200">{author.name}</span>
             </Link>
           )}

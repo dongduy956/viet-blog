@@ -8,6 +8,9 @@ const jobsRealtimeUrl =
 const nextConfig: NextConfig = {
     output: "standalone",
     images: {
+        // Each width is a separate conversion that uses CDN quota. See libs/cdnImage.ts.
+        imageSizes: [96, 192, 384],
+        deviceSizes: [640, 1080, 1600],
         remotePatterns: [
             {
                 protocol: "https",

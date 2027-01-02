@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import { Button, Popconfirm, Tooltip } from "antd";
 import {
@@ -35,12 +35,11 @@ export function PostIdentity({ post, cover }: { post: PostDto; cover?: string })
     <div className={styles.identity}>
       <span className={styles.cover}>
         {cover && cover !== failedUrl ? (
-          <Image
+          <MediaImage
             src={cover}
             alt=""
             fill
             sizes="72px"
-            unoptimized
             className="object-cover"
             onError={() => setFailedUrl(cover)}
           />

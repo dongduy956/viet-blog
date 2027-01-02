@@ -9,6 +9,12 @@ describe("article navigation", () => {
     ]);
   });
 
+  test("a heading with a link is listed by its text", () => {
+    expect(articleHeadings("## Xem [tài liệu](https://example.com/a_(b)) ![](/a.png)")).toEqual([
+      { line: 0, id: "xem-tai-lieu", label: "Xem tài liệu", level: 2 },
+    ]);
+  });
+
   test("keeps anchors unique for repeated titles and reserved targets", () => {
     const headings = articleHeadings("## Đọc\n### Đọc\n# Doc-2\n## Comments\n# 文");
     expect(headings.map(item => item.id)).toEqual(["doc", "doc-2", "doc-2-2", "comments-2", "section"]);

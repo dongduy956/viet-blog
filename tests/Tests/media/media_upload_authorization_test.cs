@@ -22,10 +22,10 @@ namespace Tests;
 [Collection("media_api")]
 public class media_upload_authorization_test(host_media host)
 {
-    private const int MaxFileSize = 20 * 1024 * 1024;
+    private const int MaxFileSize = 10 * 1024 * 1024;
 
     [Fact]
-    public async Task upload_accepts_exact_twenty_mebibytes_over_grpc()
+    public async Task upload_accepts_exact_ten_mebibytes_over_grpc()
     {
         using var rsa = RSA.Create();
         rsa.ImportFromPem(TestSecurityConfiguration.JwtPrivateKey);

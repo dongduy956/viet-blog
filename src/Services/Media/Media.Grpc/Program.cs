@@ -28,7 +28,7 @@ if (builder.Configuration.GetValue<bool>("Worker"))
 var storageOptions = builder.Configuration
     .GetSection(StorageOptions.SectionName)
     .Get<StorageOptions>() ?? new StorageOptions();
-var uploadsPath = Path.GetFullPath(storageOptions.LocalPath);
+var uploadsPath = storageOptions.ResolveLocalPath();
 Directory.CreateDirectory(uploadsPath);
 
 var app = builder.Build();

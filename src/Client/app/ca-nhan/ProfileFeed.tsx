@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import { BookOutlined, ClockCircleOutlined, FireFilled, HistoryOutlined, ReadOutlined } from "@ant-design/icons";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -9,10 +9,10 @@ import type { ReaderDashboard } from "@/services/publicContentService";
 import { ViewAll } from "@/components/public/HomeStories";
 import { PublicRequestState } from "@/components/public/PublicRequestState";
 
-function Cover({ url }: { url?: string }) {
+function Cover({ url, sizes }: { url?: string; sizes: string }) {
   const [failed, setFailed] = useState("");
   return (
-    <Image unoptimized fill alt="" src={url && failed !== url ? url : "/images/search-book.svg"}
+    <MediaImage fill alt="" sizes={sizes} src={url && failed !== url ? url : "/images/search-book.svg"}
       onError={() => setFailed(url ?? "")}
       className="object-cover motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-105" />
   );
@@ -46,7 +46,7 @@ export function ProfileFeed({ data, loading = false }: { data?: ReaderDashboard;
                   <li key={`${activity.type}-${activity.postId}`}>
                     <Link href={`/posts/${activity.slug}`} className="group flex items-center gap-4 py-3 text-inherit! hover:text-primary-ink!">
                       <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-(--surface-muted) sm:w-24">
-                        <Cover url={covers.data?.[activity.coverMediaId]} />
+                        <Cover url={covers.data?.[activity.coverMediaId]} sizes="96px" />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="mb-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-secondary sm:text-[13px]">
@@ -97,7 +97,7 @@ export function ProfileFeed({ data, loading = false }: { data?: ReaderDashboard;
           <div className="grid gap-5 md:grid-cols-3">
             {posts.map(post => (
               <Link key={post.id} href={`/posts/${post.slug}`} className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-(--border-subtle) bg-(--surface-card)! text-inherit! shadow-2xs transition-shadow hover:shadow-md">
-                <div className="relative aspect-[2] overflow-hidden bg-(--surface-muted)"><Cover url={covers.data?.[post.coverMediaId ?? 0]} /></div>
+                <div className="relative aspect-[2] overflow-hidden bg-(--surface-muted)"><Cover url={covers.data?.[post.coverMediaId ?? 0]} sizes="(min-width: 768px) 33vw, 100vw" /></div>
                 <div className="flex flex-1 flex-col items-start gap-2 p-5">
                   <span className="text-[13px] font-semibold text-primary-ink">{post.category?.name || dict.common.uncategorized}</span>
                   <h3 className="mb-1 line-clamp-2 text-lg leading-snug font-bold tracking-tight wrap-anywhere group-hover:text-primary-ink">{post.title}</h3>

@@ -2,8 +2,10 @@ using Media.Domain.Interfaces;
 
 namespace Media.Infrastructure.Services;
 
-public class LocalFileStorageService : IFileStorageService
+public class LocalFileStorageService
 {
+    public const string Provider = "local";
+
     private static readonly IReadOnlyDictionary<string, string> ExtensionsByMimeType =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -24,7 +26,7 @@ public class LocalFileStorageService : IFileStorageService
         if (!Directory.Exists(_basePath)) Directory.CreateDirectory(_basePath);
     }
 
-    public async Task<(string StorageKey, string Url)> UploadAsync(string fileName, byte[] content, string mimeType)
+    public async Task<StoredFile> UploadAsync(byte[] content, string mimeType, CancellationToken cancellationToken)
     {
         if (!ExtensionsByMimeType.TryGetValue(mimeType.Trim(), out var extension))
             throw new ArgumentException("Unsupported file type", nameof(mimeType));
@@ -32,16 +34,15 @@ public class LocalFileStorageService : IFileStorageService
         var storageKey = $"{Guid.NewGuid():N}{extension}";
         var fullPath = Path.Combine(_basePath, storageKey);
 
-        await File.WriteAllBytesAsync(fullPath, content);
+        await File.WriteAllBytesAsync(fullPath, content, cancellationToken);
 
-        return (storageKey, $"{_baseUrl}/{storageKey}");
+        return new StoredFile(Provider, storageKey, $"{_baseUrl}/{storageKey}");
     }
 
-    public Task DeleteAsync(string storageKey)
+    public void Delete(string storageKey)
     {
         var fullPath = Path.Combine(_basePath, storageKey);
         if (File.Exists(fullPath)) File.Delete(fullPath);
-        return Task.CompletedTask;
     }
 }
 

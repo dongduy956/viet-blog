@@ -1,15 +1,15 @@
 import { useState } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import { CalendarOutlined, ClockCircleOutlined, EyeOutlined, HomeOutlined, RightOutlined } from "@ant-design/icons";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { getFallbackCover, AVATAR_PLACEHOLDER, type PublicPostView } from "@/libs/publicContent";
 import { FollowButton } from "./ArticleActions";
 
-export function Cover({ post, priority = false }: { post: PublicPostView; priority?: boolean }) {
+export function Cover({ post, sizes, priority = false }: { post: PublicPostView; sizes: string; priority?: boolean }) {
   const [failed, setFailed] = useState("");
   return (
-    <Image unoptimized fill alt="" src={failed === post.coverImage ? getFallbackCover(post.numericId) : post.coverImage}
+    <MediaImage fill alt="" sizes={sizes} src={failed === post.coverImage ? getFallbackCover(post.numericId) : post.coverImage}
       loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"}
       onError={() => setFailed(post.coverImage)} className="object-cover motion-safe:transition-transform motion-safe:duration-500 group-hover:scale-105" />
   );
@@ -22,7 +22,7 @@ export function AuthorLink({ post, compact = false }: { post: PublicPostView; co
   return (
     <Link href={`/authors/${author.username || post.authorId}`}
       className="flex min-w-0 flex-1 items-center gap-3 text-foreground! hover:text-primary-ink!">
-      <Image unoptimized src={failed === author.avatar ? AVATAR_PLACEHOLDER : author.avatar} alt=""
+      <MediaImage src={failed === author.avatar ? AVATAR_PLACEHOLDER : author.avatar} alt=""
         width={64} height={64} onError={() => setFailed(author.avatar)}
         className={`shrink-0 rounded-full object-cover ring-2 ring-white/80 ${compact ? "size-11" : "size-14"}`} />
       <span className="min-w-0">
@@ -74,7 +74,7 @@ export function ArticleHero({ post, loadingImage, loginUrl }: {
           </div>
         </div>
         <div className="relative aspect-[1.85] bg-primary/10 lg:aspect-auto">
-          {loadingImage ? <div className="absolute inset-0 bg-primary/10 motion-safe:animate-pulse" /> : <Cover post={post} priority />}
+          {loadingImage ? <div className="absolute inset-0 bg-primary/10 motion-safe:animate-pulse" /> : <Cover post={post} sizes="(min-width: 1024px) 50vw, 100vw" priority />}
         </div>
       </div>
     </>

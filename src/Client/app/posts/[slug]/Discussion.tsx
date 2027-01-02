@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import { App } from "antd";
 import { ArrowRightOutlined, MessageOutlined, SendOutlined } from "@ant-design/icons";
 import type { CurrentUserProfile } from "@/libs/api";
@@ -75,7 +75,7 @@ export function Discussion({ postId, query, user, loginUrl }: {
           const name = comment.authorName?.trim() || profile?.displayName || profile?.username || labels.reader;
           return (
             <li key={comment.id} className="flex gap-3 py-5 sm:gap-4">
-              <Image unoptimized src={profile?.avatarUrl || AVATAR_PLACEHOLDER} width={44} height={44} alt="" className="size-10 shrink-0 rounded-full object-cover sm:size-11" />
+              <MediaImage src={profile?.avatarUrl || AVATAR_PLACEHOLDER} width={44} height={44} alt="" className="size-10 shrink-0 rounded-full object-cover sm:size-11" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="text-[15px] font-bold wrap-anywhere">{name}</span>

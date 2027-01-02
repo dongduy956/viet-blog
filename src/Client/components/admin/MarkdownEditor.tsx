@@ -57,6 +57,8 @@ export interface MarkdownEditorProps {
   height?: string | number;
   className?: string;
   readOnly?: boolean;
+  /** Returns the addresses to insert. Without it, images can only be added by address. */
+  onUploadImages?: (files: File[]) => Promise<string[]>;
 }
 
 export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
@@ -67,6 +69,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   height = "480px",
   className = "",
   readOnly = false,
+  onUploadImages,
 }) => {
   const { isDark } = useTheme();
   const { locale } = useLanguage();
@@ -86,21 +89,13 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     return () => screen.removeEventListener("change", sync);
   }, []);
 
-  // Handle image upload from clipboard / file picker via data URL preview
+  // Runs for the toolbar button, pasted images and dropped images
   const handleUploadImg = useCallback(
     async (files: Array<File>, callback: (urls: Array<string>) => void) => {
-      const res = await Promise.all(
-        files.map((file) => {
-          return new Promise<string>((resolve) => {
-            const reader = new FileReader();
-            reader.onload = (e) => resolve(e.target?.result as string);
-            reader.readAsDataURL(file);
-          });
-        })
-      );
-      callback(res);
+      const urls = await onUploadImages?.(files);
+      if (urls?.length) callback(urls);
     },
-    []
+    [onUploadImages]
   );
 
   if (compact === null) {
@@ -140,6 +135,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         modelValue={value}
         onChange={(val: string) => onChange?.(val)}
         onUploadImg={handleUploadImg}
+        noUploadImg={!onUploadImages}
         theme={isDark ? "dark" : "light"}
         language={locale === "vi" ? "vi-VN" : "en-US"}
         placeholder={placeholder ?? (locale === "vi" ? "Viết nội dung bài viết tại đây..." : "Write your article content here...")}

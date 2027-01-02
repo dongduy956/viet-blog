@@ -9,6 +9,7 @@ import {
   type WorkspaceTabItem,
 } from "@/components/admin/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { cdnThumbnail } from "@/libs/cdnImage";
 import { getApiErrorMessage, type UpdateCurrentUserRequest } from "@/libs/api";
 import { useCurrentUser, useUpdateCurrentUser } from "@/services/userService";
 import { ACTION_BITS } from "../../_layout/permissions";
@@ -157,7 +158,7 @@ export default function AdminProfilePage() {
           <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 sm:p-6">
             <div className="flex flex-wrap items-center gap-4 p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)] mb-5">
               <Avatar
-                src={avatarPreview || query.data?.avatarUrl || undefined}
+                src={cdnThumbnail(avatarPreview || query.data?.avatarUrl)}
                 icon={<UserOutlined />}
                 size={64}
                 className="bg-[var(--primary-light)] text-[#235c52] dark:text-[#34d399] border border-[var(--border-subtle)] shrink-0"

@@ -29,7 +29,8 @@ public class MediaGrpcClientService(
             UploaderId = uploaderId
         }, headers: CreateHeaders(includeUploadServiceKey: true), cancellationToken: cancellationToken);
 
-        return new MediaUploadResult(response.Id, response.Url);
+        // Media reports a refused or failed upload in the result, without a file ID.
+        return response.Id > 0 ? new MediaUploadResult(response.Id, response.Url) : null;
     }
 
     public async Task<MediaUploadResult?> GetFileAsync(

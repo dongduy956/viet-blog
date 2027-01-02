@@ -39,6 +39,7 @@ import {
   AdminStatusBadge,
   type AdminFilterChip,
 } from "@/components/admin/ui";
+import { cdnThumbnail } from "@/libs/cdnImage";
 import { useLanguage } from "@/contexts/LanguageContext";
 import {
   getApiErrorMessage,
@@ -437,7 +438,7 @@ export default function UsersPage() {
         return (
           <div className="flex items-center gap-2.5 min-w-0">
             <Avatar
-              src={r.avatarUrl || undefined}
+              src={cdnThumbnail(r.avatarUrl)}
               icon={<UserOutlined />}
               size={34}
               className="bg-[#235c52] dark:bg-[#2a6f63] text-white shrink-0 text-xs font-semibold"
@@ -804,7 +805,7 @@ export default function UsersPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <Avatar
-                    src={record.avatarUrl || undefined}
+                    src={cdnThumbnail(record.avatarUrl)}
                     icon={<UserOutlined />}
                     size={36}
                     className="bg-[#235c52] dark:bg-[#2a6f63] text-white shrink-0 text-xs font-semibold"
@@ -953,7 +954,7 @@ export default function UsersPage() {
 
           <div className="flex items-center gap-4 p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-muted)]">
             <Avatar
-              src={avatarPreview || undefined}
+              src={cdnThumbnail(avatarPreview)}
               icon={<UserOutlined />}
               size={52}
               className="bg-[var(--primary-light)] text-[#235c52] dark:text-[#34d399] border border-[var(--border-subtle)] shrink-0"

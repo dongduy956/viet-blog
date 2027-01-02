@@ -78,22 +78,21 @@ export function useMediaFiles(
     return usePrivateApi<ListMediaFilesResponse>(`/api/media${query ? `?${query}` : ""}`, config);
 }
 
+export async function uploadMedia({ file, altText, caption }: UploadMediaRequest) {
+    const form = new FormData();
+    form.append("fileContent", file, file.name);
+    form.append("fileName", file.name);
+    form.append("mimeType", file.type || "application/octet-stream");
+    if (altText) form.append("altText", altText);
+    if (caption) form.append("caption", caption);
+    const response = await privateApi.post<UploadMediaResponse>("/api/media/upload", form);
+    return response.data;
+}
+
 export function useUploadMedia() {
     return useSWRMutation<UploadMediaResponse, Error, string, UploadMediaRequest>(
         "/api/media/upload",
-        async (url, { arg }) => {
-            const form = new FormData();
-            form.append("fileContent", arg.file, arg.file.name);
-            form.append("fileName", arg.file.name);
-            form.append("mimeType", arg.file.type || "application/octet-stream");
-            if (arg.altText) form.append("altText", arg.altText);
-            if (arg.caption) form.append("caption", arg.caption);
-            const response = await privateApi.post<UploadMediaResponse>(
-                url,
-                form,
-            );
-            return response.data;
-        },
+        (_url, { arg }) => uploadMedia(arg),
     );
 }
 

@@ -73,7 +73,7 @@ export function AuthorArticles({ authorId, sort, tag, tagName, clearHref }: {
             <div className="relative aspect-[2] overflow-hidden rounded-t-2xl bg-(--surface-muted) sm:aspect-auto sm:w-[34%] sm:shrink-0 sm:rounded-l-2xl sm:rounded-tr-none">
               {item.coverMediaId && media.isLoading && !media.data?.[item.coverMediaId]
                 ? <div className="absolute inset-0 bg-(--primary-light) motion-safe:animate-pulse" />
-                : <Cover post={post} priority={index === 0} />}
+                : <Cover post={post} sizes="(min-width: 640px) 34vw, 100vw" priority={index === 0} />}
               {post.isFeatured && <span className="absolute bottom-3 left-3 inline-flex items-center gap-2 rounded-full bg-[#123a32]/90 px-3 py-1.5 text-xs font-semibold text-white">
                 <StarFilled aria-hidden className="text-amber-300!" />{dict.postDetail.featuredBadge}
               </span>}

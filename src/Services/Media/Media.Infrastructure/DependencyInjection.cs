@@ -20,7 +20,12 @@ public static class DependencyInjection
     {
         // Register Options
         services.Configure<JwtOptions>(configuration.GetSection(JwtOptions.SectionName));
-        services.Configure<StorageOptions>(configuration.GetSection(StorageOptions.SectionName));
+        services.AddOptions<StorageOptions>()
+            .BindConfiguration(StorageOptions.SectionName)
+            .Validate(
+                options => options.Cloudinary.IsValid,
+                "Storage:Cloudinary needs CloudName, ApiKey and ApiSecret together.")
+            .ValidateOnStart();
         services.Configure<KafkaOption>(configuration.GetSection("Kafka"));
         services.AddOptions<MediaUploadAuthorizationOptions>()
             .BindConfiguration(MediaUploadAuthorizationOptions.SectionName)
@@ -40,9 +45,8 @@ public static class DependencyInjection
         services.AddScoped<IMediaFileSearchService, MediaFileSearchService>();
 
         // Storage
-        var storageOptions = configuration.GetSection(StorageOptions.SectionName).Get<StorageOptions>() ?? new();
-        services.AddSingleton<IFileStorageService>(_ =>
-            new LocalFileStorageService(storageOptions.LocalPath, storageOptions.BaseUrl));
+        services.AddHttpClient<CloudinaryFileStorageService>();
+        services.AddScoped<IFileStorageService, FileStorageRouter>();
 
         // JWT (verify only)
         var jwtOptions = configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()

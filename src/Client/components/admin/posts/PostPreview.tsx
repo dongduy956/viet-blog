@@ -28,7 +28,7 @@ export function ArticleContent({ values, category, author }: ArticleProps) {
       <h2>{values.title?.trim() || (vi ? "Bài viết chưa có tiêu đề" : "Untitled post")}</h2>
       {values.summary && <p className={styles.lead}>{values.summary}</p>}
       {values.content?.trim()
-        ? <MarkdownRenderer content={values.content} className="text-[17px]" />
+        ? <MarkdownRenderer content={values.content} className="text-[17px]" linksInNewTab />
         : <p className="text-text-secondary">{vi ? "Chưa có nội dung." : "No content yet."}</p>}
     </article>
   );

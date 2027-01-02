@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import {
   ArrowRightOutlined, ClockCircleOutlined, EyeOutlined, FireFilled,
@@ -15,11 +15,11 @@ interface StoryProps {
   onSave: (id: number) => Promise<void>;
 }
 
-export function Cover({ post, priority = false }: { post: PublicPostView; priority?: boolean }) {
+export function Cover({ post, sizes, priority = false }: { post: PublicPostView; sizes: string; priority?: boolean }) {
   const [failed, setFailed] = useState("");
   const src = post.coverImage;
   return (
-    <Image fill unoptimized priority={priority} alt=""
+    <MediaImage fill sizes={sizes} priority={priority} alt=""
       src={src === failed || src === getFallbackCover(post.numericId) ? "/images/search-book.svg" : src}
       onError={() => setFailed(src)}
       className="object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]" />
@@ -48,7 +48,7 @@ function Byline({ post }: { post: PublicPostView }) {
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
       {post.author.name && (
         <Link href={`/authors/${post.author.username || post.authorId}`} className="relative flex min-w-0 items-center gap-2.5 text-inherit! hover:underline">
-          <Image unoptimized src={post.author.avatar} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full border border-white/40 object-cover" />
+          <MediaImage src={post.author.avatar} alt="" width={32} height={32} className="size-8 shrink-0 rounded-full border border-white/40 object-cover" />
           <span className="truncate font-semibold">{post.author.name}</span>
         </Link>
       )}
@@ -72,7 +72,7 @@ export function Spotlight({ stories, savedIds, onSave }: {
   return (
     <article aria-label={post.isFeatured ? dict.home.featuredSection : dict.home.latestSection} className="relative isolate flex min-h-[360px] flex-col justify-between overflow-hidden rounded-3xl bg-[#173e39] text-white sm:min-h-[430px] lg:min-h-[456px]">
       <div className="absolute inset-0 -z-10">
-        <Cover post={post} priority />
+        <Cover post={post} sizes="(min-width: 1024px) 60vw, 100vw" priority />
         <div className="absolute inset-0 bg-linear-to-t from-[#051b1b]/95 via-[#0a2222]/60 to-black/5" />
       </div>
       <div className="pointer-events-none relative z-10 flex items-center justify-between p-4 sm:p-6 [&_button]:pointer-events-auto">
@@ -131,7 +131,7 @@ export function MostRead({ posts }: { posts: PublicPostView[] }) {
         {posts.map(post => (
           <article key={post.id} className="group relative flex items-center gap-4 py-4 first:pt-0 last:pb-0">
             <div className="relative aspect-[1.25] w-[31%] max-w-36 shrink-0 overflow-hidden rounded-2xl bg-(--primary-light)">
-              <Cover post={post} />
+              <Cover post={post} sizes="144px" />
             </div>
             <div className="min-w-0 flex-1">
               <div className="mb-1 truncate text-xs font-semibold text-primary-ink">{post.category.name || dict.common.uncategorized}</div>
@@ -155,7 +155,7 @@ export function ArticleCard({ post, saved, onSave, list = false }: StoryProps & 
   return (
     <article className={`group relative flex min-w-0 rounded-2xl border border-(--border-subtle) bg-(--surface-card) shadow-2xs transition-shadow hover:shadow-md ${list ? "flex-row" : "flex-col"}`}>
       <div className={`relative overflow-hidden bg-(--primary-light) ${list ? "w-1/3 shrink-0 rounded-l-2xl" : "aspect-[1.9] rounded-t-2xl"}`}>
-        <Cover post={post} />
+        <Cover post={post} sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
       </div>
       <div className={`flex min-w-0 flex-1 flex-col ${list ? "p-3 sm:p-5" : "p-5"}`}>
         <Link href={post.category.slug ? `/categories/${post.category.slug}` : "/categories"}

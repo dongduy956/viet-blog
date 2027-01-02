@@ -23,7 +23,10 @@ export function articleHeadings(content: string): ArticleHeading[] {
     if (inCode) return;
     const match = /^(#{1,3}) +(.+)/.exec(line);
     if (!match) return;
-    const label = match[2].replace(/[*\x60]/g, "").trim();
+    const label = match[2]
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+      .replace(/\[([^\]]+)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
+      .replace(/[*\x60]/g, "").trim();
     if (!label) return;
     const base = slugifyHeading(label) || "section";
     let id = base;

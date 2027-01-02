@@ -74,10 +74,11 @@ EOF
 rm jwt.pem
 ```
 
-Trang chạy được ngay với cấu hình này. Ba tính năng sau cần thông tin thật trong `.env`:
+Trang chạy được ngay với cấu hình này. Bốn tính năng sau cần thông tin thật trong `.env`:
 
 | Muốn dùng | Điền vào |
 | --- | --- |
+| CDN ảnh | `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`, lấy miễn phí tại [Cloudinary](https://cloudinary.com). Không điền thì ảnh nằm trong Docker volume |
 | Gửi email | `SMTP_USERNAME`, `SMTP_PASSWORD` (Gmail và mật khẩu ứng dụng) |
 | Bot Telegram | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, và đổi `TELEGRAM_POLLING_ENABLED=true` |
 | Trợ lý AI | `AI_API_KEY`, lấy miễn phí tại [Google AI Studio](https://aistudio.google.com/apikey) |

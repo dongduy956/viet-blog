@@ -1,4 +1,5 @@
 using System.Net;
+using Auth.Domain.Interfaces;
 using Auth.Infrastructure.Services;
 using Contracts.Configurations;
 using Contracts.Protos.Auth;
@@ -91,6 +92,18 @@ public class media_grpc_client_test(host_auth host)
             }, TestAccessToken.Headers("users:4"));
             Assert.Null(updated.Result);
             Assert.Equal(TestAccessToken.UserId, capture.UploaderId);
+
+            // A refused picture must not replace the current one with an empty file.
+            capture.Refuse = true;
+            var refused = await users.UpdateUserAsync(new UserUpdate
+            {
+                Id = created.Id, IsActive = true, ActorId = 7,
+                AvatarFileContent = avatar, AvatarFileName = "a.png", AvatarMimeType = "image/png"
+            }, TestAccessToken.Headers("users:4"));
+            Assert.False(refused.Result.Success);
+            await using var scope = host.Host.Services.CreateAsyncScope();
+            var saved = await scope.ServiceProvider.GetRequiredService<IAuthUnitOfWork>().Users.GetByIdAsync(created.Id);
+            Assert.Equal(1, saved?.AvatarMediaId);
         }
         finally
         {
@@ -123,6 +136,7 @@ public class media_grpc_client_test(host_auth host)
         public string? Authorization { get; private set; }
         public string? UploadServiceKey { get; private set; }
         public long UploaderId { get; private set; }
+        public bool Refuse { get; set; }
 
         public override Task<FileDetail> GetFile(FileLookup request, ServerCallContext context) =>
             Task.FromResult(new FileDetail());
@@ -133,6 +147,11 @@ public class media_grpc_client_test(host_auth host)
             UploadServiceKey = context.RequestHeaders.GetValue(
                 MediaUploadAuthorizationOptions.KeyHeader);
             UploaderId = request.UploaderId;
+            if (Refuse)
+                return Task.FromResult(new UploadedFile
+                {
+                    Result = new Contracts.Protos.Common.ResponseResult { Success = false, StatusCode = 503 }
+                });
             return Task.FromResult(new UploadedFile
             {
                 Id = 1,

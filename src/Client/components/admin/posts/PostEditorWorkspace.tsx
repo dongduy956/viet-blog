@@ -33,6 +33,7 @@ import {
   StarOutlined,
 } from "@ant-design/icons";
 import { MarkdownEditor } from "@/components/admin/MarkdownEditor";
+import { useImageUpload } from "@/hooks/useImageUpload";
 import { AdminStatusBadge } from "@/components/admin/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { ACTION_BITS, hasPermission } from "@/app/admin/_layout/permissions";
@@ -104,6 +105,9 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
       : hasPermission(access, "posts", ACTION_BITS.update);
   const isReadOnly = !canEdit;
   const canPublish = hasPermission(access, "posts", ACTION_BITS.publish);
+  const canUploadImages = hasPermission(access, "media", ACTION_BITS.create);
+  // Saving waits for uploads, otherwise the saved post would miss the images.
+  const { upload: uploadImages, uploading: uploadingImages } = useImageUpload();
 
   const {
     data: postData,
@@ -441,7 +445,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
               {canPublish && (
                 <Button
                   icon={isCurrentPublished ? <RollbackOutlined /> : <SaveOutlined />}
-                  disabled={locked}
+                  disabled={locked || uploadingImages}
                   loading={submittingMode === "draft"}
                   onClick={saveDraft}
                 >
@@ -452,7 +456,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
                 <Button
                   type="primary"
                   icon={isCurrentPublished ? <SaveOutlined /> : <SendOutlined />}
-                  disabled={locked}
+                  disabled={locked || uploadingImages}
                   loading={submittingMode === "publish"}
                   onClick={() => void handleSave("publish")}
                 >
@@ -462,7 +466,7 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
                 <Button
                   type="primary"
                   icon={<SaveOutlined />}
-                  disabled={locked}
+                  disabled={locked || uploadingImages}
                   loading={submittingMode === "keep"}
                   onClick={() => void handleSave("keep")}
                 >
@@ -530,7 +534,11 @@ export function PostEditorWorkspace({ mode, postId }: PostEditorWorkspaceProps) 
                   label={t.contentLabel}
                   rules={[{ required: true, whitespace: true, message: t.contentRequired }]}
                 >
-                  <MarkdownEditor height="clamp(380px, 52vh, 720px)" readOnly={locked} />
+                  <MarkdownEditor
+                    height="clamp(380px, 52vh, 720px)"
+                    readOnly={locked}
+                    onUploadImages={canUploadImages ? uploadImages : undefined}
+                  />
                 </Form.Item>
               </>
             )}

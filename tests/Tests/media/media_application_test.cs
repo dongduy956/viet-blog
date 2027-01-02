@@ -1,4 +1,5 @@
 using Media.Application.Interfaces;
+using Media.Application.Services;
 using Media.Domain.Entities;
 using Media.Domain.Interfaces;
 using Media.Infrastructure.Persistence;
@@ -121,6 +122,93 @@ public class media_application_test(host_media host)
         (await service.GetFilesAsync(GetFilesRequest(
             Enumerable.Range(1, 101).Select(id => (long)id))))
             .ShouldFail("At most 100 file IDs are allowed.");
+    }
+
+    [Theory]
+    [InlineData(true, 400)]
+    [InlineData(false, 503)]
+    public async Task failed_upload_is_reported_and_not_saved(bool rejected, int statusCode)
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var uow = scope.ServiceProvider.GetRequiredService<IMediaUnitOfWork>();
+        var service = new MediaApplicationService(uow, new FakeStorage { Error = new StorageException("cdn", rejected) });
+        var uploaderId = UniqueId();
+
+        var result = await service.UploadAsync(Upload(3), uploaderId);
+
+        Assert.Equal(statusCode, Assert.Single(result.Errors).StatusCode);
+        Assert.Empty(uow.MediaFiles.Query().Where(file => file.UploaderId == uploaderId));
+    }
+
+    [Fact]
+    public async Task upload_keeps_where_the_file_is_and_its_dimensions()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var uow = scope.ServiceProvider.GetRequiredService<IMediaUnitOfWork>();
+        var service = new MediaApplicationService(uow, new FakeStorage());
+
+        var uploaded = (await service.UploadAsync(Upload(3), UniqueId())).ShouldSucceed();
+
+        var saved = (await uow.MediaFiles.GetByIdAsync(uploaded.Id))!;
+        Assert.Equal(("cloudinary", "vietblog/abc", 1200, 800),
+            (saved.StorageProvider, saved.StorageKey, saved.Width, saved.Height));
+        Assert.Equal("https://cdn.test/abc.png", uploaded.Url);
+    }
+
+    [Fact]
+    public async Task upload_over_ten_mebibytes_is_refused()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var service = scope.ServiceProvider.GetRequiredService<IMediaApplicationService>();
+
+        (await service.UploadAsync(Upload(10 * 1024 * 1024 + 1), UniqueId()))
+            .ShouldFail("File must be between 1 byte and 10 MB");
+    }
+
+    [Fact]
+    public async Task failed_delete_keeps_the_record_so_it_can_be_tried_again()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var uow = scope.ServiceProvider.GetRequiredService<IMediaUnitOfWork>();
+        var storage = new FakeStorage();
+        var service = new MediaApplicationService(uow, storage);
+        var uploaded = (await service.UploadAsync(Upload(3), UniqueId())).ShouldSucceed();
+
+        storage.Error = new StorageException("cdn", false);
+        var failed = await service.DeleteAsync(new Mc.FileLookup { Id = uploaded.Id });
+        Assert.Equal(503, Assert.Single(failed.Errors).StatusCode);
+        Assert.NotNull(await uow.MediaFiles.GetByIdAsync(uploaded.Id));
+
+        storage.Error = null;
+        (await service.DeleteAsync(new Mc.FileLookup { Id = uploaded.Id })).ShouldSucceed();
+        Assert.Equal(("cloudinary", "vietblog/abc"), storage.Deleted);
+        Assert.Null(await uow.MediaFiles.GetByIdAsync(uploaded.Id));
+    }
+
+    private static Mc.FileUpload Upload(int size) => new()
+    {
+        FileContent = Google.Protobuf.ByteString.CopyFrom(new byte[size]),
+        FileName = "a.png",
+        MimeType = "image/png"
+    };
+
+    private sealed class FakeStorage : IFileStorageService
+    {
+        public StorageException? Error { get; set; }
+        public (string, string) Deleted { get; private set; }
+
+        public Task<StoredFile> UploadAsync(
+            string fileName, byte[] content, string mimeType, CancellationToken cancellationToken = default) =>
+            Error != null
+                ? Task.FromException<StoredFile>(Error)
+                : Task.FromResult(new StoredFile("cloudinary", "vietblog/abc", "https://cdn.test/abc.png", 1200, 800));
+
+        public Task DeleteAsync(string provider, string storageKey, CancellationToken cancellationToken = default)
+        {
+            if (Error != null) return Task.FromException(Error);
+            Deleted = (provider, storageKey);
+            return Task.CompletedTask;
+        }
     }
 
     private static Mc.FileBatch GetFilesRequest(IEnumerable<long> ids)

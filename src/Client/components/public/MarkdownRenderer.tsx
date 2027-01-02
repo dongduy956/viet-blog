@@ -1,28 +1,37 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { createContext, useContext, useState } from "react";
+import Link from "next/link";
 import { articleHeadings, type ArticleHeading } from "@/libs/articleHeadings";
 import { CheckOutlined, CopyOutlined } from "@ant-design/icons";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { cdnImageLoader, isCdnImage } from "@/libs/cdnImage";
 
 interface MarkdownRendererProps {
   content: string;
   className?: string;
   headings?: ArticleHeading[];
+  /** For previews, where following a link would leave unsaved work. */
+  linksInNewTab?: boolean;
 }
+
+const LinksInNewTab = createContext(false);
 
 export const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({
   content,
   className = "",
   headings = articleHeadings(content),
+  linksInNewTab = false,
 }) => {
   const blocks = parseMarkdown(content, headings);
 
   return (
     <div className={`max-w-full leading-[1.8] wrap-anywhere text-slate-800 dark:text-slate-200 [&>:first-child]:mt-0 ${className}`}>
-      {blocks.map((block, idx) => (
-        <React.Fragment key={idx}>{block}</React.Fragment>
-      ))}
+      <LinksInNewTab value={linksInNewTab}>
+        {blocks.map((block, idx) => (
+          <React.Fragment key={idx}>{block}</React.Fragment>
+        ))}
+      </LinksInNewTab>
     </div>
   );
 };
@@ -237,10 +246,45 @@ function MarkdownTable({ lines }: { lines: string[] }) {
   );
 }
 
-// Basic inline markdown renderer (bold, code, links)
+const IMAGE_SOURCE = String.raw`!\[[^\]]*\]\((?:https?:\/\/|\/|data:image\/)[^)\s]*(?:\s+(?:"[^"]*"|'[^']*'))?\)`;
+// An address may hold one pair of brackets, as in Wikipedia links. Other schemes, such as javascript:, stay as text.
+const LINK_SOURCE = String.raw`\[(?:${IMAGE_SOURCE}|[^\[\]])+\]\((?:https?:\/\/|mailto:|tel:|\/|#)(?:[^()\s]|\([^()\s]*\))*(?:\s+(?:"[^"]*"|'[^']*'))?\)`;
+const INLINE_SOURCE = String.raw`\x60[^\x60]+\x60|${IMAGE_SOURCE}|${LINK_SOURCE}|\*\*[^*]+\*\*|\*[^*]+\*`;
+const LINK = /^\[(.+)\]\(((?:[^()\s]|\([^()\s]*\))+)(?:\s+(?:"[^"]*"|'[^']*'))?\)$/;
+const IMAGE = /^!\[([^\]]*)\]\((\S+?)(?:\s+(?:"[^"]*"|'[^']*'))?\)$/;
+
+function ArticleImage({ src, alt }: { src: string; alt: string }) {
+  const cdn = isCdnImage(src);
+  // The width of an image in Markdown is unknown, so each screen gets one size that is never enlarged.
+  return (
+    <picture>
+      {cdn && <source media="(max-width: 640px)" srcSet={cdnImageLoader({ src, width: 1080 })} />}
+      <img src={cdn ? cdnImageLoader({ src, width: 1600 }) : src} alt={alt} loading="lazy" decoding="async"
+        className="mx-auto block h-auto max-w-full rounded-xl" />
+    </picture>
+  );
+}
+
+function ArticleLink({ href, children }: { href: string; children: React.ReactNode }) {
+  const { locale } = useLanguage();
+  const linksInNewTab = useContext(LinksInNewTab);
+  const className = "font-medium text-primary-ink! underline! underline-offset-4 decoration-1 hover:decoration-2";
+  const internal = /^\/(?![/\\])/.test(href);
+  const newTab = /^(https?:|\/[/\\])/i.test(href) || (internal && linksInNewTab);
+  if (!newTab) return internal
+    ? <Link href={href} className={className}>{children}</Link>
+    : <a href={href} className={className}>{children}</a>;
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={className}>
+      {children}<span className="sr-only"> ({locale === "vi" ? "mở trong tab mới" : "opens in a new tab"})</span>
+    </a>
+  );
+}
+
+// Basic inline markdown renderer (images, links, bold, code)
 function renderInline(text: string): React.ReactNode {
   const parts: React.ReactNode[] = [];
-  const regex = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*]+\*)/g;
+  const regex = new RegExp(INLINE_SOURCE, "g");
   let lastIdx = 0;
   let match: RegExpExecArray | null;
 
@@ -249,7 +293,13 @@ function renderInline(text: string): React.ReactNode {
       parts.push(text.slice(lastIdx, match.index));
     }
     const token = match[0];
-    if (token.startsWith("`") && token.endsWith("`")) {
+    const image = IMAGE.exec(token);
+    const link = LINK.exec(token);
+    if (image) {
+      parts.push(<ArticleImage key={match.index} alt={image[1]} src={image[2]} />);
+    } else if (link) {
+      parts.push(<ArticleLink key={match.index} href={link[2]}>{renderInline(link[1])}</ArticleLink>);
+    } else if (token.startsWith("`") && token.endsWith("`")) {
       parts.push(
         <code
           key={match.index}
@@ -261,11 +311,11 @@ function renderInline(text: string): React.ReactNode {
     } else if (token.startsWith("**") && token.endsWith("**")) {
       parts.push(
         <strong key={match.index} className="font-bold text-slate-900 dark:text-slate-100">
-          {token.slice(2, -2)}
+          {renderInline(token.slice(2, -2))}
         </strong>
       );
     } else if (token.startsWith("*") && token.endsWith("*")) {
-      parts.push(<em key={match.index}>{token.slice(1, -1)}</em>);
+      parts.push(<em key={match.index}>{renderInline(token.slice(1, -1))}</em>);
     }
     lastIdx = regex.lastIndex;
   }

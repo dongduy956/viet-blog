@@ -1,5 +1,5 @@
 import { useState } from "react";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import Link from "next/link";
 import {
   ArrowRightOutlined, CheckOutlined, EyeOutlined, FileTextOutlined,
@@ -30,7 +30,7 @@ export function AuthorCard({ profile, stats, following, canFollow, disabled, onF
   return (
     <article className="group relative flex min-w-0 flex-col rounded-2xl border border-(--border-subtle) bg-(--surface-card) p-5 shadow-2xs transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-md xl:p-6">
       <div className="flex min-w-0 items-center gap-4">
-        <Image unoptimized width={68} height={68} alt=""
+        <MediaImage width={68} height={68} alt=""
           src={failedAvatar === author.avatar ? AVATAR_PLACEHOLDER : author.avatar}
           onError={() => setFailedAvatar(author.avatar)}
           className="size-16 shrink-0 rounded-full bg-(--primary-light) object-cover ring-4 ring-(--primary-light) xl:size-[68px]" />

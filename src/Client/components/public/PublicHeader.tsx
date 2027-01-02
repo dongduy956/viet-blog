@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { MediaImage } from "@/components/common/MediaImage";
 import { usePathname } from "next/navigation";
 import {
   ArrowRightOutlined, BellOutlined, BookOutlined, CheckOutlined, CompassOutlined,
@@ -52,7 +52,7 @@ export function PublicHeader() {
 
   const name = user?.displayName || user?.username || dict.common.member;
   const avatar = (
-    <Image unoptimized src={user?.avatarUrl || "/images/avatar-placeholder.svg"} width={36} height={36}
+    <MediaImage src={user?.avatarUrl || "/images/avatar-placeholder.svg"} width={36} height={36}
       className="size-9 shrink-0 rounded-full object-cover" alt="" />
   );
   const profile = (
