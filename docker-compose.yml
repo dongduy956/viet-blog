@@ -252,6 +252,8 @@ services:
             dockerfile: src/Services/Media/Media.Grpc/Dockerfile
         ports:
             - "127.0.0.1:5103:5103"
+        volumes:
+            - media-data:/app/uploads
         environment:
             - "ConnectionStrings__MediaDb=Host=postgres;Port=5432;Database=media;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
             - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
@@ -494,3 +496,4 @@ volumes:
     kafkadata:
     elasticsearchdata:
     jobs-data:
+    media-data:

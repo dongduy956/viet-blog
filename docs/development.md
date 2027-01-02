@@ -2,7 +2,7 @@
 
 ## Chuẩn bị môi trường
 
-- Dùng **.NET SDK 10**, **Bun** và **Docker Compose v2** khi cần hạ tầng. [`App.slnx`](../App.slnx), [`src/Client/package.json`](../src/Client/package.json) và [`.gitlab-ci.yml`](../.gitlab-ci.yml) là nơi đối chiếu SDK, script và test runtime hiện hành. Trên Windows PowerShell, dùng `bun.cmd` nếu execution policy chặn shim `bun.ps1`.
+- Dùng **.NET SDK 10**, **Bun** và **Docker Compose v2** khi cần hạ tầng. [`App.slnx`](../App.slnx), [`src/Client/package.json`](../src/Client/package.json), [`.gitlab-ci.yml`](../.gitlab-ci.yml) và [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) là nơi đối chiếu SDK, script và test runtime hiện hành. Trên Windows PowerShell, dùng `bun.cmd` nếu execution policy chặn shim `bun.ps1`.
 - Đối chiếu biến môi trường từ [`.env.example`](../.env.example), `appsettings*.json` của host và các override trong Compose. Dùng giá trị môi trường phát triển do dự án cấp. Với `dotnet run` trực tiếp, thiết lập biến trong process/terminal hoặc dùng launch profile có `envFile`. Compose đọc `.env` khi nội suy biến. JWT signing key của Auth và verification key ở các host phải cùng cặp. Kiểm tra cấu hình service key theo [Jobs README](../src/Services/Jobs/README.md) khi chạy import/export.
 - Các script shell của repo giữ LF theo [`.gitattributes`](../.gitattributes). Chọn Git Bash/WSL hoặc `.cmd`/`.ps1` phù hợp với hệ điều hành và task.
 
@@ -45,7 +45,7 @@ dotnet build App.slnx --no-restore
 dotnet test tests/Tests/Tests.csproj --filter 'FullyQualifiedName~GatewayRouteTests|FullyQualifiedName~GrpcDispatcherConversionTests|FullyQualifiedName~CronJobScheduleTests'
 ```
 
-Với integration test, xem [`tests/Tests`](../tests/Tests) theo service và fixture `host_*.cs` trước khi chạy rộng. Nhiều fixture dùng PostgreSQL qua `postgres.internal:5432`, Redis qua `redis.internal:6379`, Elasticsearch qua `els.internal:9200`. `.gitlab-ci.yml` tạo các alias này trong môi trường CI. Local cần endpoint và DNS tương ứng của hạ tầng test. Các fixture PostgreSQL tạo/xóa DB test dạng `<service>_test_<guid>`. Dùng hạ tầng test riêng. Khi dependency đã sẵn sàng, chạy `dotnet test tests/Tests/Tests.csproj` để chạy cả suite.
+Với integration test, xem [`tests/Tests`](../tests/Tests) theo service và fixture `host_*.cs` trước khi chạy rộng. Nhiều fixture dùng PostgreSQL qua `postgres.internal:5432`, Redis qua `redis.internal:6379`, Elasticsearch qua `els.internal:9200`. `.gitlab-ci.yml` và `.github/workflows/ci.yml` tạo các tên này trong môi trường CI. Local cần endpoint và DNS tương ứng của hạ tầng test. Các fixture PostgreSQL tạo/xóa DB test dạng `<service>_test_<guid>`. Dùng hạ tầng test riêng. Khi dependency đã sẵn sàng, chạy `dotnet test tests/Tests/Tests.csproj` để chạy cả suite.
 
 Từ [`src/Client`](../src/Client), chạy lệnh phù hợp với phần đã sửa.
 
@@ -66,7 +66,6 @@ bun run build
 
 ## Triển khai và quan sát
 
-- [`.gitlab-ci.yml`](../.gitlab-ci.yml) định nghĩa pipeline test và build/deploy theo tag. [DEPLOYMENT.md](../DEPLOYMENT.md) mô tả môi trường GitLab/VPS. [`docker-compose.production.yml`](../docker-compose.production.yml) là overlay image production và Client. [`scripts/deploy-production.sh`](../scripts/deploy-production.sh) thực thi rollout Compose. Đối chiếu image matrix và biến build Client trong CI khi đổi cấu hình phát hành.
-- Pipeline backend hiện còn trỏ thêm tới `tests/Reporting.Tests/Reporting.Tests.csproj`, trong khi test Reporting của checkout này ở `tests/Tests/reporting`. Dùng project `tests/Tests/Tests.csproj` với filter Reporting khi xác minh local.
+- Pipeline có hai bản tương đương: GitLab ở [`.gitlab-ci.yml`](../.gitlab-ci.yml), GitHub ở [`ci.yml`](../.github/workflows/ci.yml) và [`release.yml`](../.github/workflows/release.yml). Khi đổi bước kiểm thử, image matrix, phiên bản Bun hoặc service test, sửa cả hai. Phần kiểm tra cấu hình và deploy dùng chung [`release-preflight.sh`](../scripts/release-preflight.sh) và [`ci-deploy.sh`](../scripts/ci-deploy.sh). [DEPLOYMENT.md](../DEPLOYMENT.md) mô tả biến CI/CD và VPS. [`docker-compose.production.yml`](../docker-compose.production.yml) là overlay image production và Client. [`scripts/deploy-production.sh`](../scripts/deploy-production.sh) thực thi rollout Compose. Đối chiếu image matrix và biến build Client trong CI khi đổi cấu hình phát hành.
 - [Observability README](../observability/README.md) chỉ các dashboard, alert, endpoint và stack Prometheus, Grafana, Loki, Tempo, Alloy, OpenTelemetry Collector. Khi điều tra một request chạy xuyên service, bắt đầu ở Gateway rồi lần trace/log của service đích. Với CDC/worker, đối chiếu lag, DB/index và tiến độ job. Dùng [Reporting rebuild](reporting-dashboard-rebuild.md) cho tác vụ replay riêng của Reporting.
 - [Báo cáo kiểm thử UI](../UI_TEST_REPORT_2026-10-12.md) ghi lại kết quả của đợt kiểm thử trước đó. Dùng code và test hiện tại để xác minh hành vi của phiên bản đang sửa.

@@ -1,24 +1,32 @@
-# GitLab production deployment
+# Production deployment
 
-Pipeline behavior:
+The same pipeline exists for GitLab ([`.gitlab-ci.yml`](.gitlab-ci.yml)) and GitHub ([`ci.yml`](.github/workflows/ci.yml), [`release.yml`](.github/workflows/release.yml)). Both call the scripts in [`scripts/`](scripts).
 
-- A merge request targeting the default branch, or a push/merge commit on that branch, runs backend and frontend unit tests.
-- A Git tag builds nine production images, pushes them to the GitLab Container Registry, and deploys that tag to the production VPS.
-- Production deployments are serialized with the GitLab `production` resource group.
+| Event | What runs |
+| --- | --- |
+| Merge/pull request to the default branch, or a push to it | Backend tests, and frontend type check, lint, tests and build |
+| A Git tag (any tag on GitLab, `v*` on GitHub) | The same checks, then nine production images are built and pushed, then the tag is deployed to the VPS |
 
-## GitLab CI/CD variables
+- Images go to the GitLab Container Registry, or to `ghcr.io/<owner>/<repository>/<image>` on GitHub.
+- The deployment runs only where `PROD_VPS_HOST` is configured. Without it the pipeline passes and only publishes images.
+- If you push tags to both platforms, configure `PROD_VPS_HOST` on **one** of them. Otherwise both deploy to the same VPS at the same time.
+- Production deployments run one at a time within a platform.
 
-Configure these variables in **Settings > CI/CD > Variables**. Mark production credentials as protected so they are available only to protected tags.
+## CI/CD variables
 
-| Variable | Required | Description |
-| --- | --- | --- |
-| `PROD_VPS_HOST` | Yes | VPS hostname or IP address. |
-| `PROD_VPS_USER` | Yes | SSH user with permission to run Docker. |
-| `PROD_VPS_PORT` | No | SSH port; defaults to `22`. |
-| `PROD_DEPLOY_PATH` | No | Deployment directory; defaults to `/opt/blogs`. |
-| `PROD_SSH_PRIVATE_KEY` | Yes | Protected file-type variable containing the SSH private key. |
-| `PROD_SSH_KNOWN_HOSTS` | Yes | Output of `ssh-keyscan -H -p <port> <host>` stored as a protected variable or file variable. |
-| `PROD_JOBS_REALTIME_URL` | Yes | Public HTTPS origin used by browser WebSocket and import/export traffic, for example `https://jobs.example.com`. |
+GitLab: **Settings > CI/CD > Variables**. Mark production credentials as protected and protect the tag pattern, such as `v*`. A protected variable is invisible to an unprotected tag, so the deployment would be skipped.
+
+GitHub: **Settings > Secrets and variables > Actions**, at repository level. Use the tab named in the GitHub column. The registry needs no setup.
+
+| Variable | GitHub | Required | Description |
+| --- | --- | --- | --- |
+| `PROD_JOBS_REALTIME_URL` | Variable | For every tag | Public HTTPS origin used by browser WebSocket and import/export traffic, for example `https://jobs.example.com`. It is built into the client image. |
+| `PROD_VPS_HOST` | Secret | To deploy | VPS hostname or IP address. |
+| `PROD_VPS_USER` | Secret | To deploy | SSH user with permission to run Docker. |
+| `PROD_SSH_PRIVATE_KEY` | Secret | To deploy | SSH private key without a passphrase. On GitLab use a protected file variable. |
+| `PROD_SSH_KNOWN_HOSTS` | Secret | To deploy | Output of `ssh-keyscan -H -p <port> <host>`. On GitLab use a protected variable or file variable. |
+| `PROD_VPS_PORT` | Variable | No | SSH port; defaults to `22`. |
+| `PROD_DEPLOY_PATH` | Variable | No | Deployment directory; defaults to `/opt/blogs`. |
 
 ## VPS preparation
 
@@ -27,8 +35,7 @@ Configure these variables in **Settings > CI/CD > Variables**. Mark production c
 3. Create `PROD_DEPLOY_PATH` and place a production `.env` file there using `.env.example` as the baseline. The pipeline never uploads `.env`.
    Set `IMPORT_ALLOWED_ORIGIN` to the public website origin.
 4. Configure a reverse proxy to forward the public site to `127.0.0.1:3000`. Forward the realtime hostname to `127.0.0.1:5006` with WebSocket support.
-5. Use a privileged GitLab Runner for the Docker-in-Docker image build jobs.
-6. Protect the production tag pattern in GitLab, such as `v*`.
+5. On GitLab, use a privileged runner for the Docker-in-Docker image build jobs. The shared runners of gitlab.com are privileged.
 
 The deployed Compose project binds the web client to `127.0.0.1:3000` by default. Override `CLIENT_BIND_ADDRESS` or `CLIENT_PORT` in the VPS `.env` only when needed.
 
@@ -88,6 +95,20 @@ If this prints nothing, create the index. Rankings are correct without it, only 
 CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_post_views_viewed_at ON post_views (viewed_at);
 ```
 
+## Uploaded media
+
+Uploads are kept in the `media-data` volume. Releases made before this volume existed kept them inside the container, and replacing the container deletes them. On such a server, copy them out before the next deployment:
+
+```sh
+docker cp app-media-service-1:/app/uploads ./uploads-backup
+```
+
+After the deployment, put them into the volume:
+
+```sh
+docker cp ./uploads-backup/. app-media-service-1:/app/uploads
+```
+
 ## Release
 
 Create and push a tag after the default branch pipeline succeeds:
@@ -96,3 +117,12 @@ Create and push a tag after the default branch pipeline succeeds:
 git tag v1.0.0
 git push origin v1.0.0
 ```
+
+The deployment succeeds when all nine services run without restarting and the site returns posts. Otherwise the job fails and lists the state of each service. The failed release stays in place.
+
+## Roll back
+
+Deploy the previous tag again. Database changes are not reverted.
+
+- GitHub: **Actions > Release > Run workflow**, and choose the tag under **Use workflow from**.
+- GitLab: **Build > Pipelines > New pipeline**, and choose the tag.
