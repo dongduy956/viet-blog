@@ -252,8 +252,6 @@ services:
             dockerfile: src/Services/Media/Media.Grpc/Dockerfile
         ports:
             - "127.0.0.1:5103:5103"
-        volumes:
-            - media-data:/app/uploads
         environment:
             - "ConnectionStrings__MediaDb=Host=postgres;Port=5432;Database=media;Username=postgres;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
             - "Jwt__PublicKey=${JWT_PUBLIC_KEY:?Set JWT_PUBLIC_KEY}"
@@ -310,7 +308,6 @@ services:
             - "Smtp__Username=${SMTP_USERNAME:?Set SMTP_USERNAME}"
             - "Smtp__Password=${SMTP_PASSWORD:?Set SMTP_PASSWORD}"
             - "Smtp__FromEmail=${SMTP_USERNAME:?Set SMTP_USERNAME}"
-            - Smtp__FromName=App
             - "BroadcastTracking__PublicUrl=${BROADCAST_TRACKING_PUBLIC_URL:-${IMPORT_ALLOWED_ORIGIN:-}}"
             - "BroadcastTracking__SigningKey=${BROADCAST_TRACKING_SIGNING_KEY:-}"
             - Kestrel__Endpoints__Grpc__Url=http://0.0.0.0:5004

@@ -136,7 +136,7 @@ Open **http://localhost:3000**. Sample articles, authors and comments are alread
 | Message subscribers | Open `/admin/newsletter-subscriptions/broadcast` |
 | Let someone else write | Open `/admin/permissions`, pick the user and assign a role |
 | Import or export Excel | Press **Import** or **Export Excel** on a list page |
-| Rename the site ("App" by default) | Open `/admin/settings/general` |
+| Change the site name ("App" by default), logo, contact and social links, comment rules or SEO | Open `/admin/settings/general` |
 
 A post you just published can take a few seconds to appear on the home page and in search.
 

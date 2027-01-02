@@ -8,6 +8,7 @@ import {
   DashboardOutlined, EditOutlined, HistoryOutlined, MailOutlined,
   RightOutlined, TeamOutlined, UserOutlined,
 } from "@ant-design/icons";
+import { useSiteSettings } from "@/services/settingsService";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { usePublicAuthor, useFollowingUserIds } from "@/services/userService";
@@ -33,6 +34,7 @@ function Landscape({ behindAvatar = false }: { behindAvatar?: boolean }) {
 
 function GuestProfile() {
   const { dict } = useLanguage();
+  const { registrationEnabled } = useSiteSettings();
   return (
     <>
       <header className={`${banner} rounded-3xl border border-primary/10 px-6 py-8 sm:p-10 lg:px-12 lg:py-12`}>
@@ -43,7 +45,7 @@ function GuestProfile() {
           <p className="mt-3 max-w-lg text-[15px] leading-relaxed text-text-secondary sm:text-base">{dict.profile.guestDescription}</p>
           <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 sm:gap-x-5">
             <Link href="/login?returnUrl=%2Fca-nhan" className={action}>{dict.myPosts.loginBtn}<ArrowRightOutlined aria-hidden /></Link>
-            <Link href="/login?tab=register&returnUrl=%2Fca-nhan" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink! hover:underline">{dict.nav.register}</Link>
+            {registrationEnabled && <Link href="/login?tab=register&returnUrl=%2Fca-nhan" className="inline-flex min-h-11 items-center text-sm font-semibold text-primary-ink! hover:underline">{dict.nav.register}</Link>}
           </div>
         </div>
       </header>

@@ -14,46 +14,21 @@ import {
   UploadOutlined,
   UserOutlined,
 } from "@ant-design/icons";
-import { App, Avatar, Button, ConfigProvider, Form, Input, Tooltip, Upload, theme } from "antd";
+import { Alert, App, Avatar, Button, ConfigProvider, Form, Input, Tooltip, Upload, theme } from "antd";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { SiteMark } from "@/components/common/SiteMark";
+import { useSiteSettings } from "@/services/settingsService";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import type { RegisterFormValues } from "../types";
-
-function VietBlogLeafMark({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 36 36"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      aria-hidden="true"
-    >
-      <path
-        d="M8.5 28C6.5 24 5.5 18 10 11C14.5 4 23 4.5 28 6.5C31.5 8 32.5 13 30 18C27 24 21 28 8.5 28Z"
-        fill="#235c52"
-      />
-      <path
-        d="M8.5 28C13 25 18 20 22 13"
-        stroke="#ffffff"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M17 26C19 23 23 20 27 19C29.5 18.5 30.5 16 30 14C29 10.5 24.5 11 22 13C18 16 15 21.5 17 26Z"
-        fill="#34d399"
-        opacity="0.9"
-      />
-    </svg>
-  );
-}
 
 export default function RegisterPage() {
   const router = useRouter();
   const { message } = App.useApp();
   const { isDark, toggleTheme } = useTheme();
   const { locale, dict, toggleLocale } = useLanguage();
+  const { siteName, registrationEnabled } = useSiteSettings();
   const isVi = locale === "vi";
 
   const { register, isMutating } = useRegister();
@@ -148,9 +123,9 @@ export default function RegisterPage() {
               className="inline-flex items-center gap-2 min-h-[44px] sm:min-h-[36px] px-1 rounded-lg text-[var(--foreground)] hover:text-[#235c52] dark:hover:text-[#34d399] transition-colors no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
             >
               <span className="w-7 h-7 rounded-lg bg-[#eef5f3] dark:bg-[rgba(42,111,99,0.18)] flex items-center justify-center flex-shrink-0">
-                <VietBlogLeafMark className="w-4 h-4" />
+                <SiteMark className="w-4 h-4" />
               </span>
-              <span className="text-sm font-semibold tracking-tight">VietBlog</span>
+              <span className="text-sm font-semibold tracking-tight">{siteName}</span>
               <span className="text-xs text-[var(--text-secondary)] hidden sm:inline">
                 · {dict.admin.portalTitle}
               </span>
@@ -189,16 +164,24 @@ export default function RegisterPage() {
           <main className="admin-auth bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-8 shadow-sm">
             <div className="text-center mb-6">
               <div className="w-11 h-11 mx-auto mb-3 rounded-xl bg-[#eef5f3] dark:bg-[rgba(42,111,99,0.18)] flex items-center justify-center">
-                <VietBlogLeafMark className="w-6 h-6" />
+                <SiteMark className="w-6 h-6" />
               </div>
               <h1 className="text-2xl font-bold tracking-tight text-[var(--foreground)] mb-1">
                 {dict.adminAuth.registerTitle}
               </h1>
               <p className="text-[13px] text-[var(--text-secondary)] leading-relaxed">
-                {dict.adminAuth.registerSubtitle}
+                {dict.adminAuth.registerSubtitle.replace("{siteName}", siteName)}
               </p>
             </div>
 
+            {!registrationEnabled ? (
+              <div className="space-y-4 text-center">
+                <Alert type="info" showIcon title={dict.auth.registrationClosed} className="text-left" />
+                <Link href="/admin/login" className="inline-flex min-h-11 items-center font-semibold text-primary-ink! hover:underline">
+                  {dict.adminAuth.backToLogin}
+                </Link>
+              </div>
+            ) : (
             <Form<RegisterFormValues>
               form={form}
               name="admin_register"
@@ -452,6 +435,7 @@ export default function RegisterPage() {
                 </Link>
               </div>
             </Form>
+            )}
 
             <div className="pt-4 mt-4 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
               <span className="flex items-center gap-1.5">

@@ -574,9 +574,9 @@ VALUES
     ('site.tagline', 'Những câu chuyện đẹp cho một cuộc sống ý nghĩa', 'string', 'Thông điệp ngắn của website', TRUE),
     ('site.description', 'Nền tảng chia sẻ tri thức và công nghệ.', 'string', 'Mô tả mặc định của website', TRUE),
     ('site.contact_email', 'support@app.local', 'string', 'Email hỗ trợ chính', TRUE),
-    ('content.registration_enabled', 'true', 'boolean', 'Cho phép đăng ký tài khoản mới', FALSE),
-    ('seo.default_title', 'App', 'string', 'Tiêu đề SEO mặc định', TRUE),
-    ('seo.default_description', 'Khám phá bài viết mới từ cộng đồng App.', 'string', 'Mô tả SEO mặc định', TRUE)
+    ('content.registration_enabled', 'true', 'boolean', 'Cho phép đăng ký tài khoản mới', TRUE),
+    ('seo.default_title', '', 'string', 'Tiêu đề SEO mặc định', TRUE),
+    ('seo.default_description', '', 'string', 'Mô tả SEO mặc định', TRUE)
 ON CONFLICT (key) DO NOTHING;
 
 -- =========================================================

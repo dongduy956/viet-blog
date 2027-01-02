@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { InformationPage } from "@/components/public/InformationPage";
 
 export const metadata: Metadata = {
-    title: "Chính sách bảo mật | VietBlog",
+    title: "Chính sách bảo mật",
     description: "Thông tin về cách thu thập, sử dụng và bảo vệ dữ liệu bạn đọc.",
 };
 

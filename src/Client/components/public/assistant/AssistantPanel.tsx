@@ -6,6 +6,7 @@ import { CloseOutlined, MessageOutlined, SendOutlined } from "@ant-design/icons"
 import { useLanguage } from "@/contexts/LanguageContext";
 import { subscribeToSession } from "@/hooks/useAuthSession";
 import { tokenStorage } from "@/libs/api";
+import { useSiteSettings } from "@/services/settingsService";
 import { shouldSubmit, suggestionsFor, type ChatState } from "@/libs/assistantChat";
 import { AssistantMessage } from "./AssistantMessage";
 import { FOCUS_RING } from "./AssistantReferenceLink";
@@ -26,6 +27,7 @@ interface AssistantPanelProps {
 
 export function AssistantPanel({ open, state, onClose, onAsk, onRetry, onConfirmAction, onCancelAction }: AssistantPanelProps) {
     const { dict } = useLanguage();
+    const { siteName } = useSiteSettings();
     const text = dict.assistant;
     const pathname = usePathname();
     const token = useSyncExternalStore(subscribeToSession, tokenStorage.getAccessToken, () => null);
@@ -107,7 +109,7 @@ export function AssistantPanel({ open, state, onClose, onAsk, onRetry, onConfirm
         >
             <header className="flex items-center gap-3 border-b border-(--border-subtle) py-2 pr-2 pl-4 pt-[calc(8px+env(safe-area-inset-top))] sm:pt-2">
                 <MessageOutlined aria-hidden className="text-lg text-primary-ink!" />
-                <h2 id="assistant-title" className="min-w-0 flex-1 truncate text-base font-bold">{text.title}</h2>
+                <h2 id="assistant-title" className="min-w-0 flex-1 truncate text-base font-bold">{text.title.replace("{siteName}", siteName)}</h2>
                 <button
                     type="button"
                     aria-label={text.close}

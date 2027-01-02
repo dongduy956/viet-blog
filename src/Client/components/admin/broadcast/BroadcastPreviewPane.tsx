@@ -10,6 +10,7 @@ import {
 import { Alert, Button, Segmented, Select, Spin, Tooltip } from "antd";
 import { AdminEmptyState } from "@/components/admin/ui";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSiteSettings } from "@/services/settingsService";
 import type {
   BroadcastChannel,
   BroadcastPreview,
@@ -52,6 +53,7 @@ export function BroadcastPreviewPane({
   onRefresh,
 }: BroadcastPreviewPaneProps) {
   const { dict } = useLanguage();
+  const { siteName } = useSiteSettings();
   const t = dict.broadcastCompose;
   const isTelegram = channel === "telegram";
 
@@ -197,7 +199,7 @@ export function BroadcastPreviewPane({
                   <SendOutlined />
                 </span>
                 <span className="text-xs font-semibold text-[var(--foreground)]">
-                  VietBlog Bot
+                  {siteName} Bot
                 </span>
               </div>
               <pre className="m-0 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-[var(--foreground)]">

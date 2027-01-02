@@ -13,6 +13,7 @@ import { PublicFooter } from "@/components/public/PublicFooter";
 import { getLocalReturnUrl, useLogin, useRegister } from "@/services/authService";
 import { getApiErrorMessage } from "@/libs/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSiteSettings } from "@/services/settingsService";
 
 const field = "relative flex min-h-12 items-center gap-3 rounded-xl border border-(--border-subtle) bg-background px-4 text-base text-text-secondary transition-colors hover:border-primary/40 focus-within:border-primary-ink focus-within:ring-4 focus-within:ring-(--primary-light) has-aria-invalid:border-red-500";
 const input = "min-w-0 flex-1 bg-transparent py-3 text-base text-foreground outline-none placeholder:text-sm placeholder:text-text-secondary";
@@ -24,7 +25,9 @@ function AccountForm() {
   const { dict, locale } = useLanguage();
   const t = (vi: string, en: string) => locale === "en" ? en : vi;
   const a = dict.auth;
-  const registering = params.get("tab") === "register";
+  const { registrationEnabled } = useSiteSettings();
+  const wantsAccount = params.get("tab") === "register";
+  const registering = wantsAccount && registrationEnabled;
   const returnUrl = getLocalReturnUrl(params.get("returnUrl"), "/");
   const login = useLogin();
   const register = useRegister();
@@ -87,7 +90,7 @@ function AccountForm() {
   const passwordAction = visible ? t("Ẩn mật khẩu", "Hide password") : t("Hiện mật khẩu", "Show password");
   return (
     <div className="min-w-0 p-5 sm:p-9 lg:p-10 xl:px-12">
-      <div className="mb-7 grid grid-cols-2 gap-1 rounded-2xl bg-(--surface-muted) p-1.5">
+      {registrationEnabled && <div className="mb-7 grid grid-cols-2 gap-1 rounded-2xl bg-(--surface-muted) p-1.5">
         {[false, true].map(next => (
           <button type="button" key={String(next)} aria-pressed={registering === next} disabled={busy}
             onClick={() => { if (registering !== next) switchMode(next); }}
@@ -95,7 +98,10 @@ function AccountForm() {
             {next ? a.tabRegister : a.tabLogin}
           </button>
         ))}
-      </div>
+      </div>}
+      {wantsAccount && !registrationEnabled && (
+        <p role="status" className="mb-6 rounded-xl bg-(--primary-light) p-3.5 text-sm leading-relaxed text-primary-ink">{a.registrationClosed}</p>
+      )}
       <h1 className="text-[26px] leading-tight font-bold tracking-tight sm:text-3xl">
         {registering ? a.createAccountBtn : t("Chào mừng trở lại", "Welcome back")}
       </h1>

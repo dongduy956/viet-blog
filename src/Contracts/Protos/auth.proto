@@ -113,6 +113,7 @@ message SettingMessage {
     bool is_public = 5;
     string updated_at = 6;
     int64 updated_by = 7;
+    string updated_by_name = 8;
 }
 
 message SettingCatalog {

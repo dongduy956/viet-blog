@@ -8,6 +8,7 @@ import { AVATAR_PLACEHOLDER } from "@/libs/publicContent";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useCreateComment, type usePostComments } from "@/services/postService";
 import { usePublicAuthorProfiles } from "@/services/userService";
+import { useSiteSettings } from "@/services/settingsService";
 import { PublicRequestState } from "@/components/public/PublicRequestState";
 import { InfiniteScrollTrigger } from "@/components/public/InfiniteScrollTrigger";
 
@@ -19,6 +20,7 @@ export function Discussion({ postId, query, user, loginUrl }: {
 }) {
   const { dict, locale } = useLanguage();
   const { message } = App.useApp();
+  const { commentsEnabled } = useSiteSettings();
   const { trigger, isMutating } = useCreateComment();
   const [text, setText] = useState("");
   const comments = query.data?.comments ?? [];
@@ -30,9 +32,9 @@ export function Discussion({ postId, query, user, loginUrl }: {
     event.preventDefault();
     if (!user || isMutating || !text.trim()) return;
     try {
-      await trigger({ postId, content: text.trim() });
+      const created = await trigger({ postId, content: text.trim() });
       setText("");
-      message.success(labels.commentSuccess);
+      message.success(created.status === "pending" ? labels.commentPending : labels.commentSuccess);
       void query.mutate().catch(() => undefined);
     } catch {
       message.error(labels.commentError);
@@ -45,7 +47,9 @@ export function Discussion({ postId, query, user, loginUrl }: {
         <MessageOutlined aria-hidden className="text-primary-ink" />{labels.comments}
         {query.data && <span className="rounded-full bg-(--primary-light) px-3 py-1 text-sm text-primary-ink">{query.data.totalCount ?? comments.length}</span>}
       </h2>
-      {user ? (
+      {!commentsEnabled ? (
+        <p className="rounded-2xl bg-(--surface-muted) p-5 text-sm leading-relaxed text-text-secondary">{labels.commentsClosed}</p>
+      ) : user ? (
         <form onSubmit={submit} className="space-y-3">
           <textarea aria-label={labels.comments} disabled={isMutating} rows={4} maxLength={5000}
             value={text} onChange={event => setText(event.target.value)}
@@ -68,7 +72,7 @@ export function Discussion({ postId, query, user, loginUrl }: {
         </div>
       )}
       <PublicRequestState loading={query.isLoading} error={!query.data && query.error} onRetry={() => void query.mutate().catch(() => undefined)} />
-      {query.data && !comments.length && <p className="py-5 text-center text-sm text-text-secondary">{labels.noComments}</p>}
+      {commentsEnabled && query.data && !comments.length && <p className="py-5 text-center text-sm text-text-secondary">{labels.noComments}</p>}
       <ul className="divide-y divide-(--border-subtle)">
         {comments.map(comment => {
           const profile = profiles.get(comment.userId) ?? (user?.id === comment.userId ? user : undefined);

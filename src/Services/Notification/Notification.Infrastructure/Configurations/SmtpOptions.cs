@@ -9,5 +9,6 @@ public sealed class SmtpOptions
     public string Username { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
     public string FromEmail { get; set; } = string.Empty;
-    public string FromName { get; set; } = "App";
+    /// <summary>Sender name. The site name from the general settings is used when this is empty.</summary>
+    public string FromName { get; set; } = string.Empty;
 }

@@ -15,7 +15,7 @@ public static class DirectReply
             "and do not say that something was done. " +
             "Reply to the person in a sentence or two.",
         ToolName,
-        "Use only for greetings, thanks, small talk, whether you are a person, requests that are not about VietBlog, and questions " +
+        "Use only for greetings, thanks, small talk, whether you are a person, requests that are not about the site, and questions " +
         "about data or changes this person has to sign in for or has no permission for. Also when the person says yes to a change that waits for " +
         "their confirmation. Questions about using the site belong to the help tools. " +
         "Do not use it when the person wants something to read, is bored or sad, or asks for a recommendation.");

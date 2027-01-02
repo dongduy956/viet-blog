@@ -17,7 +17,7 @@ Rules
 Common problems
 - "Username already taken": somebody already registered with the same full name. Change the name a little.
 - E-mail already taken: sign in instead, or reset the password at `/forgot-password`.
-- "Registration is currently disabled": an administrator has switched off new sign-ups. Existing accounts can still sign in. Contact support through `/lien-he`.
+- "Registration is currently disabled": an administrator has switched off new sign-ups, and the sign-up buttons are hidden. Existing accounts can still sign in. Contact support through `/lien-he`.
 - Google, Facebook and Apple sign-up are not available.
 
 What a new account can do

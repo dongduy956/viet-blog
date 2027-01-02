@@ -73,12 +73,6 @@ public class SettingRepository : Repository<SettingEntity>, ISettingRepository
     public override Task<List<SettingEntity>> GetAllAsync(CancellationToken cancellationToken = default) =>
         DbSet.AsNoTracking().OrderBy(setting => setting.Key).ToListAsync(cancellationToken);
 
-    public Task<List<SettingEntity>> GetPublicAsync(CancellationToken cancellationToken = default) =>
-        DbSet.AsNoTracking()
-            .Where(setting => setting.IsPublic)
-            .OrderBy(setting => setting.Key)
-            .ToListAsync(cancellationToken);
-
     public Task<SettingEntity?> GetByKeyAsync(string key, CancellationToken cancellationToken = default) =>
         DbSet.FirstOrDefaultAsync(setting => setting.Key == key, cancellationToken);
 

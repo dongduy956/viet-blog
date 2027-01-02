@@ -14,11 +14,11 @@ export function useImageUpload() {
     const vi = locale === "vi";
     const [pending, setPending] = useState(0);
 
-    const upload = useCallback(async (files: File[]) => {
+    const upload = useCallback(async (files: File[], altText?: string) => {
         const key = `image-upload-${nextKey++}`;
         setPending(count => count + 1);
         try {
-            const { urls, failed } = await uploadImages(files, file => uploadMedia({ file }), current =>
+            const { urls, failed } = await uploadImages(files, file => uploadMedia({ file, altText }), current =>
                 void message.open({
                     key, type: "loading", duration: 0,
                     content: vi ? `Đang tải ảnh ${current}/${files.length}...` : `Uploading image ${current} of ${files.length}...`,

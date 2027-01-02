@@ -136,7 +136,7 @@ Mở **http://localhost:3000**. Trang có sẵn bài viết, tác giả và bìn
 | Gửi tin cho người đăng ký | Mở `/admin/newsletter-subscriptions/broadcast` |
 | Cho người khác viết bài | Mở `/admin/permissions`, chọn người dùng rồi gán vai trò |
 | Nhập, xuất Excel | Bấm **Nhập dữ liệu** hoặc **Xuất Excel** trên trang danh sách |
-| Đổi tên trang (mặc định là "App") | Mở `/admin/settings/general` |
+| Đổi tên trang (mặc định là "App"), logo, liên hệ, mạng xã hội, quy định bình luận hoặc SEO | Mở `/admin/settings/general` |
 
 Bài vừa xuất bản có thể mất vài giây mới hiện ở trang chủ và trang tìm kiếm.
 

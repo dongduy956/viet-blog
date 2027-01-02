@@ -28,12 +28,14 @@ public sealed class SystemActions(
 
     [McpServerTool(Name = "admin_settings_update", ReadOnly = true, UseStructuredContent = true)]
     [RequirePermission("settings", 4)]
-    [Description("Changes one site setting: site name, tagline, description, contact addresses, whether registration is open (\"tắt đăng ký\", " +
-        "\"mở đăng ký\"), SEO title and description, or the monthly reading goal.")]
+    [Description("Changes one site setting: site name, tagline, description, contact addresses, social network links, whether registration is open " +
+        "(\"tắt đăng ký\", \"mở đăng ký\"), whether readers can comment and whether comments need approval first (\"tắt bình luận\", " +
+        "\"bật duyệt bình luận\"), SEO title and description, search engine indexing, or the monthly reading goal.")]
     public async Task<ToolResult<string>> UpdateSettingAsync(
         [Description("Key of the setting: site.name, site.tagline, site.description, site.contact_email, site.editorial_email, " +
-            "site.security_email, content.registration_enabled, seo.default_title, seo.default_description, reader.monthly_goal, or another " +
-            "key from admin_settings")]
+            "site.security_email, social.facebook_url (also instagram, youtube, tiktok, linkedin), content.registration_enabled, " +
+            "content.comments_enabled, content.comments_require_approval, seo.default_title, seo.default_description, " +
+            "seo.indexing_enabled, reader.monthly_goal, or another key from admin_settings")]
         string key,
         [Description("The new value. true or false for settings that are on or off.")] string value,
         CancellationToken cancellationToken = default)

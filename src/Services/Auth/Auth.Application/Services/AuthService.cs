@@ -116,7 +116,7 @@ public class AuthService(
                 ServiceError.Validation("Password must contain at least 8 characters", "password", "weak_password"));
 
         var registrationSetting = await uow.Settings.GetByKeyAsync(
-            "content.registration_enabled",
+            SettingKeys.RegistrationEnabled,
             cancellationToken);
         if (registrationSetting != null &&
             bool.TryParse(registrationSetting.Value, out var registrationEnabled) &&

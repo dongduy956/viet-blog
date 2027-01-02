@@ -21,7 +21,7 @@ Find files (media read)
 
 Delete (media delete)
 - One file at a time. The file itself is removed for good. Copies on the image network can stay visible for a few minutes.
-- The system does not check whether the file is still used. Posts, avatars or series covers that use it will show a broken image, so check first.
+- The system does not check whether the file is still used. Posts, avatars, series covers, the site logo, the browser tab icon or the sharing image that use it will break, so check first.
 
 Avatars
 - User pictures are limited to 2 MB and JPG, PNG or WebP. Uploading your own avatar does not need a media permission.

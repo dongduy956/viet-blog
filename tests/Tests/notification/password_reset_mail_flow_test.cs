@@ -1,5 +1,6 @@
 using System.Net.Sockets;
 using System.Text.Json;
+using Contracts.Common;
 using Contracts.Events;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +55,30 @@ public class password_reset_mail_flow_test(host_notification host)
         Assert.Contains(data.ResetUrl, message.HtmlBody);
         Assert.Contains("123456", message.TextBody);
         Assert.Contains("10 phút", message.TextBody);
+    }
+
+    [Fact]
+    public async Task mails_carry_the_configured_site_name()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var settings = (TestSiteSettings)host.GetRequiredService<ISiteSettingsReader>();
+        settings.Value = SiteSettings.Default with { Name = "Góc đọc <b>" };
+        try
+        {
+            var received = ReceiveMailAsync(host, timeout.Token);
+            await host.GetRequiredService<ISmtpMailSender>()
+                .SendAsync(JsonSerializer.SerializeToUtf8Bytes(CreateMailEvent()), timeout.Token);
+
+            var message = MimeMessage.Load(new MemoryStream(await received));
+            Assert.Equal("Góc đọc <b>", message.From.Mailboxes.Single().Name);
+            Assert.Equal("Đặt lại mật khẩu Góc đọc <b>", message.Subject);
+            Assert.Contains("Góc đọc <b>", System.Net.WebUtility.HtmlDecode(message.HtmlBody));
+            Assert.DoesNotContain("<b>", message.HtmlBody);
+        }
+        finally
+        {
+            settings.Value = SiteSettings.Default;
+        }
     }
 
     [Fact]

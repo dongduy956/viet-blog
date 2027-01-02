@@ -241,6 +241,8 @@
   {"as": "staff", "question": "Tắt đăng ký tài khoản mới", "tool": "admin_settings_update"},
   {"as": "staff", "question": "Mở lại đăng ký tài khoản", "tool": "admin_settings_update"},
   {"as": "staff", "question": "Đổi tên trang thành \"Blog Việt\"", "tool": "admin_settings_update", "arguments": {"key": "site.name", "value": "Blog Việt"}},
+  {"as": "staff", "question": "Bật duyệt bình luận trước khi hiện", "tool": "admin_settings_update", "arguments": {"key": "content.comments_require_approval", "value": "true"}},
+  {"as": "staff", "question": "Turn off comments on the whole site", "tool": "admin_settings_update", "arguments": {"key": "content.comments_enabled", "value": "false"}},
   {"as": "staff", "question": "Đổi email liên hệ của trang thành lienhe@example.com", "tool": "admin_settings_update", "arguments": {"key": "site.contact_email"}},
   {"as": "staff", "question": "Xóa ảnh banner-cu.png", "tool": "admin_media_delete"},
   {"as": "staff", "question": "Xóa file logo-old.webp và test.jpg", "tool": "admin_media_delete"},

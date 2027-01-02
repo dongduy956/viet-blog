@@ -1,26 +1,18 @@
-import {
-    DEFAULT_SITE_SETTINGS,
-    resolveSiteSettings,
-    type SiteSettings,
-    type SiteSettingValue,
-} from "./siteSettings";
-
-interface PublicSettingsPayload {
-    settings?: unknown;
-}
+import { PUBLIC_SETTINGS_PATH, type SiteSettingValue } from "./siteSettings";
 
 interface PublicSettingsEnvelope {
-    data?: PublicSettingsPayload;
+    data?: { settings?: unknown };
     hasError?: boolean;
 }
 
+export const PUBLIC_SETTINGS_TAG = "public-settings";
 const PUBLIC_SETTINGS_REVALIDATE_SECONDS = 300;
 const PUBLIC_SETTINGS_TIMEOUT_MS = 3_000;
 
 function isSiteSettingValue(value: unknown): value is SiteSettingValue {
     if (!value || typeof value !== "object") return false;
     const setting = value as Record<string, unknown>;
-    return typeof setting.key === "string" && typeof setting.value === "string";
+    return typeof setting.key === "string" && (setting.value === undefined || typeof setting.value === "string");
 }
 
 function getGatewayUrl() {
@@ -31,22 +23,20 @@ function getGatewayUrl() {
     return configuredUrl.replace(/\/+$/, "");
 }
 
-export async function loadPublicSiteSettings(): Promise<SiteSettings> {
+/** Returns undefined when the Gateway cannot be reached, so the browser asks again. */
+export async function loadPublicSettings(): Promise<SiteSettingValue[] | undefined> {
     try {
-        const response = await fetch(`${getGatewayUrl()}/api/settings/public`, {
+        const response = await fetch(`${getGatewayUrl()}${PUBLIC_SETTINGS_PATH}`, {
             headers: { Accept: "application/json" },
-            next: { revalidate: PUBLIC_SETTINGS_REVALIDATE_SECONDS },
+            next: { revalidate: PUBLIC_SETTINGS_REVALIDATE_SECONDS, tags: [PUBLIC_SETTINGS_TAG] },
             signal: AbortSignal.timeout(PUBLIC_SETTINGS_TIMEOUT_MS),
         });
-        if (!response.ok) return DEFAULT_SITE_SETTINGS;
+        if (!response.ok) return undefined;
 
         const payload = (await response.json()) as PublicSettingsEnvelope;
-        if (payload.hasError || !Array.isArray(payload.data?.settings)) {
-            return DEFAULT_SITE_SETTINGS;
-        }
-
-        return resolveSiteSettings(payload.data.settings.filter(isSiteSettingValue));
+        if (payload.hasError || !Array.isArray(payload.data?.settings)) return undefined;
+        return payload.data.settings.filter(isSiteSettingValue);
     } catch {
-        return DEFAULT_SITE_SETTINGS;
+        return undefined;
     }
 }

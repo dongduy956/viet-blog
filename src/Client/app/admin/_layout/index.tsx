@@ -49,39 +49,13 @@ import { ImportJobTracker } from "@/components/admin/ImportJobTracker";
 import { SystemNotificationCenter } from "@/components/admin/SystemNotificationCenter";
 import { AdminCommandPalette, buildAdminBreadcrumbs } from "@/components/admin/ui";
 import { useTheme } from "@/contexts/ThemeContext";
+import { SiteMark } from "@/components/common/SiteMark";
+import { useSiteSettings } from "@/services/settingsService";
 import { useLanguage } from "@/contexts/LanguageContext";
 import viVN from "antd/locale/vi_VN";
 import enUS from "antd/locale/en_US";
 
 const { Sider, Header, Content, Footer } = Layout;
-
-function VietBlogLeafMark() {
-  return (
-    <svg
-      viewBox="0 0 36 36"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="w-5 h-5"
-      aria-hidden="true"
-    >
-      <path
-        d="M8.5 28C6.5 24 5.5 18 10 11C14.5 4 23 4.5 28 6.5C31.5 8 32.5 13 30 18C27 24 21 28 8.5 28Z"
-        fill="#235c52"
-      />
-      <path
-        d="M8.5 28C13 25 18 20 22 13"
-        stroke="#ffffff"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M17 26C19 23 23 20 27 19C29.5 18.5 30.5 16 30 14C29 10.5 24.5 11 22 13C18 16 15 21.5 17 26Z"
-        fill="#34d399"
-        opacity="0.9"
-      />
-    </svg>
-  );
-}
 
 const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   const { collapsed, setCollapsed } = useAdminSidebarCollapsed();
@@ -96,6 +70,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   );
   const { isDark, toggleTheme } = useTheme();
   const { locale, dict, toggleLocale } = useLanguage();
+  const { siteName } = useSiteSettings();
 
   const menuItems = useMemo(() => getMenuItems(access, locale), [access, locale]);
   const railMenuItems = useMemo(() => getRailMenuItems(access, locale), [access, locale]);
@@ -302,12 +277,12 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                     aria-label={dict.admin.portalTitle}
                   >
                     <div className="w-8 h-8 rounded-lg bg-[#eef5f3] dark:bg-[rgba(42,111,99,0.18)] text-[#235c52] dark:text-[#34d399] flex items-center justify-center flex-shrink-0">
-                      <VietBlogLeafMark />
+                      <SiteMark />
                     </div>
                     {!collapsed && (
                       <div className="flex flex-col truncate">
                         <span className="text-[var(--foreground)] text-[14px] font-semibold tracking-tight truncate leading-tight">
-                          VietBlog
+                          {siteName}
                         </span>
                         <span className="text-[11px] text-[#235c52] dark:text-[#34d399] font-medium truncate leading-tight">
                           {dict.admin.portalSubtitle}
@@ -396,11 +371,11 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
                 className="flex items-center gap-2.5 no-underline rounded-lg min-h-[44px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#235c52] dark:focus-visible:ring-[#34d399]"
               >
                 <div className="w-8 h-8 rounded-lg bg-[#eef5f3] dark:bg-[rgba(42,111,99,0.18)] text-[#235c52] dark:text-[#34d399] flex items-center justify-center flex-shrink-0">
-                  <VietBlogLeafMark />
+                  <SiteMark />
                 </div>
                 <div className="flex flex-col">
                   <span className="text-[var(--foreground)] text-sm font-semibold tracking-tight leading-tight">
-                    VietBlog
+                    {siteName}
                   </span>
                   <span className="text-[11px] text-[#235c52] dark:text-[#34d399] font-medium leading-tight">
                     {dict.admin.portalSubtitle}
@@ -638,7 +613,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
 
             {/* Footer */}
             <Footer className="px-3! text-center text-xs text-[var(--text-secondary)] !py-3 bg-transparent border-t border-[#e6e9e7] dark:border-[#1e2836] transition-colors">
-              VietBlog © {new Date().getFullYear()} • {dict.common.allRightsReserved}
+              {siteName} © {new Date().getFullYear()} • {dict.common.allRightsReserved}
             </Footer>
           </Layout>
         </Layout>

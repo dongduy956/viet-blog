@@ -2,7 +2,7 @@
 <html lang="vi">
 <body style="font-family:Arial,sans-serif;background:#f4f7fb;padding:32px;color:#172033">
   <div style="max-width:560px;margin:auto;background:white;padding:32px;border-radius:16px">
-    <h1>Mã đăng nhập App</h1>
+    <h1>Mã đăng nhập {{ siteName | escape }}</h1>
     <p>Xin chào {{ user.fullName }},</p>
     <p>Dùng mã sau để đăng nhập. Mã có hiệu lực trong {{ expiredMinutes }} phút.</p>
     <div style="text-align:center;font-size:32px;font-weight:bold;letter-spacing:8px;padding:20px;background:#f8fafc">{{ otp }}</div>

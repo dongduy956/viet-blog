@@ -23,6 +23,15 @@ Chọn service bằng [bản đồ dự án](project-map.md). Dùng các bước
 3. Dùng kiểu dữ liệu theo DTO tại call site. [`normalize.ts`](../src/Client/libs/api/normalize.ts) xử lý các số protobuf và giữ chuỗi khi giá trị vượt phạm vi integer an toàn của JavaScript. Job ID có đường xử lý giữ dạng chuỗi. Khi thêm danh sách cursor, lần từ helper `CursorPagination` của Contracts đến `useCursorFeed` hoặc pagination của admin và kiểm tra thứ tự, trang cuối, đổi bộ lọc.
 4. Giữ `vi.json` và `en.json` có cùng key khi thêm nội dung hiển thị. Kiểm tra `LanguageContext` và `dictionary.ts` để dùng đúng API dịch của component. Kiểm tra loading, rỗng, lỗi và refresh/mutate theo hành vi cần nghiệm thu. Dùng dữ liệu API qua `libs/publicContent.ts` khi sửa trang bài viết công khai.
 
+## Thêm một cài đặt chung
+
+Cài đặt ở `/admin/settings/general` nằm trong bảng `settings` của Auth. Thêm cài đặt mới không cần migration: khóa chưa có trong DB sẽ dùng giá trị mặc định.
+
+1. **Khai báo.** Thêm khóa vào [`SettingKeys`](../src/Contracts/Common/SettingKeys.cs), rồi thêm giá trị mặc định, mô tả và cách kiểm tra vào [`SettingDefinition`](../src/Services/Auth/Auth.Application/Services/SettingDefinition.cs). Mọi cài đặt khai báo ở đây đều công khai qua `GET /api/settings/public`, nên không đặt secret vào đây.
+2. **Client.** Đọc giá trị trong `resolveSiteSettings` ở [`siteSettings.ts`](../src/Client/services/siteSettings.ts) và thêm ô nhập có `name` là khóa vào [trang cài đặt](../src/Client/app/admin/settings/general/page.tsx). Gateway bỏ trường `value` khi giá trị rỗng.
+3. **Service khác.** Nếu Post, Notification hoặc service khác cần giá trị, thêm vào [`SiteSettingsReader`](../src/Contracts/Common/SiteSettingsReader.cs). Lớp này nhớ giá trị 30 giây và giữ giá trị gần nhất khi Auth không trả lời.
+4. **Trợ lý AI.** Cập nhật [`admin_settings.md`](../src/Services/Assistant/Assistant.Application/Tools/Site/Help/admin_settings.md) và danh sách khóa của tool `admin_settings_update`.
+
 ## Endpoint trực tiếp và job nền
 
 | Luồng | Đường đi cần lần theo |

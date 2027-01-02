@@ -24,6 +24,7 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.Services.Configure<GrpcOptions>(builder.Configuration.GetSection(GrpcOptions.SectionName));
 builder.Services.AddScoped<IExportRelationResolver, ExportRelationResolver>();
+builder.Services.AddSingleton<ISiteSettingsReader, SiteSettingsReader>();
 builder.Services.AddOptions<ExportSourceOptions>()
     .BindConfiguration(ExportSourceOptions.SectionName)
     .Validate(

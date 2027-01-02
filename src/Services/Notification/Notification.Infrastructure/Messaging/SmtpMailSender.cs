@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Contracts.Common;
 using Contracts.Events;
 using Notification.Infrastructure.Configurations;
 using MailKit.Net.Smtp;
@@ -19,12 +20,14 @@ public sealed class SmtpMailSender(
     IServiceScopeFactory scopeFactory,
     IOptions<SmtpOptions> smtpOptions,
     ILiquidMailTemplateRenderer templateRenderer,
+    ISiteSettingsReader siteSettings,
     ILogger<SmtpMailSender> logger) : ISmtpMailSender
 {
     public async Task SendAsync(byte[] message, CancellationToken cancellationToken = default)
     {
         var mailEvent = JsonSerializer.Deserialize<MailEvent>(message)
             ?? throw new InvalidOperationException("Invalid mail event payload.");
+        var siteName = (await siteSettings.GetAsync(cancellationToken)).Name;
 
         string subject;
         string htmlBody;
@@ -34,9 +37,10 @@ public sealed class SmtpMailSender(
             case MailEventActions.ResetPassword:
             {
                 var data = RequireData<ResetPasswordMailData>(mailEvent);
-                subject = "Đặt lại mật khẩu App";
+                subject = $"Đặt lại mật khẩu {siteName}";
                 var model = new
                 {
+                    siteName,
                     user = new { fullName = mailEvent.RecipientName },
                     otp = data.ResetCode,
                     resetUrl = data.ResetUrl,
@@ -51,9 +55,10 @@ public sealed class SmtpMailSender(
             case MailEventActions.LoginOtp:
             {
                 var data = RequireData<LoginOtpMailData>(mailEvent);
-                subject = "Mã đăng nhập App";
+                subject = $"Mã đăng nhập {siteName}";
                 var model = new
                 {
+                    siteName,
                     user = new { fullName = mailEvent.RecipientName },
                     otp = data.OtpCode,
                     expiredMinutes = data.ExpiresInMinutes,
@@ -73,7 +78,7 @@ public sealed class SmtpMailSender(
                 await sender.SendAsync(data.BroadcastId, data.Position, null, data.HtmlContent, async html =>
                 {
                     var text = string.IsNullOrWhiteSpace(data.TextContent) ? null : data.TextContent;
-                    await SendMailAsync(mailEvent, data.Subject, html, text, cancellationToken);
+                    await SendMailAsync(mailEvent, siteName, data.Subject, html, text, cancellationToken);
                     return null;
                 }, cancellationToken);
                 return;
@@ -86,10 +91,10 @@ public sealed class SmtpMailSender(
                 return;
         }
 
-        await SendMailAsync(mailEvent, subject, htmlBody, textBody, cancellationToken);
+        await SendMailAsync(mailEvent, siteName, subject, htmlBody, textBody, cancellationToken);
     }
 
-    private async Task SendMailAsync(MailEvent mailEvent, string subject, string htmlBody,
+    private async Task SendMailAsync(MailEvent mailEvent, string siteName, string subject, string htmlBody,
         string? textBody, CancellationToken cancellationToken)
     {
         var email = new MimeMessage();
@@ -102,7 +107,8 @@ public sealed class SmtpMailSender(
         }.ToMessageBody();
 
         var options = smtpOptions.Value;
-        email.From.Add(new MailboxAddress(options.FromName, options.FromEmail));
+        var fromName = string.IsNullOrWhiteSpace(options.FromName) ? siteName : options.FromName;
+        email.From.Add(new MailboxAddress(fromName, options.FromEmail));
 
         using var client = new SmtpClient();
         var socketOptions = options.UseSsl

@@ -161,6 +161,8 @@ internal class NotificationWeb : WebApplicationFactory<NotificationGrpc::Program
         {
             services.RemoveAll<IExportRelationResolver>();
             services.AddSingleton<IExportRelationResolver, TestExportRelationResolver>();
+            services.RemoveAll<ISiteSettingsReader>();
+            services.AddSingleton<ISiteSettingsReader, TestSiteSettings>();
         });
         base.ConfigureWebHost(builder);
     }

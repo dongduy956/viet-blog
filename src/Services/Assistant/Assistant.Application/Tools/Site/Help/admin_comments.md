@@ -5,12 +5,14 @@ url: /admin/comments
 access: admin
 ---
 How moderation works
-- New comments are approved and public immediately. Moderation happens afterwards: check recent comments and hide unsuitable ones.
-- There is no automatic spam filter and no setting to require approval first.
+- By default new comments are approved and public immediately. Moderation happens afterwards: check recent comments and hide unsuitable ones.
+- To check them before they appear, turn on "Duyệt bình luận trước khi hiện" (Approve comments first) in `/admin/settings/general`. New comments then wait as pending, except those by people with comments update.
+- To stop new comments completely, turn off "Cho phép bình luận" (Allow comments) on the same page.
+- There is no automatic spam filter.
 
 Statuses
 - "Đã duyệt" (Approved): visible under the article.
-- "Chờ duyệt" (Pending): hidden. Comments are not placed here automatically, and the page cannot move a comment back to it.
+- "Chờ duyệt" (Pending): hidden, waiting for a decision. Comments arrive here only while approval first is on. The page cannot move a comment back to it.
 - "Spam": hidden.
 - "Từ chối" (Rejected): hidden.
 - The public difference between spam and rejected is none; they only help you sort. The comments report `/admin/reports/comments` adds them together.

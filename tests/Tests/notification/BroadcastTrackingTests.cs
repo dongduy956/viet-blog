@@ -150,6 +150,7 @@ public class BroadcastTrackingTests
         builder.Services.AddDbContext<NotificationDbContext>(o => o.UseInMemoryDatabase(database));
         builder.Services.AddScoped<BroadcastTrackingService>();
         builder.Services.AddSingleton(Codec);
+        builder.Services.AddSingleton<Contracts.Common.ISiteSettingsReader, TestSiteSettings>();
         await using var app = builder.Build();
         app.MapBroadcastTracking();
         await app.StartAsync();

@@ -394,6 +394,8 @@
     "submitComment": "Post Comment",
     "submittingComment": "Posting...",
     "commentSuccess": "Comment submitted successfully!",
+    "commentPending": "Comment sent. It will appear once it is approved.",
+    "commentsClosed": "New comments are currently closed.",
     "commentError": "Failed to submit comment",
     "commentLoginPrompt": "Please sign in to post a public comment!",
     "noComments": "No comments yet. Be the first to share your thoughts!",
@@ -681,6 +683,7 @@
     "termsAgreementPost": "of this site.",
     "loginSuccess": "Signed in successfully! Welcome back.",
     "registerSuccess": "Registered successfully! Please sign in.",
+    "registrationClosed": "New sign-ups are currently closed. You can still sign in if you have an account.",
     "fillRequired": "Please enter both email and password!",
     "loginFailed": "Sign-in failed. Please try again!"
   },
@@ -725,7 +728,6 @@
   },
   "footer": {
     "desc": "A space for curated writing on knowledge, technology, wellness, mindful living, and personal growth.",
-    "defaultDesc": "Inspiring articles on mindful living, wellness, personal growth, cuisine, travel, and positive lifestyle.",
     "explore": "Explore",
     "support": "Support",
     "connect": "Connect With Us",
@@ -1128,11 +1130,11 @@
     "loginTitle": "Admin Sign In",
     "loginSubtitle": "Sign in with your administrator or editor account to continue.",
     "registerTitle": "Create Admin Account",
-    "registerSubtitle": "Register a new account to access the VietBlog workspace.",
+    "registerSubtitle": "Register a new account to access the {siteName} workspace.",
     "forgotTitle": "Reset Password",
     "forgotSubtitle": "Enter your registered email to receive password reset instructions.",
     "usernameOrEmail": "Email or username",
-    "usernameOrEmailPlaceholder": "admin@vietblog.com",
+    "usernameOrEmailPlaceholder": "admin@example.com",
     "passwordLabel": "Password",
     "confirmPasswordLabel": "Confirm password",
     "loginButton": "Sign In",
@@ -1152,7 +1154,7 @@
     "goHome": "Go to Homepage"
   },
   "assistant": {
-    "title": "VietBlog AI assistant",
+    "title": "{siteName} AI assistant",
     "open": "Open AI assistant",
     "close": "Close AI assistant",
     "greeting": "Hi there! What would you like to know or get done on this site? I'm happy to help.",

@@ -16,6 +16,7 @@ import { HeaderSearch } from "./HeaderSearch";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSiteSettings } from "@/services/settingsService";
 
 const iconButton = "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full text-lg text-text-secondary! transition-colors hover:bg-(--primary-light) hover:text-primary-ink!";
 const registerLink = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary! px-5 text-sm font-semibold whitespace-nowrap text-white! transition-colors hover:bg-(--primary-hover)! active:bg-(--primary-active)!";
@@ -25,6 +26,7 @@ export function PublicHeader() {
   const { user, isAuthenticated, isSessionLoading, logout } = useAuthSession();
   const { isDark, toggleTheme } = useTheme();
   const { locale, dict, toggleLocale } = useLanguage();
+  const { registrationEnabled } = useSiteSettings();
   const [panel, setPanel] = useState<"menu" | "search" | null>(null);
   const close = () => setPanel(null);
   const openSearch = () => setPanel("search");
@@ -84,7 +86,7 @@ export function PublicHeader() {
     <>
       <header className="sticky top-0 z-50 border-b border-(--border-subtle) bg-(--surface-card)/95 backdrop-blur-lg">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-4 sm:h-[76px] sm:gap-5 sm:px-6 lg:gap-8 xl:gap-12">
-          <AppLogo size="large" showSubtitle={false} className="min-w-0 shrink! gap-1!" />
+          <AppLogo size="large" showSubtitle={false} className="min-w-0 shrink! gap-2!" />
           <nav aria-label={dict.nav.menu} className="hidden h-full shrink-0 items-stretch gap-6 lg:flex xl:gap-8">
             {navigation.map(({ href, label, active }) => (
               <Link key={href} href={href} aria-current={active ? "page" : undefined}
@@ -121,9 +123,11 @@ export function PublicHeader() {
               </>
             ) : (
               <>
-                <Link href="/login" className="hidden min-h-11 items-center px-3 text-sm font-semibold whitespace-nowrap text-foreground! hover:text-primary-ink! sm:inline-flex">{dict.nav.login}</Link>
-                <Link href="/login?tab=register" className={`${registerLink} max-sm:px-4`}>
-                  {dict.nav.register}<ArrowRightOutlined aria-hidden className="hidden! text-xs sm:inline-flex!" />
+                {registrationEnabled && (
+                  <Link href="/login" className="hidden min-h-11 items-center px-3 text-sm font-semibold whitespace-nowrap text-foreground! hover:text-primary-ink! sm:inline-flex">{dict.nav.login}</Link>
+                )}
+                <Link href={registrationEnabled ? "/login?tab=register" : "/login"} className={`${registerLink} max-sm:px-4`}>
+                  {registrationEnabled ? dict.nav.register : dict.nav.login}<ArrowRightOutlined aria-hidden className="hidden! text-xs sm:inline-flex!" />
                 </Link>
               </>
             )}
@@ -173,7 +177,7 @@ export function PublicHeader() {
             ) : (
               <div className="grid gap-2">
                 <Link onClick={close} href="/login" className="flex min-h-11 items-center justify-center rounded-full border border-(--border-subtle) font-semibold text-foreground!">{dict.nav.login}</Link>
-                <Link onClick={close} href="/login?tab=register" className={registerLink}>{dict.nav.register}<ArrowRightOutlined aria-hidden /></Link>
+                {registrationEnabled && <Link onClick={close} href="/login?tab=register" className={registerLink}>{dict.nav.register}<ArrowRightOutlined aria-hidden /></Link>}
               </div>
             )}
           </div>

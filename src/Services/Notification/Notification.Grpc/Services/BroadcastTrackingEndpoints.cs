@@ -1,3 +1,5 @@
+using System.Net;
+using Contracts.Common;
 using Notification.Application.Services;
 using Notification.Infrastructure.Messaging;
 
@@ -32,15 +34,16 @@ public static class BroadcastTrackingEndpoints
             var url = await service.ClickAsync(deliveryId, index, ct);
             return url == null ? Results.NotFound() : Results.Redirect(url);
         });
-        group.MapGet("/feedback", async (string token, BroadcastLinkCodec codec, BroadcastTrackingService service, CancellationToken ct) =>
+        group.MapGet("/feedback", async (string token, BroadcastLinkCodec codec, BroadcastTrackingService service,
+            ISiteSettingsReader siteSettings, CancellationToken ct) =>
             codec.TryDecode(token, out var deliveryId) && await service.CanRateAsync(deliveryId, ct)
-                ? Page(Form) : Results.NotFound());
+                ? Page(Form, await siteSettings.GetAsync(ct)) : Results.NotFound());
         group.MapPost("/feedback", SubmitAsync)
             .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(16384));
     }
 
     private static async Task<IResult> SubmitAsync(string token, BroadcastLinkCodec codec, HttpRequest request,
-        BroadcastTrackingService service, CancellationToken ct)
+        BroadcastTrackingService service, ISiteSettingsReader siteSettings, CancellationToken ct)
     {
         if (!codec.TryDecode(token, out var deliveryId)) return Results.NotFound();
         if (!request.HasFormContentType || request.ContentLength > 16384) return Results.BadRequest();
@@ -49,7 +52,7 @@ public static class BroadcastTrackingEndpoints
         if (!int.TryParse(form["rating"], out var rating) || rating is < 1 or > 5 || comment.Length > 1000)
             return Results.BadRequest();
         return await service.RateAsync(deliveryId, rating, comment, ct)
-            ? Page("<h1>Cảm ơn bạn!</h1><p>Phản hồi của bạn đã được ghi nhận.</p>")
+            ? Page("<h1>Cảm ơn bạn!</h1><p>Phản hồi của bạn đã được ghi nhận.</p>", await siteSettings.GetAsync(ct))
             : Results.NotFound();
     }
 
@@ -69,15 +72,15 @@ public static class BroadcastTrackingEndpoints
         </form>
         """;
 
-    private static IResult Page(string body) => Results.Content($$"""
+    private static IResult Page(string body, SiteSettings site) => Results.Content($$"""
         <!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Phản hồi bản tin · VietBlog</title>
+        <title>Phản hồi bản tin · {{WebUtility.HtmlEncode(site.Name)}}</title>
         <style>
           body{background:#f3f7f5;color:#163b31;font:16px/1.5 system-ui;margin:0;padding:20px}
           main{max-width:440px;margin:8vh auto;background:white;padding:28px;border-radius:18px}
           h1{font-size:24px}fieldset{display:flex;justify-content:space-between;border:0;padding:0;margin:18px 0}
           fieldset label{padding:12px 0}textarea{width:100%;display:block;box-sizing:border-box;margin:8px 0}
           p{color:#50675e;font-size:14px}button{background:#206449;color:white;border:0;padding:12px 20px;border-radius:8px;font:inherit}
-        </style><main><strong>VietBlog</strong>{{body}}</main></html>
+        </style><main><strong>{{WebUtility.HtmlEncode(site.Name)}}</strong>{{body}}</main></html>
         """, "text/html; charset=utf-8");
 }

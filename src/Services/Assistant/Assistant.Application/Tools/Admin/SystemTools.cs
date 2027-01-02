@@ -51,8 +51,8 @@ public sealed class SystemTools(
 
     [McpServerTool(Name = "admin_settings", ReadOnly = true, UseStructuredContent = true)]
     [RequirePermission("settings", 1)]
-    [Description("All site settings with their values, for example whether registration is open (\"có đang cho đăng ký không\"), SEO title, " +
-        "contact addresses and reading goal.")]
+    [Description("All site settings with their values, for example whether registration is open (\"có đang cho đăng ký không\"), whether " +
+        "comments are open or need approval, SEO title, contact addresses, social links and reading goal.")]
     public async Task<ToolResult<SettingItem>> SettingsAsync(CancellationToken cancellationToken = default)
     {
         var catalog = await ToolCall.RunAsync(auth.GetSettingsAsync(new SettingParams(), cancellationToken: cancellationToken));

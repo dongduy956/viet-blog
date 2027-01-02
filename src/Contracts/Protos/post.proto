@@ -436,6 +436,7 @@ message CreatedComment {
     int64 id = 1;
     string content = 2;
     string created_at = 3;
+    string status = 4;
 }
 
 message CommentParams {

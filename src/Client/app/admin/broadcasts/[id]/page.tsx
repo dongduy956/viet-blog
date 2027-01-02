@@ -32,6 +32,7 @@ import {
 } from "@/components/admin/ui";
 import { getApiErrorMessage } from "@/libs/api";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useSiteSettings } from "@/services/settingsService";
 import {
   applyBroadcastJobSocketMessage,
   parseBroadcastJobResult,
@@ -65,6 +66,7 @@ export default function BroadcastDetailPage() {
   const id = String(params?.id ?? "");
   const access = useCurrentAdminAccess();
   const { locale } = useLanguage();
+  const { siteName } = useSiteSettings();
   const english = locale === "en";
   const text = (vi: string, en: string) => (english ? en : vi);
   const canCreate = hasPermission(access, "notifications", ACTION_BITS.update);
@@ -327,7 +329,7 @@ export default function BroadcastDetailPage() {
                     <SendOutlined />
                   </div>
                   <div className="font-semibold text-xs text-[var(--foreground)]">
-                    VietBlog Bot
+                    {siteName} Bot
                   </div>
                 </div>
                 <div className="font-semibold text-xs text-[var(--foreground)] mb-2">

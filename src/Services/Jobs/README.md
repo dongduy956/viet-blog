@@ -251,7 +251,8 @@ Worker tiếp tục đẩy thay đổi qua cùng socket; broadcast phát cả ch
    Không ghi secret vào source control; worker dùng service credential, không lưu access/refresh token của người dùng vào bảng job.
 3. Jobs dùng `Jwt__PublicKey` khớp khóa ký JWT của Auth. Giá trị mặc định khớp cấu hình development hiện tại của repo.
 4. Jobs cần `Kafka__BootstrapServers` để publish vào `event_mail`. SMTP chỉ cấu hình tại Notification service bằng
-   `Smtp__Host`, `Smtp__Port`, `Smtp__UseSsl`, `Smtp__Username`, `Smtp__Password`, `Smtp__FromEmail`, `Smtp__FromName`.
+   `Smtp__Host`, `Smtp__Port`, `Smtp__UseSsl`, `Smtp__Username`, `Smtp__Password`, `Smtp__FromEmail`.
+   Tên người gửi lấy theo tên trang web trong Cấu hình chung; đặt `Smtp__FromName` nếu muốn dùng tên khác.
    Telegram yêu cầu `Telegram__BotToken` và `Telegram__BotUsername`. Chạy local bằng `Telegram__PollingEnabled=true`.
    Khi dùng webhook, đặt `Telegram__PollingEnabled=false` và `Telegram__WebhookSecretToken`, sau đó gọi `setWebhook`
    thủ công với cùng secret; public reverse proxy cần chuyển URL webhook HTTPS tới cổng Notification `5104`.

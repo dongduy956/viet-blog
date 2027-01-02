@@ -21,11 +21,11 @@ History and recovery
 
 Content
 - No scheduled publishing. Save a draft and publish by hand; only broadcasts can be scheduled.
-- No cover image or SEO fields per post. Available: default title and description in `/admin/settings/general`.
+- No cover image or SEO fields per post. Available: default title, description and sharing image for the whole site in `/admin/settings/general`.
 - No public series pages. Use categories or tags.
 
 Comments and readers
-- No replies, likes, reports or editing by readers, and no approval before publishing. Available: moderation in `/admin/comments`.
+- No replies, likes, reports or editing by readers. Available: moderation in `/admin/comments`, and approval before publishing in `/admin/settings/general`.
 - No notifications about comments, follows or new posts. Available: manual broadcasts.
 - No private messages between users and no contact form. Available: e-mail on `/lien-he`.
 

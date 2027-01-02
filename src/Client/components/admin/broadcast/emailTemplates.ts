@@ -7,7 +7,7 @@ export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const TELEGRAM_USER_ID_PATTERN = /^\d+$/;
 
 export const INITIAL_EMAIL_SUBJECT = "Bản tin mới dành cho {{ recipient.email }}";
-export const INITIAL_TELEGRAM_SUBJECT = "Bài viết mới trên VietBlog";
+export const INITIAL_TELEGRAM_SUBJECT = "Bài viết mới trên blog";
 export const INITIAL_TELEGRAM_CONTENT = `Xin chào {% if recipient.displayName != empty %}{{ recipient.displayName }}{% else %}bạn{% endif %},
 
 Blog vừa có bài viết mới dành riêng cho bạn.
@@ -54,7 +54,7 @@ export const INITIAL_EMAIL_VISUAL_DRAFT: EmailVisualDraft = {
   body: "Đây là nội dung email dành riêng cho {{ recipient.email }}.\n\nBạn có thể chỉnh sửa trực tiếp các đoạn nội dung tại đây hoặc chuyển sang chế độ Mã HTML & Liquid khi cần tùy chỉnh bố cục sâu hơn.",
   ctaLabel: "Xem bài viết ngay",
   ctaUrl: "https://example.com",
-  footerNote: "Bạn nhận được email này vì đã đăng ký nhận bản tin từ VietBlog.",
+  footerNote: "Bạn nhận được email này vì đã đăng ký nhận bản tin của chúng tôi.",
 };
 
 export const LIQUID_SNIPPET_GROUPS: LiquidSnippetGroup[] = [

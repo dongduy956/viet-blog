@@ -38,7 +38,7 @@ public class post_core_regression_test(host_post host)
                 }, "test"))
             }
         };
-        var service = new CommentService(scope.ServiceProvider.GetRequiredService<IPostUnitOfWork>(), new CurrentUser(accessor));
+        var service = new CommentService(scope.ServiceProvider.GetRequiredService<IPostUnitOfWork>(), new CurrentUser(accessor), new TestSiteSettings());
         var created = (await service.CreateAsync(new CommentCreation
         {
             PostId = post.Id, UserId = 123, Content = "Persist identity"
@@ -63,6 +63,59 @@ public class post_core_regression_test(host_post host)
             new AdminCommentParams { PostId = post.Id })).ShouldSucceed()
             .Comments.Single(comment => comment.Id == reply.Id);
         Assert.Equal("Persist identity", exportedReply.ParentContent);
+    }
+
+    [Theory]
+    [InlineData(false, null, "approved")]
+    [InlineData(true, null, "pending")]
+    [InlineData(true, "comments:1", "pending")]
+    [InlineData(true, "comments:4", "approved")]
+    public async Task comment_approval_setting_holds_back_everyone_but_moderators(
+        bool approvalRequired, string? permission, string expected)
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var post = await CreatePublishedPostAsync(scope.ServiceProvider);
+        var service = CommentsAs(scope.ServiceProvider, permission,
+            SiteSettings.Default with { CommentApprovalRequired = approvalRequired });
+
+        var created = (await service.CreateAsync(
+            new CommentCreation { PostId = post.Id, Content = "Hello" }, 98765)).ShouldSucceed();
+
+        Assert.Equal(expected, created.Status);
+        var visible = (await service.ListAsync(new CommentParams { PostId = post.Id })).ShouldSucceed();
+        Assert.Equal(expected == "approved" ? 1 : 0, visible.Comments.Count);
+    }
+
+    [Fact]
+    public async Task closed_comments_refuse_new_ones_and_keep_the_old_ones()
+    {
+        await using var scope = host.Host.Services.CreateAsyncScope();
+        var post = await CreatePublishedPostAsync(scope.ServiceProvider);
+        var creation = new CommentCreation { PostId = post.Id, Content = "Hello" };
+        (await CommentsAs(scope.ServiceProvider, null, SiteSettings.Default).CreateAsync(creation, 98765)).ShouldSucceed();
+        var closed = CommentsAs(scope.ServiceProvider, "comments:4", SiteSettings.Default with { CommentsEnabled = false });
+
+        (await closed.CreateAsync(creation, 98765)).ShouldFail("Comments are currently closed");
+
+        Assert.Single((await closed.ListAsync(new CommentParams { PostId = post.Id })).ShouldSucceed().Comments);
+    }
+
+    private static async Task<PostDto> CreatePublishedPostAsync(IServiceProvider services) =>
+        (await services.GetRequiredService<IPostService>().CreateAsync(new PostCreation
+        {
+            AuthorId = 1, Title = "Comment settings", Slug = $"core-{Guid.NewGuid():N}", Content = "Body", Status = "published"
+        })).ShouldSucceed().Post;
+
+    private static CommentService CommentsAs(IServiceProvider services, string? permission, SiteSettings settings)
+    {
+        List<Claim> claims = [new(ClaimTypes.NameIdentifier, "98765"), new(ClaimTypes.Name, "QA Reader")];
+        if (permission != null) claims.Add(new Claim("perm", permission));
+        var accessor = new HttpContextAccessor
+        {
+            HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims, "test")) }
+        };
+        return new CommentService(services.GetRequiredService<IPostUnitOfWork>(), new CurrentUser(accessor),
+            new TestSiteSettings { Value = settings });
     }
 
     [Fact]

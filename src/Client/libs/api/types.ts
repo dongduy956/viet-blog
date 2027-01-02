@@ -494,6 +494,7 @@ export interface CreatedComment {
     id: number;
     content: string;
     createdAt: string;
+    status?: string;
 }
 export type CreateCommentResponse = CreatedComment;
 

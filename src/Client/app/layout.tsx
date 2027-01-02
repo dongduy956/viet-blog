@@ -4,7 +4,10 @@ import AntdRegistry from "./AntdRegistry";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import { AssistantLauncher } from "@/components/public/assistant/AssistantLauncher";
-import { loadPublicSiteSettings } from "@/services/siteSettings.server";
+import { SiteSettingsProvider } from "@/components/common/SiteSettingsProvider";
+import { cdnImageLoader, cdnThumbnail, isCdnImage } from "@/libs/cdnImage";
+import { resolveSiteSettings } from "@/services/siteSettings";
+import { loadPublicSettings } from "@/services/siteSettings.server";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -13,18 +16,29 @@ export const viewport: Viewport = {
 };
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { defaultTitle, defaultDescription } = await loadPublicSiteSettings();
+  const site = resolveSiteSettings(await loadPublicSettings());
+  const shareImage = site.shareImageUrl;
   return {
-    title: defaultTitle,
-    description: defaultDescription,
+    title: { default: site.defaultTitle, template: `%s | ${site.siteName}` },
+    description: site.defaultDescription,
+    icons: { icon: cdnThumbnail(site.faviconUrl) || "/favicon.ico" },
+    openGraph: {
+      type: "website",
+      siteName: site.siteName,
+      // Social networks skip images that are too heavy.
+      images: isCdnImage(shareImage) ? cdnImageLoader({ src: shareImage, width: 1600 }) : shareImage || undefined,
+    },
+    twitter: { card: shareImage ? "summary_large_image" : "summary" },
+    robots: site.indexingEnabled ? undefined : { index: false, follow: false },
   };
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const settings = await loadPublicSettings();
   return (
     <html
       lang="vi"
@@ -54,8 +68,10 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <AntdRegistry>
-              {children}
-              <AssistantLauncher />
+              <SiteSettingsProvider settings={settings}>
+                {children}
+                <AssistantLauncher />
+              </SiteSettingsProvider>
             </AntdRegistry>
           </LanguageProvider>
         </ThemeProvider>

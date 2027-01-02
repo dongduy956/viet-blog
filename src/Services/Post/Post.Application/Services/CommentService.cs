@@ -8,7 +8,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Post.Application.Services;
 
-public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICommentService
+public class CommentService(
+    IPostUnitOfWork uow,
+    ICurrentUser currentUser,
+    ISiteSettingsReader siteSettings) : ICommentService
 {
     private static readonly HashSet<string> AllowedStatuses = new(StringComparer.Ordinal)
     {
@@ -30,6 +33,11 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
         if (content.Length > 5000)
             return ServiceResult<CreatedComment>.Failure(
                 ServiceError.Validation("Comment content is too long", "content", "comment_content_too_long"));
+
+        var settings = await siteSettings.GetAsync(cancellationToken);
+        if (!settings.CommentsEnabled)
+            return ServiceResult<CreatedComment>.Failure(
+                ServiceError.Forbidden("Comments are currently closed", "comments_disabled"));
 
         var now = DateTime.UtcNow;
         if (!await IsPublishedAsync(request.PostId, now, cancellationToken))
@@ -56,7 +64,7 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
             AuthorEmail = currentUser is { IsAuthenticated: true } && currentUser.UserId == userId
                 ? currentUser.Email : null,
             Content = content,
-            Status = "approved",
+            Status = settings.CommentApprovalRequired && !currentUser.HasPermission("comments:4") ? "pending" : "approved",
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -67,7 +75,8 @@ public class CommentService(IPostUnitOfWork uow, ICurrentUser currentUser) : ICo
         {
             Id = entity.Id,
             Content = entity.Content,
-            CreatedAt = entity.CreatedAt.ToString("O")
+            CreatedAt = entity.CreatedAt.ToString("O"),
+            Status = entity.Status
         });
     }
 

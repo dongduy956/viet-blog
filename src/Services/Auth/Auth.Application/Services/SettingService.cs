@@ -6,6 +6,7 @@ using Auth.Domain.Entities;
 using Auth.Domain.Interfaces;
 using Contracts.Protos.Auth;
 using Contracts.Results;
+using Microsoft.EntityFrameworkCore;
 
 namespace Auth.Application.Services;
 
@@ -19,7 +20,7 @@ public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingServic
         CancellationToken cancellationToken = default)
     {
         var response = new SettingCatalog();
-        response.Settings.AddRange((await unitOfWork.Settings.GetAllAsync(cancellationToken)).Select(ToMessage));
+        response.Settings.AddRange(await ToMessagesAsync(await GetAllAsync(cancellationToken), cancellationToken));
         return ServiceResult<SettingCatalog>.Success(response);
     }
 
@@ -28,7 +29,9 @@ public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingServic
         CancellationToken cancellationToken = default)
     {
         var response = new SettingCatalog();
-        response.Settings.AddRange((await unitOfWork.Settings.GetPublicAsync(cancellationToken)).Select(ToPublicMessage));
+        response.Settings.AddRange((await GetAllAsync(cancellationToken))
+            .Where(setting => setting.IsPublic)
+            .Select(ToPublicMessage));
         return ServiceResult<SettingCatalog>.Success(response);
     }
 
@@ -55,6 +58,13 @@ public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingServic
             var normalized = item.Clone();
             normalized.Key = item.Key.Trim().ToLowerInvariant();
             normalized.ValueType = item.ValueType.Trim().ToLowerInvariant();
+            if (SettingDefinition.All.TryGetValue(normalized.Key, out var definition))
+            {
+                normalized.Value = SettingDefinition.Normalize(item.Value, definition.ValueType);
+                normalized.ValueType = definition.ValueType;
+                normalized.Description = definition.Description;
+                normalized.IsPublic = true;
+            }
             return normalized;
         }).ToArray();
         foreach (var item in requests)
@@ -90,8 +100,45 @@ public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingServic
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
         var response = new UpdateSettingResult();
-        response.Settings.AddRange(updated.OrderBy(setting => setting.Key).Select(ToMessage));
+        response.Settings.AddRange(await ToMessagesAsync(updated.OrderBy(setting => setting.Key), cancellationToken));
         return ServiceResult<UpdateSettingResult>.Success(response);
+    }
+
+    // Settings the application uses are listed even before anyone has saved them.
+    private async Task<List<SettingEntity>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        var settings = await unitOfWork.Settings.GetAllAsync(cancellationToken);
+        var missing = new Dictionary<string, SettingDefinition>(SettingDefinition.All);
+        foreach (var setting in settings)
+        {
+            if (!missing.Remove(setting.Key, out var definition)) continue;
+            setting.ValueType = definition.ValueType;
+            setting.Description = definition.Description;
+            setting.IsPublic = true;
+        }
+        settings.AddRange(missing.Values.Select(definition => new SettingEntity
+        {
+            Key = definition.Key,
+            Value = definition.DefaultValue,
+            ValueType = definition.ValueType,
+            Description = definition.Description,
+            IsPublic = true
+        }));
+        return [.. settings.OrderBy(setting => setting.Key, StringComparer.Ordinal)];
+    }
+
+    private async Task<List<SettingMessage>> ToMessagesAsync(
+        IEnumerable<SettingEntity> settings, CancellationToken cancellationToken)
+    {
+        var messages = settings.Select(ToMessage).ToList();
+        var userIds = messages.Select(message => message.UpdatedBy).Where(id => id > 0).Distinct().ToArray();
+        if (userIds.Length == 0) return messages;
+        var names = await unitOfWork.Users.Query().AsNoTracking()
+            .Where(user => userIds.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.DisplayName, cancellationToken);
+        foreach (var message in messages)
+            message.UpdatedByName = names.GetValueOrDefault(message.UpdatedBy, string.Empty);
+        return messages;
     }
 
     private static ServiceError? Validate(string key, string value, string valueType, string? description)
@@ -109,6 +156,11 @@ public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingServic
         if (description?.Length > 2_000)
             return ServiceError.Validation(
                 "Setting descriptions cannot exceed 2,000 characters.", "description", "setting_description_too_long");
+
+        if (SettingDefinition.All.TryGetValue(key, out var definition))
+            return definition.Check(value) is { } problem
+                ? ServiceError.Validation($"Setting '{key}' {problem}", key, "invalid_setting_value")
+                : null;
 
         if (valueType == "boolean" && !bool.TryParse(value, out _))
             return ServiceError.Validation($"Setting '{key}' must be a boolean.", "value", "invalid_boolean_setting");
@@ -135,7 +187,7 @@ public partial class SettingService(IAuthUnitOfWork unitOfWork) : ISettingServic
         ValueType = setting.ValueType,
         Description = setting.Description ?? string.Empty,
         IsPublic = setting.IsPublic,
-        UpdatedAt = setting.UpdatedAt.ToString("O"),
+        UpdatedAt = setting.UpdatedAt == default ? string.Empty : setting.UpdatedAt.ToString("O"),
         UpdatedBy = setting.UpdatedBy ?? 0
     };
 
